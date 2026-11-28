@@ -51,9 +51,16 @@ internal class DriverRoute(start: MapPoint, val goal: MapPoint, deliveryActive: 
     fun guide(position: MapPoint, look: Float): Guide {
         var nearest=cursor
         var error=position.distance(samples[cursor])
-        for(i in cursor+1..minOf(cursor+9,samples.lastIndex)) {
+        for(i in maxOf(0,cursor-12)..minOf(cursor+20,samples.lastIndex)) {
             val gap=position.distance(samples[i])
             if(gap < error) { nearest=i; error=gap }
+        }
+        if (error > 8f) {
+            // Reacquire the route after leaving it rather than freezing at the old cursor.
+            for (i in samples.indices) {
+                val gap=position.distance(samples[i])
+                if (gap < error) { nearest=i; error=gap }
+            }
         }
         cursor=nearest
         var ahead=cursor

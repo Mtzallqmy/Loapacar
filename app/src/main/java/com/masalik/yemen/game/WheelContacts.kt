@@ -42,13 +42,13 @@ class WheelSuspension {
             val d = center.distanceM + forward * f - right * s
             val l = lateral + right * f + forward * s
             val road = RoadSplineNetwork.sampleAt(d)
-            val shoulder = abs(l) > road.widthM * .5f && !SabirRoad.overlaps(d,l)
-            val rough = when (road.surface) {
+            val shoulder = !TerrainDriving.isOnRoad(d,l)
+            val rough = when (TerrainDriving.surfaceAt(d,l)) {
                 SurfaceType.ASPHALT -> if (shoulder && !road.isUrbanStreet) .021f else .001f
                 SurfaceType.MUD, SurfaceType.ROCK -> .048f
                 else -> .024f
             }
-            return road.y - center.y + TaizDriveway.height(d,l) + QuayHumps.height(d, l, road.widthM * .5f) +
+            return TerrainDriving.height(d,l) - TerrainDriving.height(center.distanceM,lateral) + TaizDriveway.height(d,l) + QuayHumps.height(d, l, road.widthM * .5f) +
                 rough * (.65f * sin(d * 1.85f + l) + .35f * sin(d * 3.72f - 2f * l))
         }
         contacts = WheelContacts(contact(1,-1),contact(1,1),contact(-1,-1),contact(-1,1))

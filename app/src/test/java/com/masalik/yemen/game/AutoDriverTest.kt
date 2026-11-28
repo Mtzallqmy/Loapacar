@@ -11,14 +11,25 @@ class AutoDriverTest {
         pedestrians.clear()
     }
 
-    @Test fun declinesOpposingLaneAndReverseGear() {
-        car.resetToRoad(500f,-2.65f)
-        assertFalse(driver.canEngage(car))
-        car.resetToRoad(500f,2.65f)
-        car.autoShifter = AutomaticShifterState.R
-        assertFalse(driver.canEngage(car))
-        car.autoShifter = AutomaticShifterState.D
+    @Test fun acceptsOpposingLaneReverseParkAndManualModes() {
+        car.resetToRoad(500f,-2.65f,3.14f)
+        car.transmissionMode="manual"
+        car.manualGearIndex=-1
+        car.autoShifter=AutomaticShifterState.R
         assertTrue(driver.canEngage(car))
+        val command=driver.step(car,world,AutoDriveStyle.SCENIC)
+        assertEquals(AutoDriveStatus.RECOVERING,command.status)
+        assertTrue(command.pedals.automated)
+        car.step(1f/60f,command.pedals,null)
+        assertEquals("manual",car.transmissionMode)
+        assertTrue(car.manualGearIndex>0)
+        car.engineRunning=false
+        car.autoShifter=AutomaticShifterState.P
+        assertTrue(driver.canEngage(car))
+        car.step(1f/60f,driver.step(car,world,AutoDriveStyle.SCENIC).pedals,null)
+        assertTrue(car.engineRunning)
+        car.fuelLiters=0f
+        assertFalse(driver.canEngage(car))
     }
 
     @Test fun brakesForSignalThenContinuesOnGreen() {

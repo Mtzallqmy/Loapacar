@@ -432,19 +432,20 @@ class MasalikGameViewModel(application: Application) : AndroidViewModel(applicat
                     autoDriveStatus == null -> null
                     autoDriveHoldSec > 0f -> {
                         autoDriveHoldSec -= tick.toFloat()
-                        com.masalik.yemen.game.AutoDriveCommand(ControlInputs(brake = .85f), AutoDriveStatus.HOLDING)
+                        com.masalik.yemen.game.AutoDriveCommand(ControlInputs(brake = .85f, automated = true), AutoDriveStatus.HOLDING)
                     }
                     else -> autoDriver.step(physics, livingWorld, state.autoDriveStyle, driverRoute, run?.target?.isStop != false)
                 }
                 if (automated != null) autoDriveStatus = automated.status
                 lastTelemetry = physics.step(tick.toFloat(), automated?.pedals ?: manualInputs, livingWorld)
                 if (automated != null) {
-                    if (!physics.engineRunning || physics.lastCollisionImpulse > 7f ||
-                        (driverRoute == null && kotlin.math.abs(physics.headingOffsetFromRoadRad) > .90f)) {
+                    if (physics.fuelLiters <= .01f) {
                         stopAutoDrive()
-                        _uiState.update { it.copy(toastMessageAr = "توقّف السائق الآلي · تولَّ القيادة") }
+                        _uiState.update { it.copy(toastMessageAr = "نفد الوقود · توقّف السائق الآلي") }
                     } else if (physics.lastCollisionImpulse > 2f) {
                         autoDriveHoldSec = 1.25f
+                        autoDriver.reset()
+                        planRoute()
                     }
                 }
                 val journey = run
@@ -992,19 +993,22 @@ class MasalikGameViewModel(application: Application) : AndroidViewModel(applicat
             stopAutoDrive()
             return
         }
-        if ((run != null && run?.mission?.id?.startsWith("journey_") != true) || _uiState.value.activeModal != ActiveModal.DRIVING) {
-            _uiState.update { it.copy(toastMessageAr = "السائق الآلي متاح في التجوال الحر ورحلات اليمن") }
+        if (_uiState.value.activeModal != ActiveModal.DRIVING) return
+        if (!autoDriver.canEngage(physics)) {
+            _uiState.update { it.copy(toastMessageAr = "لا يمكن للسائق الآلي التحرك دون وقود أو من موضع غير صالح") }
             return
         }
-        planRoute()
-        val ready = if (driverRoute == null) autoDriver.canEngage(physics) else
-            physics.engineRunning && physics.transmissionMode == "auto" && physics.autoShifter == AutomaticShifterState.D
-        if (inputHandbrake || !ready) {
-            _uiState.update { it.copy(toastMessageAr = "شغّل المحرك، اختر D، حرّر الجلنط ووجّه السيارة مع الطريق في الحارة اليمنى") }
-            return
-        }
+        // Any mission, driving realism, gearbox state and initial heading is accepted.
+        // The automated input manages gears and engine without changing the player's transmission preference.
+        inputThrottle = 0f
+        inputBrake = 0f
+        inputSteerNorm = 0f
+        inputClutch = 0f
+        inputHandbrake = false
         physics.cruiseControlEnabled = false
-        autoDriveStatus = AutoDriveStatus.CRUISING
+        autoDriver.reset()
+        planRoute()
+        autoDriveStatus = AutoDriveStatus.RECOVERING
         _uiState.update { it.copy(autoDriveStatus = autoDriveStatus) }
     }
 
@@ -1029,6 +1033,7 @@ class MasalikGameViewModel(application: Application) : AndroidViewModel(applicat
     private fun stopAutoDrive() {
         if (autoDriveStatus == null) return
         autoDriveStatus = null
+        autoDriver.reset()
         autoDriveHoldSec = 0f
         driverRoute = null
         _uiState.update { it.copy(autoDriveStatus = null) }

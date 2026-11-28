@@ -509,12 +509,15 @@ class LivingWorldSimulation {
                 car.laneChangeTimerSec -= dt
                 if (car.laneChangeTimerSec <= 0f) {
                     car.laneChangeTimerSec = 7.5f + ((car.id * 17 + elapsedSec.toInt()) % 8)
+                    val slowerAhead=trafficVehicles.any { other -> other.id!=car.id && other.direction==car.direction &&
+                        abs(other.laneOffsetM-car.laneOffsetM)<1.8f &&
+                        (other.distanceM-car.distanceM)*car.direction in 8f..42f &&
+                        other.speedMs+1.8f<car.speedMs }
                     car.targetLaneOffsetM = if (sample.isModernBoulevard) {
-                        val outer = abs(car.targetLaneOffsetM) < 3.4f
-                        car.direction * (if (outer) 4.45f else 2.25f)
-                    } else {
-                        car.direction * 2.75f
-                    }
+                        val outer = abs(car.laneOffsetM)>3.4f
+                        val preferred = if (slowerAhead && outer) 2.25f else if (!slowerAhead) 4.45f else abs(car.laneOffsetM).coerceIn(2.25f,4.45f)
+                        car.direction*preferred
+                    } else car.direction*2.75f
                 }
                 val laneDelta = car.targetLaneOffsetM - car.laneOffsetM
                 car.turnSignalDir = when {
@@ -559,9 +562,9 @@ class LivingWorldSimulation {
                 if (other.id == car.id || other.direction != car.direction) continue
                 if (abs(other.laneOffsetM - car.laneOffsetM) > 1.8f) continue
                 val gap = (other.distanceM - car.distanceM) * car.direction
-                if (gap in 1f..24f) {
-                    val safeLimit = if (gap < 11.5f) 0f else other.speedMs * ((gap - 10f) / 14f).coerceIn(0f, 1f)
-                    targetSpeed = minOf(targetSpeed, safeLimit)
+                if (gap in 1f..65f) {
+                    val wet=weather==WeatherPreset.HEAVY_RAIN || weather==WeatherPreset.LIGHT_RAIN || weather==WeatherPreset.MOUNTAIN_FOG
+                    targetSpeed = minOf(targetSpeed, TrafficFlow.safeSpeed(gap,other.speedMs,car.speedMs,wet))
                 }
             }
 

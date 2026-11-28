@@ -13,7 +13,9 @@ data class ControlInputs(
     val brake: Float = 0f,
     val steer: Float = 0f, // -1 (left) .. +1 (right)
     val clutch: Float = 0f,
-    val handbrake: Boolean = false
+    val handbrake: Boolean = false,
+    val automated: Boolean = false,
+    val automatedGear: AutomaticShifterState = AutomaticShifterState.D
 )
 
 class VehiclePhysicsEngine {
@@ -164,7 +166,7 @@ class VehiclePhysicsEngine {
 
     fun resetToRoad(distanceM: Float, laneOffsetM: Float = 2.55f, headingOffset: Float = 0f) {
         distanceAlongRoadM = distanceM.coerceIn(10f, RoadSplineNetwork.TOTAL_ROAD_LENGTH_M - 20f)
-        lateralOffsetM = laneOffsetM
+        lateralOffsetM = laneOffsetM.coerceIn(-TerrainDriving.DRIVEABLE_HALF_WIDTH_M+2f,TerrainDriving.DRIVEABLE_HALF_WIDTH_M-2f)
         shiftCooldown = 0f
         hillHold = 0f
         prevGearNum = 1
@@ -246,7 +248,12 @@ class VehiclePhysicsEngine {
         }
 
         val sample = RoadSplineNetwork.sampleAt(distanceAlongRoadM)
-        val surface = sample.surface
+        val surface = TerrainDriving.surfaceAt(distanceAlongRoadM, lateralOffsetM, weather)
+        if (input.automated) {
+            cruiseControlEnabled = false
+            if (fuelLiters > .01f) engineRunning = true
+            autoShifter = input.automatedGear
+        }
 
         // Upgrade multipliers
         val engineMult = 1f + (customization.engineUpgradeLevel - 1) * 0.08f
@@ -258,12 +265,11 @@ class VehiclePhysicsEngine {
         val effectiveMassKg = spec.baseMassKg + (cargoMassKg + jobPayloadKg).coerceAtMost(spec.maxCargoKg + 900f)
 
         // Tire + Surface + Weather grip
-        val shoulders = if (surface == SurfaceType.ASPHALT && !sample.isUrbanStreet) {
-            val track = spec.trackWidthM * .5f
-            listOf(lateralOffsetM - track, lateralOffsetM + track).count { abs(it) > sample.widthM * .5f }
-        } else 0
-        val baseGrip = (VehicleFleetCatalog.gripFor(customization.tireType, surface) * (2 - shoulders) +
-            VehicleFleetCatalog.gripFor(customization.tireType, SurfaceType.GRAVEL) * shoulders) / 2f
+        val track = spec.trackWidthM * .5f
+        val baseGrip = (VehicleFleetCatalog.gripFor(customization.tireType,
+            TerrainDriving.surfaceAt(distanceAlongRoadM,lateralOffsetM-track,weather)) +
+            VehicleFleetCatalog.gripFor(customization.tireType,
+                TerrainDriving.surfaceAt(distanceAlongRoadM,lateralOffsetM+track,weather))) * .5f
         val wetTarget = when (weather) {
             WeatherPreset.HEAVY_RAIN -> 1f
             WeatherPreset.LIGHT_RAIN -> .6f
@@ -333,7 +339,7 @@ class VehiclePhysicsEngine {
         shiftCooldown = (shiftCooldown - dt).coerceAtLeast(0f)
         val currentGearNum: Int
         val driveDir: Int
-        if (transmissionMode == "auto") {
+        if (transmissionMode == "auto" || input.automated) {
             when (autoShifter) {
                 AutomaticShifterState.P -> {
                     activeGearLabel = "P"
@@ -375,7 +381,8 @@ class VehiclePhysicsEngine {
 
         val ratio = transmission.ratio(currentGearNum, spec.forwardGearsCount) * gearMultiplier
         val shaftRpm = wheelRpm * ratio * transmission.finalDrive
-        val manual = transmissionMode == "manual"
+        if (input.automated && transmissionMode == "manual") manualGearIndex = currentGearNum
+        val manual = transmissionMode == "manual" && !input.automated
         val pedalCoupling = ((.91f - input.clutch) / .67f).coerceIn(0f,1f)
         val coupling = if (currentGearNum == 0) 0f else if (manual) pedalCoupling else 1f
         if (manual && !assistedClutch && engineRunning && shaftRpm < spec.idleRpm * .45f &&
@@ -425,8 +432,15 @@ class VehiclePhysicsEngine {
         thermals.step(dt, ambient, forwardSpeedMs, throttle, driveForceN * forwardSpeedMs,
             brakeForceN, effectiveMassKg, engineRunning, roadWetness)
         // Gravity slope + Aero drag + Surface rolling resistance
-        val slopeSin = (sample.gradePct / 100f).coerceIn(-0.28f, 0.28f)
-        val gravityForceN = -effectiveMassKg * 9.81f * slopeSin * cos(headingOffsetFromRoadRad)
+        val h = headingOffsetFromRoadRad
+        val groundSlope = if (TerrainDriving.isOnRoad(distanceAlongRoadM,lateralOffsetM)) {
+            sample.gradePct / 100f * cos(h)
+        } else {
+            (TerrainDriving.height(distanceAlongRoadM+cos(h),lateralOffsetM+sin(h)) -
+                TerrainDriving.height(distanceAlongRoadM-cos(h),lateralOffsetM-sin(h))) * .5f
+        }
+        val slopeSin = groundSlope.coerceIn(-.48f,.48f)
+        val gravityForceN = -effectiveMassKg * 9.81f * slopeSin
         val surfaceRollMult = when (surface) {
             SurfaceType.ASPHALT -> 1.0f
             SurfaceType.DIRT -> 1.45f
@@ -484,6 +498,8 @@ class VehiclePhysicsEngine {
         val dx = (sin(sample.headingRad)*localForward + sample.rightX*lateralSpeedMs) * dt
         val dz = (cos(sample.headingRad)*localForward + sample.rightZ*lateralSpeedMs) * dt
         val prevDist = distanceAlongRoadM
+        val prevLateral = lateralOffsetM
+        val prevX = posX; val prevZ = posZ
         posX += dx
         posZ += dz
         // Project against the nearby centerline only. Overlapping segments at different
@@ -500,24 +516,31 @@ class VehiclePhysicsEngine {
         headingOffsetFromRoadRad = worldAngle-nearbyRoad.headingRad
         totalDistanceDrivenM += kotlin.math.hypot(dx,dz)
 
-        // Soft road/sidewalk boundary + guardrail collision
-        val maxLat = (sample.widthM * 0.5f) + if (sample.isUrbanStreet) 0.55f else 1.65f
-        val streetPosition = CityStreetNetwork.constrain(distanceAlongRoadM, lateralOffsetM, maxLat)
-        if (streetPosition.hitBoundary) {
-            val impactSpeed = abs(forwardSpeedMs * sin(headingOffsetFromRoadRad)) + abs(forwardSpeedMs) * 0.18f
-            lateralOffsetM = streetPosition.lateralM
-            distanceAlongRoadM = streetPosition.distanceM
-            headingOffsetFromRoadRad *= 0.25f
-            forwardSpeedMs *= 0.72f
-            lateralSpeedMs *= 0.25f
-            if (impactSpeed > 2.2f) {
-                applyCollisionDamage(impactSpeed)
+        // Streets classify the surface; they no longer act as invisible walls.
+        // Block only solid scenery or the edge of the modeled terrain, keeping steering authority.
+        var correctPose = false
+        val radius = spec.bodyWidthM * .45f
+        val limit = TerrainDriving.DRIVEABLE_HALF_WIDTH_M - radius
+        val clamped = lateralOffsetM.coerceIn(-limit,limit)
+        val outside = abs(lateralOffsetM-clamped)>.002f
+        val hitsSolid = TerrainDriving.blocked(distanceAlongRoadM,lateralOffsetM,radius) &&
+            !TerrainDriving.blocked(prevDist,prevLateral,radius)
+        if (outside || hitsSolid) {
+            val impactSpeed = abs(forwardSpeedMs)
+            if (outside) lateralOffsetM=clamped else {
+                distanceAlongRoadM=prevDist; lateralOffsetM=prevLateral
+                posX=prevX; posZ=prevZ
             }
+            correctPose = true
+            forwardSpeedMs *= .12f
+            lateralSpeedMs *= .12f
+            if (impactSpeed > 2.2f) applyCollisionDamage(impactSpeed)
         }
 
         if (livingWorld?.deliveryActive==true && MarketDelivery.inBay(distanceAlongRoadM,lateralOffsetM,spec.bodyLengthM*.5f)) {
             val side = if (prevDist < MarketDelivery.distance) -1f else 1f
             distanceAlongRoadM=MarketDelivery.distance+side*(6.1f+spec.bodyLengthM*.5f)
+            correctPose=true
             if (abs(forwardSpeedMs)>2.2f) applyCollisionDamage(abs(forwardSpeedMs))
             forwardSpeedMs=0f
             lateralSpeedMs=0f
@@ -528,6 +551,7 @@ class VehiclePhysicsEngine {
             if (abs(distanceAlongRoadM - rb.distanceM) < 4.8f && abs(lateralOffsetM) < 3.8f) {
                 val pushSide = if (lateralOffsetM >= 0f) 1f else -1f
                 lateralOffsetM = pushSide * 4.1f
+                correctPose=true
                 forwardSpeedMs *= 0.88f
             }
         }
@@ -561,7 +585,7 @@ class VehiclePhysicsEngine {
         wheelRotationRad = (wheelRotationRad + (forwardSpeedMs / spec.wheelRadiusM) * dt) % (2f * PI.toFloat())
         val accelMs2 = (forwardSpeedMs - prevSpeed) / dt
         lastAcceleration = accelMs2.coerceIn(-14f, 12f)
-        val cornerLatG = (yawRate * forwardSpeedMs) + (sample.curvatureRadPerM * forwardSpeedMs * forwardSpeedMs * 0.45f)
+        val cornerLatG = yawRate * forwardSpeedMs + if (TerrainDriving.isOnRoad(distanceAlongRoadM,lateralOffsetM)) sample.curvatureRadPerM * forwardSpeedMs * forwardSpeedMs * .45f else 0f
         val targetSlip = if (abs(forwardSpeedMs) > 7f && (input.handbrake || abs(cornerLatG) > 5.5f * totalGrip)) {
             ((cornerLatG / (totalGrip * 7.5f)) * (if (input.handbrake) 22f else 11f)).coerceIn(-28f, 28f)
         } else 0f
@@ -632,12 +656,13 @@ class VehiclePhysicsEngine {
         }
 
         val roadHere = RoadSplineNetwork.sampleAt(distanceAlongRoadM)
-        if (streetPosition.hitBoundary || kotlin.math.abs(lateralOffsetM - streetPosition.lateralM) > .01f ||
+        if (correctPose ||
             distanceAlongRoadM <= 8f || distanceAlongRoadM >= RoadSplineNetwork.TOTAL_ROAD_LENGTH_M - 15f) {
             posX = roadHere.x + roadHere.rightX*lateralOffsetM
             posZ = roadHere.z + roadHere.rightZ*lateralOffsetM
         }
-        posY = roadHere.y + customization.rideHeightOffsetM
+        posY = TerrainDriving.height(distanceAlongRoadM,lateralOffsetM) + customization.rideHeightOffsetM
+        headingOffsetFromRoadRad = kotlin.math.atan2(sin(worldAngle-roadHere.headingRad),cos(worldAngle-roadHere.headingRad))
         headingRad = roadHere.headingRad + headingOffsetFromRoadRad
 
         return telemetry(throttle, brake, input.handbrake, forces, livingWorld)
@@ -712,7 +737,7 @@ class VehiclePhysicsEngine {
             pitchDeg = chassisPitchRad * 180f / PI.toFloat(),
             rollDeg = chassisRollRad * 180f / PI.toFloat(),
             headingDeg = ((headingRad * 180f / PI.toFloat()) % 360f + 360f) % 360f,
-            surface = currentSample.surface,
+            surface = TerrainDriving.surfaceAt(distanceAlongRoadM,lateralOffsetM,weather),
             regionId = currentSample.regionId,
             regionNameAr = currentSample.regionNameAr,
             activeChunkId = currentSample.chunkId,
@@ -767,7 +792,7 @@ class VehiclePhysicsEngine {
     private fun syncWorldPosition() {
         val sample = RoadSplineNetwork.sampleAt(distanceAlongRoadM)
         posX = sample.x + sample.rightX * lateralOffsetM
-        posY = sample.y + customization.rideHeightOffsetM
+        posY = TerrainDriving.height(distanceAlongRoadM,lateralOffsetM) + customization.rideHeightOffsetM
         posZ = sample.z + sample.rightZ * lateralOffsetM
         headingRad = sample.headingRad + headingOffsetFromRoadRad
     }

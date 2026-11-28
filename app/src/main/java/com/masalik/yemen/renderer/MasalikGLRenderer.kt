@@ -624,9 +624,9 @@ class MasalikGLRenderer(
                 val d=t.distanceAlongRoadM+(xx-t.posX)*sin(anchor.headingRad)+(zz-t.posZ)*cos(anchor.headingRad)
                 val section=RoadSplineNetwork.sampleAt(d)
                 val lane=(xx-section.x)*section.rightX+(zz-section.z)*section.rightZ
-                val constrained=com.masalik.yemen.game.CityStreetNetwork.constrain(d,lane,section.widthM*.5f+2.8f)
+                val solid=com.masalik.yemen.game.TerrainDriving.blocked(d,lane,.15f)
                 val floor=RoadSplineNetwork.terrainHeightAt(xx,zz,section,lane)
-                if ((section.isUrbanStreet && constrained.hitBoundary) || targetY+deltaY*fraction<floor+.3f) {
+                if (solid || targetY+deltaY*fraction<floor+.3f) {
                     val limit=(i-1)/16f
                     eyeX=targetX+deltaX*limit; eyeZ=targetZ+deltaZ*limit; eyeY=maxOf(targetY+deltaY*limit,floor+.4f)
                     break
@@ -745,7 +745,7 @@ class MasalikGLRenderer(
                 pushTri(shoulder, p0x, s0.y + swLift0, p0z, 0f, v0, p2x, s1.y + swLift1, p2z, 1f, v1, p3x, s1.y + swLift1, p3z, 0f, v1, 0f, 1f, 0f)
             }
 
-            val offsets = (listOf(hw0 + swW, hw0 + 18f, hw0 + 46f, hw0 + 88f) +
+            val offsets = (listOf(hw0 + swW, hw0 + 9f, hw0 + 18f, hw0 + 30f, hw0 + 46f, hw0 + 65f, hw0 + 88f, 120f, com.masalik.yemen.game.TerrainDriving.RENDERED_HALF_WIDTH_M) +
                 listOf(-SabirRoad.offset(s0.distanceM)+SabirRoad.halfWidth+2f).filter { s0.distanceM in SabirRoad.start..SabirRoad.end && it > hw0+swW }).distinct().sorted()
             for (side in intArrayOf(-1, 1)) {
                 for (band in 0 until offsets.lastIndex) {
@@ -861,7 +861,12 @@ class MasalikGLRenderer(
             RegionId.TIHAMA_PLAINS -> Triple(0.72f, 0.62f, 0.38f)
             RegionId.COASTAL_ROAD -> Triple(0.76f, 0.68f, 0.46f)
         }
-        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, textures.naturalRoads.getValue(SurfaceType.ROCK))
+        val terrainSurface = when (regionId) {
+            RegionId.MASALIK_DESERT, RegionId.TIHAMA_PLAINS, RegionId.COASTAL_ROAD -> SurfaceType.SAND
+            RegionId.NAQIL_SAHAB -> SurfaceType.ROCK
+            else -> SurfaceType.DIRT
+        }
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, textures.naturalRoads.getValue(terrainSurface))
         GLES30.glUniform2f(shaders.uUvScale, 1f, 1f)
         GLES30.glUniform1f(shaders.uUseTexture, .52f)
         GLES30.glUniform1f(shaders.uMetallic, 0f)
@@ -910,17 +915,14 @@ class MasalikGLRenderer(
             } else if (sample.isUrbanStreet && !com.masalik.yemen.game.CityStreetNetwork.isJunction(d, 15f)) {
                 val isModern = sample.isModernBoulevard
                 for (side in intArrayOf(-1, 1)) {
-                    // Keep the working waterfront open to the sea.
-                    if (side > 0 && abs(d - YemenJourneys.HARBOUR_M) < 115f) continue
-                    if (abs(d - YemenJourneys.GATE_M) < 18f) continue
-                    val bHash = (hash xor (dInt * (if (side > 0) 257 else 149))) and 0x7fffffff
+                    val building = com.masalik.yemen.game.TerrainDriving.cityBuilding(dInt,side) ?: continue
+                    val bHash = building.hash
                     val profile = com.masalik.yemen.game.CityArchitectureCatalog.profile(sample.regionId)
-                    val buildingW = profile.buildingWidthM + (bHash % 4)
-                    val buildingD = 12.0f + (bHash % 6)
+                    val buildingW = building.width
+                    val buildingD = building.depth
                     val floors = profile.minFloors + (bHash % profile.floorVariants)
                     val buildingH = floors * 3.5f
-                    val lat = side * (sample.widthM * 0.5f + 3.9f + buildingW * 0.52f)
-                    if (SabirRoad.overlaps(d, lat, buildingW*.5f+3f)) continue
+                    val lat = building.lane
                     val bx = sample.x + sample.rightX * lat
                     val bz = sample.z + sample.rightZ * lat
                     val by = sample.y + buildingH * 0.5f

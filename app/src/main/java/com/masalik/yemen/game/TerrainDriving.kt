@@ -1,0 +1,114 @@
+package com.masalik.yemen.game
+
+import kotlin.math.abs
+import kotlin.math.floor
+
+/**
+ * The terrain is driveable, not just scenery. The navigation graph identifies paved roads;
+ * only the rendered world's outer edge and actual solid scenery constrain vehicle movement.
+ */
+object TerrainDriving {
+    const val DRIVEABLE_HALF_WIDTH_M = 120f
+    const val RENDERED_HALF_WIDTH_M = 150f
+
+    fun isOnRoad(d: Float, lane: Float): Boolean {
+        val s = RoadSplineNetwork.sampleAt(d)
+        if (abs(lane) <= s.widthM*.5f || SabirRoad.overlaps(d,lane)) return true
+        val district = CityStreetNetwork.districtAt(d) ?: return false
+        val grid=CityStreetNetwork
+        if (abs(lane)>grid.SIDE_STREET_OFFSET_M+grid.SIDE_HALF_WIDTH_M) return false
+        if (district.junctionsM.any { abs(it-d)<=grid.SIDE_HALF_WIDTH_M }) return true
+        return abs(abs(lane)-grid.SIDE_STREET_OFFSET_M)<=grid.SIDE_HALF_WIDTH_M &&
+            d >= district.junctionsM.first()-grid.SIDE_HALF_WIDTH_M &&
+            d <= district.junctionsM.last()+grid.SIDE_HALF_WIDTH_M
+    }
+
+    fun surfaceAt(d: Float, lane: Float, weather: WeatherPreset = WeatherPreset.CLEAR): SurfaceType {
+        val s = RoadSplineNetwork.sampleAt(d)
+        if (isOnRoad(d, lane)) return if (abs(lane) > s.widthM * .5f) SurfaceType.ASPHALT else s.surface
+        val shoulder = abs(lane) <= s.widthM * .5f + 3.6f
+        if (shoulder) return SurfaceType.GRAVEL
+        return when (s.regionId) {
+            RegionId.MASALIK_DESERT, RegionId.TIHAMA_PLAINS, RegionId.COASTAL_ROAD -> SurfaceType.SAND
+            RegionId.NAQIL_SAHAB -> SurfaceType.ROCK
+            else -> if (weather == WeatherPreset.HEAVY_RAIN || weather == WeatherPreset.LIGHT_RAIN) SurfaceType.MUD else SurfaceType.DIRT
+        }
+    }
+
+    fun height(d: Float, lane: Float): Float {
+        val s = RoadSplineNetwork.sampleAt(d)
+        val x = s.x + s.rightX * lane
+        val z = s.z + s.rightZ * lane
+        return RoadSplineNetwork.terrainHeightAt(x, z, s, lane)
+    }
+
+    /** Same authoring dimensions and omissions as the main rendered city buildings. */
+    data class Building(val d: Float, val lane: Float, val width: Float, val depth: Float, val hash: Int)
+    fun cityBuilding(dInt: Int, side: Int): Building? {
+        val d = dInt.toFloat()
+        if (d < 22f || d >= RoadSplineNetwork.TOTAL_ROAD_LENGTH_M - 20f) return null
+        val s = RoadSplineNetwork.sampleAt(d)
+        if (!s.isUrbanStreet || s.hasTunnel || CityStreetNetwork.isJunction(d, 15f)) return null
+        if (side > 0 && abs(d-YemenJourneys.HARBOUR_M)<115f || abs(d-YemenJourneys.GATE_M)<18f) return null
+        val baseHash = ((dInt * 2654435761L) ushr 16).toInt() and 0x7fffffff
+        val hash = (baseHash xor (dInt * if (side > 0) 257 else 149)) and 0x7fffffff
+        val width = CityArchitectureCatalog.profile(s.regionId).buildingWidthM + hash % 4
+        val lane = side * (s.widthM * .5f + 3.9f + width * .52f)
+        if (SabirRoad.overlaps(d,lane,width*.5f+3f)) return null
+        return Building(d,lane,width,12f+hash%6,hash)
+    }
+
+    private val buildings by lazy {
+        (22..(RoadSplineNetwork.TOTAL_ROAD_LENGTH_M.toInt()-20) step 22)
+            .associateWith { d -> listOfNotNull(cityBuilding(d,-1),cityBuilding(d,1)) }
+    }
+
+    fun blocked(d: Float, lane: Float, radius: Float = 0f): Boolean {
+        if (d < 8f || d > RoadSplineNetwork.TOTAL_ROAD_LENGTH_M - 15f || abs(lane) > DRIVEABLE_HALF_WIDTH_M - radius) return true
+        val s = RoadSplineNetwork.sampleAt(d)
+        if (s.hasTunnel && abs(lane) > s.widthM*.5f - radius) return true
+        if (!s.isUrbanStreet && abs(lane) < 35f) return false
+        val start = (floor((d-22f)/22f).toInt()*22).coerceAtLeast(22)
+        for (di in start..(start+66) step 22) for (b in buildings[di].orEmpty()) {
+            val side = if (b.lane>0f) 1 else -1
+            if (abs(d-b.d)<b.depth*.5f+radius && abs(lane-b.lane)<b.width*.5f+radius) return true
+            // Existing authored second-row blocks share the same deterministic placement.
+            val bs = RoadSplineNetwork.sampleAt(b.d)
+            val coastal = bs.regionId == RegionId.COASTAL_ROAD || bs.regionId == RegionId.TIHAMA_PLAINS
+            val mosque = di % 264 == 0 && side == -1
+            if (!mosque && b.hash % 8 != 0 && b.hash % 3 != 0 && di % 44 == 0 && !(coastal && side > 0)) {
+                val second = side*(48f+b.hash%6)
+                if (!SabirRoad.overlaps(b.d,second,10f) && abs(d-b.d)<b.depth*.65f+radius &&
+                    abs(lane-second)<b.width*.64f+radius) return true
+            }
+        }
+        return false
+    }
+
+    fun clearSegment(a: MapPoint, b: MapPoint, radius: Float): Boolean {
+        val steps = (a.distance(b)/2f).toInt().coerceIn(1,130)
+        return (1..steps).all { i ->
+            val t = i.toFloat()/steps
+            !blocked(a.d+(b.d-a.d)*t, a.l+(b.l-a.l)*t, radius)
+        }
+    }
+
+    /** Find an unobstructed, vehicle-sized merge point without teleporting or snapping. */
+    fun recoveryTarget(from: MapPoint, preferred: MapPoint, radius: Float): MapPoint {
+        if (clearSegment(from,preferred,radius)) return preferred
+        val candidates = mutableListOf<MapPoint>()
+        for (offset in listOf(0f,12f,-12f,24f,-24f,40f,-40f,65f,-65f)) {
+            val d = (preferred.d+offset).coerceIn(10f,RoadSplineNetwork.TOTAL_ROAD_LENGTH_M-20f)
+            for (lane in listOf(preferred.l,2.65f,-2.65f)) if (isOnRoad(d,lane)) candidates.add(MapPoint(d,lane))
+        }
+        val direct = candidates.filter { clearSegment(from,it,radius) }.minByOrNull {
+            from.distance(it)+.35f*preferred.distance(it)
+        }
+        if (direct != null) return direct
+        // Select an intermediate free point to move around building corners and entrance walls.
+        val steps = listOf(-12f,-6f,0f,6f,12f)
+        return steps.flatMap { d -> steps.map { l -> MapPoint(from.d+d,from.l+l) } }
+            .filter { from.distance(it)>3f && clearSegment(from,it,radius) }
+            .minByOrNull { it.distance(preferred)+.12f*from.distance(it) } ?: preferred
+    }
+}
