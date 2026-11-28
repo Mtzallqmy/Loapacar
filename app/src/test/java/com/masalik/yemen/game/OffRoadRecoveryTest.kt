@@ -53,6 +53,17 @@ class OffRoadRecoveryTest {
         assertEquals("manual",car.transmissionMode)
     }
 
+    @Test fun terrainClearanceRejectsInvalidCoordinatesAndVehicleOverhang() {
+        assertTrue(TerrainDriving.blocked(Float.NaN, 0f))
+        assertTrue(TerrainDriving.blocked(6000f, Float.POSITIVE_INFINITY))
+        assertTrue(TerrainDriving.blocked(8.5f, 0f, 1f))
+        assertTrue(TerrainDriving.blocked(6000f, 119.5f, 1f))
+        assertFalse(TerrainDriving.clearSegment(MapPoint(6000f, 0f), MapPoint(Float.NaN, 0f), 1f))
+        assertFalse(TerrainDriving.clearSegment(MapPoint(6000f, 0f), MapPoint(7000f, 0f), 1f))
+        assertFalse(TerrainDriving.clearSegment(MapPoint(6000f, 118f), MapPoint(6000f, 121f), 1f))
+        assertTrue(TerrainDriving.clearSegment(MapPoint(6000f, 0f), MapPoint(6002f, 0f), .5f))
+    }
+
     @Test fun trafficHeadwayRespondsToWeatherAndLeadVehicle() {
         assertEquals(0f,TrafficFlow.safeSpeed(4f,0f,12f,false),.001f)
         assertTrue(TrafficFlow.safeSpeed(30f,8f,18f,true)<TrafficFlow.safeSpeed(30f,8f,18f,false))
