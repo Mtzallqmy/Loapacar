@@ -26,7 +26,9 @@ internal data class AutoDriveCommand(val pedals: ControlInputs, val status: Auto
 
 internal class AutoDriver {
     fun canEngage(car: VehiclePhysicsEngine): Boolean =
-        car.fuelLiters > .01f && car.posX.isFinite() && car.posZ.isFinite()
+        car.fuelLiters > .01f && car.posX.isFinite() && car.posZ.isFinite() &&
+        car.headingRad.isFinite() && car.forwardSpeedMs.isFinite() &&
+        car.distanceAlongRoadM.isFinite() && car.lateralOffsetM.isFinite()
 
     private var mergeTarget: MapPoint? = null
     private var mergeGoal: MapPoint? = null
@@ -43,6 +45,17 @@ internal class AutoDriver {
             AutoDriveCommand(input.copy(automated=true,automatedGear=gear),status)
         if (!canEngage(car)) return command(ControlInputs(brake=.9f),AutoDriveStatus.BLOCKED)
         if (route?.reachable == false) return command(ControlInputs(brake=.88f),AutoDriveStatus.BLOCKED)
+        // Check the full rear corridor against moving traffic and crossing pedestrians.
+        fun rearClear(here: MapPoint, rear: MapPoint): Boolean {
+            val radius = car.spec.bodyWidthM * .5f
+            if (!TerrainDriving.clearSegment(here, rear, radius)) return false
+            val minD = minOf(here.d, rear.d) - car.spec.bodyLengthM - 2f
+            val maxD = maxOf(here.d, rear.d) + car.spec.bodyLengthM + 2f
+            val minL = minOf(here.l, rear.l) - radius - 1.5f
+            val maxL = maxOf(here.l, rear.l) + radius + 1.5f
+            return world.trafficVehicles.none { it.distanceM in minD..maxD && it.laneOffsetM in minL..maxL } &&
+                world.pedestrians.none { it.distanceM in minD..maxD && it.lateralOffsetM in minL..maxL }
+        }
         if (brakingAfterReverse) {
             if (abs(car.forwardSpeedMs)>.15f) return command(ControlInputs(brake=.9f),AutoDriveStatus.RECOVERING,AutomaticShifterState.R)
             brakingAfterReverse=false
@@ -51,7 +64,7 @@ internal class AutoDriver {
             val here=MapPoint(car.distanceAlongRoadM,car.lateralOffsetM)
             val h=car.headingOffsetFromRoadRad
             val rear=MapPoint(here.d-cos(h)*3f,here.l-sin(h)*3f)
-            if (anchor.distance(here)>4f || !TerrainDriving.clearSegment(here,rear,car.spec.bodyWidthM*.45f)) {
+            if (anchor.distance(here)>4f || !rearClear(here,rear)) {
                 reverseAnchor=null
                 brakingAfterReverse=true
                 return command(ControlInputs(brake=.9f),AutoDriveStatus.RECOVERING,AutomaticShifterState.R)
@@ -113,11 +126,15 @@ internal class AutoDriver {
             val nose=MapPoint(here.d+cos(h)*5f,here.l+sin(h)*5f)
             val rear=MapPoint(here.d-cos(h)*5f,here.l-sin(h)*5f)
             if (!TerrainDriving.clearSegment(here,nose,radius) &&
-                TerrainDriving.clearSegment(here,rear,radius)) {
+                rearClear(here,rear)) {
                 reverseAnchor=here
                 reverseSteer=-steering
                 return command(ControlInputs(brake=.9f),AutoDriveStatus.RECOVERING)
             }
+        }
+        // No safe waypoint: stop instead of accelerating toward solid scenery.
+        if (needsRecovery && here.distance(aim) < .75f) {
+            return command(ControlInputs(brake=.95f),AutoDriveStatus.BLOCKED)
         }
         val direction = if (cos(car.headingOffsetFromRoadRad) >= 0f) 1f else -1f
 
