@@ -53,6 +53,24 @@ class OffRoadRecoveryTest {
         assertEquals("manual",car.transmissionMode)
     }
 
+    @Test fun invalidFrameAndControlsDoNotCorruptVehiclePose() {
+        val car = VehiclePhysicsEngine()
+        car.resetToRoad(6000f, 65f)
+        val x = car.posX
+        val z = car.posZ
+        car.step(Float.NaN, ControlInputs(throttle = 1f), null)
+        car.step(0f, ControlInputs(throttle = 1f), null)
+        assertEquals(x, car.posX, 0f)
+        assertEquals(z, car.posZ, 0f)
+        repeat(30) {
+            car.step(1f / 60f, ControlInputs(throttle = Float.NaN, steer = Float.POSITIVE_INFINITY), null)
+        }
+        assertTrue(car.posX.isFinite())
+        assertTrue(car.posZ.isFinite())
+        assertTrue(car.forwardSpeedMs.isFinite())
+        assertTrue(car.headingRad.isFinite())
+    }
+
     @Test fun terrainClearanceRejectsInvalidCoordinatesAndVehicleOverhang() {
         assertTrue(TerrainDriving.blocked(Float.NaN, 0f))
         assertTrue(TerrainDriving.blocked(6000f, Float.POSITIVE_INFINITY))
