@@ -32,6 +32,16 @@ class SaveBackupTest {
         assertEquals(save.playerNameAr, restored.profile.playerNameAr)
     }
 
+    @Test fun preservesFreeRoamPoseAndDefaultsForLegacyDocuments() {
+        val original=SaveGameSchema(playerDistanceM=16800f,playerLateralM=65f,playerHeadingOffsetRad=-1.2f)
+        val restored=SaveBackupCodec.decode(SaveBackupCodec.encode(original,emptyList())).profile
+        assertEquals(original.playerLateralM,restored.playerLateralM,0f)
+        assertEquals(original.playerHeadingOffsetRad,restored.playerHeadingOffsetRad,.001f)
+        val legacy=SaveBackupCodec.decode("{\"schemaVersion\":3,\"playerDistanceM\":780f}").profile
+        assertEquals(2.85f,legacy.playerLateralM,0f)
+        assertEquals(0f,legacy.playerHeadingOffsetRad,0f)
+    }
+
     @Test fun invalidDocumentRejectedBeforeWriting() {
         assertThrows(Exception::class.java) { SaveBackupCodec.decode("broken") }
         assertThrows(Exception::class.java) { SaveBackupCodec.decode("{}") }

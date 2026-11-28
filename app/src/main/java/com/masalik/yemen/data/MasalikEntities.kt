@@ -1,5 +1,6 @@
 package com.masalik.yemen.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
@@ -17,6 +18,8 @@ data class PlayerProfileEntity(
     val worldTimeHours: Float = 9.0f,
     val weather: String = "CLEAR",
     val playerDistanceM: Float = 60f,
+    @ColumnInfo(defaultValue = "2.85") val playerLateralM: Float = 2.85f,
+    @ColumnInfo(defaultValue = "0.0") val playerHeadingOffsetRad: Float = 0f,
     val lastRegionId: String = "TAIZ_HIGHLANDS",
     val visitedCitiesJson: String = "[\"city_taiz_sabir\"]",
     val discoveredPoisJson: String = "[]",

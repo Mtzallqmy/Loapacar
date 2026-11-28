@@ -4,6 +4,7 @@ import com.masalik.yemen.game.DrivingTripLog
 import com.masalik.yemen.game.MissionsCatalog
 import com.masalik.yemen.game.RoadSplineNetwork
 import com.masalik.yemen.game.SaveGameSchema
+import com.masalik.yemen.game.TerrainDriving
 import kotlinx.serialization.json.*
 
 /** The portable document is independent of the on-device Room schema. */
@@ -26,7 +27,7 @@ internal object SaveBackupCodec {
         val decoded = json.decodeFromJsonElement(SaveGameSchema.serializer(), document)
         require(decoded.schemaVersion in 1..4 && decoded.selectedVehicleId in decoded.unlockedVehicles)
         require(decoded.masalikCoins >= 0 && decoded.driverXp >= 0 && decoded.missionCompletions.values.all { it >= 0 })
-        require(decoded.playerDistanceM.isFinite() && decoded.worldTimeHours.isFinite() &&
+        require(decoded.playerDistanceM.isFinite() && decoded.playerLateralM.isFinite() && decoded.playerHeadingOffsetRad.isFinite() && decoded.worldTimeHours.isFinite() &&
             decoded.totalCareerDistanceM.isFinite() && decoded.totalCareerDistanceM >= 0)
         require(decoded.missionBestTimesSec.values.all { it.isFinite() && it >= 0f })
         require(decoded.fuelByVehicle.values.all { it.isFinite() && it >= 0 })
@@ -46,6 +47,8 @@ internal object SaveBackupCodec {
         return SaveBackup(decoded.copy(
             schemaVersion = 3, missionRun = if (missing) null else progress,
             playerDistanceM = decoded.playerDistanceM.coerceIn(0f, RoadSplineNetwork.TOTAL_ROAD_LENGTH_M),
+            playerLateralM = decoded.playerLateralM.coerceIn(-TerrainDriving.DRIVEABLE_HALF_WIDTH_M+2f,TerrainDriving.DRIVEABLE_HALF_WIDTH_M-2f),
+            playerHeadingOffsetRad = kotlin.math.atan2(kotlin.math.sin(decoded.playerHeadingOffsetRad),kotlin.math.cos(decoded.playerHeadingOffsetRad)),
             worldTimeHours = decoded.worldTimeHours.coerceIn(0f, 24f),
             hudSettings = decoded.hudSettings.copy(
                 targetFps = decoded.hudSettings.targetFps.coerceIn(30, 60),

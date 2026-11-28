@@ -668,6 +668,8 @@ data class SaveGameSchema(
     val worldTimeHours: Float = 9.0f,
     val weather: WeatherPreset = WeatherPreset.CLEAR,
     val playerDistanceM: Float = 60f,
+    val playerLateralM: Float = 2.85f,
+    val playerHeadingOffsetRad: Float = 0f,
     val lastRegionId: RegionId = RegionId.TAIZ_HIGHLANDS,
     val visitedCities: List<String> = listOf("city_taiz_sabir"),
     val fuelByVehicle: Map<VehicleId, Float> = VehicleFleetCatalog.defaultFuelMap(),

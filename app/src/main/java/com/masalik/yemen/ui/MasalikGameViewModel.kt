@@ -209,7 +209,7 @@ class MasalikGameViewModel(application: Application) : AndroidViewModel(applicat
         val mission = MissionsCatalog.ALL_OFFLINE_MISSIONS.firstOrNull { it.id == progress?.id }
         run = mission?.let { MissionRun(it, progress) }
         missionElapsedSec = run?.elapsed ?: 0f
-        physics.resetToRoad(save.playerDistanceM, progress?.lateralM ?: 2.85f, progress?.headingOffsetRad ?: 0f)
+        physics.resetToRoad(save.playerDistanceM, progress?.lateralM ?: save.playerLateralM, progress?.headingOffsetRad ?: save.playerHeadingOffsetRad)
         physics.configureAiRival(mission?.hasAiRival == true, (progress?.rivalDistance ?: (save.playerDistanceM + 10f)) - 10f,
             mission?.aiRivalSpeedMs ?: 18f)
         snapToCurrentPose()
@@ -641,6 +641,8 @@ class MasalikGameViewModel(application: Application) : AndroidViewModel(applicat
         val updatedSave = current.copy(
             missionRun = null,
             playerDistanceM = physics.distanceAlongRoadM,
+            playerLateralM = physics.lateralOffsetM,
+            playerHeadingOffsetRad = physics.headingOffsetFromRoadRad,
             fuelByVehicle = current.fuelByVehicle + (physics.vehicleId to physics.fuelLiters),
             damageByVehicle = current.damageByVehicle + (physics.vehicleId to physics.damage),
             masalikCoins = nextCoins,
@@ -762,7 +764,9 @@ class MasalikGameViewModel(application: Application) : AndroidViewModel(applicat
             timeOfDay = mission.timeOfDayPreset,
             worldTimeHours = worldTimeHours,
             missionRun = run?.snapshot(physics.lateralOffsetM, physics.aiRivalDistanceM, physics.headingOffsetFromRoadRad),
-            playerDistanceM = mission.startDistanceM
+            playerDistanceM = mission.startDistanceM,
+            playerLateralM = physics.lateralOffsetM,
+            playerHeadingOffsetRad = physics.headingOffsetFromRoadRad
         )
         commitSave(nextSave)
         _uiState.update {
@@ -795,6 +799,8 @@ class MasalikGameViewModel(application: Application) : AndroidViewModel(applicat
         val visited = (current.visitedCities + city.id).distinct()
         val updated = current.copy(
             playerDistanceM = city.distanceM,
+            playerLateralM = physics.lateralOffsetM,
+            playerHeadingOffsetRad = physics.headingOffsetFromRoadRad,
             lastRegionId = city.regionId,
             visitedCities = visited,
             weather = city.defaultWeather,
@@ -1346,6 +1352,8 @@ class MasalikGameViewModel(application: Application) : AndroidViewModel(applicat
             worldTimeHours = worldTimeHours,
             timeOfDay = LivingWorldSimulation.hoursToPreset(worldTimeHours),
             playerDistanceM = physics.distanceAlongRoadM,
+            playerLateralM = physics.lateralOffsetM,
+            playerHeadingOffsetRad = physics.headingOffsetFromRoadRad,
             lastRegionId = RoadSplineNetwork.getRegionAt(physics.distanceAlongRoadM).id,
             fuelByVehicle = cur.fuelByVehicle + (physics.vehicleId to physics.fuelLiters),
             damageByVehicle = cur.damageByVehicle + (physics.vehicleId to physics.damage),
