@@ -18,8 +18,8 @@ android {
         testInstrumentationRunner = "com.masalik.yemen.TouchDriveProbe"
         minSdk = 26
         targetSdk = 36
-        versionCode = 12
-        versionName = "5.0.0"
+        versionCode = 13
+        versionName = "5.1.0"
     }
 
     signingConfigs {
@@ -39,6 +39,7 @@ android {
 
     buildTypes {
         release {
+            ndk { abiFilters += "arm64-v8a" }
             isMinifyEnabled = false
             signingConfig = signingConfigs.getByName("release")
             proguardFiles(
