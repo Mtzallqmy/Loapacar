@@ -238,7 +238,9 @@ class VehiclePhysicsEngine {
         input: ControlInputs,
         livingWorld: LivingWorldSimulation?
     ): VehicleTelemetry {
+        if (!rawDt.isFinite() || rawDt <= 0f) return telemetry(livingWorld = livingWorld)
         val dt = rawDt.coerceIn(0.004f, 0.05f)
+        val validControls = input.throttle.isFinite() && input.brake.isFinite() && input.steer.isFinite()
         lastCollisionImpulse = 0f
         lastTriggeredRadar = null
 
@@ -297,8 +299,8 @@ class VehiclePhysicsEngine {
             (0.65f + 0.35f * (damage.tiresHealthPct / 100f))).coerceIn(0.35f, 1.45f)
 
         // Effective throttle / cruise control
-        var throttle = input.throttle.coerceIn(0f, 1f)
-        val brake = input.brake.coerceIn(0f, 1f)
+        var throttle = if (validControls) input.throttle.coerceIn(0f, 1f) else 0f
+        val brake = if (validControls) input.brake.coerceIn(0f, 1f) else 1f
         if (brake > 0.1f || input.handbrake || autoShifter != AutomaticShifterState.D) {
             cruiseControlEnabled = false
         }
@@ -310,7 +312,7 @@ class VehiclePhysicsEngine {
 
         // Smooth speed-sensitive steering response tuned by Eastern/European/Sport wheel profile
         val speedKmhAbs = abs(forwardSpeedMs * 3.6f)
-        val targetSteer = input.steer.coerceIn(-1f, 1f)
+        val targetSteer = if (validControls) input.steer.coerceIn(-1f, 1f) else 0f
         val steerRate = when (steeringWheelStyle) {
             SteeringWheelStyle.JAPANESE_SPORT -> 14.5f
             SteeringWheelStyle.EUROPEAN_LUXURY -> 12.2f
