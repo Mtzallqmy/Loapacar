@@ -137,6 +137,7 @@ class MasalikGameViewModel(application: Application) : AndroidViewModel(applicat
     private val autoDriver = AutoDriver()
     private var autoDriveStatus: AutoDriveStatus? = null
     private var autoDriveHoldSec = 0f
+    private var autoDriveGyroOrigin = 0f
     private var fixedRemainder = 0.0
     private var lastTelemetry = physics.telemetry()
     private var previousTelemetry = lastTelemetry
@@ -415,8 +416,11 @@ class MasalikGameViewModel(application: Application) : AndroidViewModel(applicat
                 steer = effectiveSteer,
                 clutch = inputClutch, handbrake = inputHandbrake
             )
+            val steeringOverride = if (state.saveState.hudSettings.controlMode==TouchControlMode.TILT)
+                kotlin.math.abs(gyroController.steerNorm-autoDriveGyroOrigin)>.28f
+                else kotlin.math.abs(manualInputs.steer)>.22f
             if (autoDriveStatus != null && (manualInputs.throttle > .08f ||
-                    manualInputs.brake > .08f || kotlin.math.abs(manualInputs.steer) > .22f ||
+                    manualInputs.brake > .08f || steeringOverride ||
                     manualInputs.clutch > .08f || manualInputs.handbrake)) {
                 stopAutoDrive()
             }
@@ -962,14 +966,14 @@ class MasalikGameViewModel(application: Application) : AndroidViewModel(applicat
         stopAutoDrive()
         physics.transmissionMode = if (physics.transmissionMode == "auto") "manual" else "auto"
     }
-    fun manualGearUp() = physics.shiftManualUp()
-    fun manualGearDown() = physics.shiftManualDown()
+    @Synchronized fun manualGearUp() { stopAutoDrive(); physics.shiftManualUp() }
+    @Synchronized fun manualGearDown() { stopAutoDrive(); physics.shiftManualDown() }
     fun cycleDrivetrain() = physics.cycleDrivetrain()
     fun toggleDiffLock() {
         if (physics.drivetrainMode == com.masalik.yemen.game.DrivetrainMode.FOUR_H ||
             physics.drivetrainMode == com.masalik.yemen.game.DrivetrainMode.FOUR_L) physics.diffLockActive = !physics.diffLockActive
     }
-    fun toggleEngine() { physics.engineRunning = !physics.engineRunning }
+    @Synchronized fun toggleEngine() { stopAutoDrive(); physics.engineRunning = !physics.engineRunning }
     fun toggleHeadlights() {
         val modes = com.masalik.yemen.game.HeadlightBeamMode.entries
         val next = modes[(modes.indexOf(physics.headlightBeamMode) + 1) % modes.size]
@@ -1006,6 +1010,7 @@ class MasalikGameViewModel(application: Application) : AndroidViewModel(applicat
         inputClutch = 0f
         inputHandbrake = false
         physics.cruiseControlEnabled = false
+        autoDriveGyroOrigin=gyroController.steerNorm
         autoDriver.reset()
         planRoute()
         autoDriveStatus = AutoDriveStatus.RECOVERING

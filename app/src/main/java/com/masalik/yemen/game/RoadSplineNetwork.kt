@@ -279,9 +279,17 @@ object RoadSplineNetwork {
 
     fun terrainHeightAt(worldX: Float, worldZ: Float, roadSample: RoadSample, lateralOffsetM: Float): Float {
         val absLat = abs(lateralOffsetM)
-        if (CityStreetNetwork.districtAt(roadSample.distanceM) != null && absLat < 44f) return roadSample.y
-        if (roadSample.distanceM in SabirRoad.start..SabirRoad.end && lateralOffsetM < 0f &&
-            lateralOffsetM >= SabirRoad.offset(roadSample.distanceM)-SabirRoad.halfWidth-5f) return roadSample.y
+        val district = CityStreetNetwork.districtAt(roadSample.distanceM)
+        val cityFlatten = if (district != null) {
+            val longitudinal=((180f-abs(roadSample.distanceM-district.centerM))/18f).coerceIn(0f,1f)
+            val lateral=((60f-absLat)/16f).coerceIn(0f,1f)
+            longitudinal*lateral
+        } else 0f
+        val terraceFlatten = if (roadSample.distanceM in SabirRoad.start..SabirRoad.end && lateralOffsetM < 0f) {
+            ((lateralOffsetM-(SabirRoad.offset(roadSample.distanceM)-SabirRoad.halfWidth-13f))/8f).coerceIn(0f,1f)
+        } else 0f
+        val flatten=maxOf(cityFlatten,terraceFlatten)
+        if (flatten>=.999f) return roadSample.y
         val roadHalf = roadSample.widthM * 0.5f + 3.4f
         if (absLat <= roadHalf + 0.5f) return roadSample.y
 
@@ -314,7 +322,7 @@ object RoadSplineNetwork {
                 if (lateralOffsetM > 0f) -distOut * 0.12f else distOut * 0.26f
             }
         }
-        return roadSample.y + profileDelta * blend
+        return roadSample.y + profileDelta * blend * (1f-flatten)
     }
 
     private fun isUrbanCorridor(d: Float): Boolean {

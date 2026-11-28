@@ -189,7 +189,9 @@ internal class AutoDriver {
             ControlInputs(brake = .75f, steer = steering)
         } else {
             ControlInputs(
-                throttle = (error * .24f).coerceIn(0f, .62f),
+                throttle = if (needsRecovery && target > .5f && speed < 1f)
+                    (error * .30f + .15f).coerceIn(0f,.85f)
+                    else (error * .24f).coerceIn(0f,.62f),
                 brake = ((-error - .18f) * .33f).coerceIn(0f, .90f),
                 steer = steering
             )

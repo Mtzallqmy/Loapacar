@@ -345,6 +345,10 @@ fun DrivingHudOverlay(
                 state.autoDriveStatus?.let { driver ->
                     ToolChip("السائق الآلي · ${driver.labelAr}", true) { vm.toggleAutoDrive() }
                 }
+                if (!com.masalik.yemen.game.TerrainDriving.isOnRoad(t.distanceAlongRoadM,t.lateralOffsetM)) {
+                    Text("قيادة حرة خارج الطريق · ${t.surface.labelAr}", color=MasalikAmberSoft,
+                        fontSize=11.sp, fontWeight=FontWeight.Bold)
+                }
 
                 // Live Traffic Signal & Pedestrian Crosswalk Alert
                 state.nearbySignal?.let { sig ->
