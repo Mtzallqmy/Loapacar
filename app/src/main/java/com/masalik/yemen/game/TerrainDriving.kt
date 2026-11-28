@@ -2,6 +2,7 @@ package com.masalik.yemen.game
 
 import kotlin.math.abs
 import kotlin.math.floor
+import kotlin.math.ceil
 
 /**
  * The terrain is driveable, not just scenery. The navigation graph identifies paved roads;
@@ -64,7 +65,8 @@ object TerrainDriving {
     }
 
     fun blocked(d: Float, lane: Float, radius: Float = 0f): Boolean {
-        if (d < 8f || d > RoadSplineNetwork.TOTAL_ROAD_LENGTH_M - 15f || abs(lane) > DRIVEABLE_HALF_WIDTH_M - radius) return true
+        if (!d.isFinite() || !lane.isFinite() || !radius.isFinite() || radius < 0f) return true
+        if (d < 8f + radius || d > RoadSplineNetwork.TOTAL_ROAD_LENGTH_M - 15f - radius || abs(lane) > DRIVEABLE_HALF_WIDTH_M - radius) return true
         val s = RoadSplineNetwork.sampleAt(d)
         if (s.hasTunnel && abs(lane) > s.widthM*.5f - radius) return true
         if (!s.isUrbanStreet && abs(lane) < 35f) return false
@@ -86,7 +88,11 @@ object TerrainDriving {
     }
 
     fun clearSegment(a: MapPoint, b: MapPoint, radius: Float): Boolean {
-        val steps = (a.distance(b)/2f).toInt().coerceIn(1,130)
+        if (!a.d.isFinite() || !a.l.isFinite() || !b.d.isFinite() || !b.l.isFinite() || !radius.isFinite() || radius < 0f) return false
+        val length = a.distance(b)
+        // Reject pathological requests instead of silently undersampling obstacles.
+        if (!length.isFinite() || length > 500f) return false
+        val steps = ceil(length / 0.75f).toInt().coerceAtLeast(1)
         return (1..steps).all { i ->
             val t = i.toFloat()/steps
             !blocked(a.d+(b.d-a.d)*t, a.l+(b.l-a.l)*t, radius)
@@ -109,6 +115,6 @@ object TerrainDriving {
         val steps = listOf(-12f,-6f,0f,6f,12f)
         return steps.flatMap { d -> steps.map { l -> MapPoint(from.d+d,from.l+l) } }
             .filter { from.distance(it)>3f && clearSegment(from,it,radius) }
-            .minByOrNull { it.distance(preferred)+.12f*from.distance(it) } ?: preferred
+            .minByOrNull { it.distance(preferred)+.12f*from.distance(it) } ?: from
     }
 }
