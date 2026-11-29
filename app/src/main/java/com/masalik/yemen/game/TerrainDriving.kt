@@ -14,7 +14,7 @@ object TerrainDriving {
 
     fun isOnRoad(d: Float, lane: Float): Boolean {
         val s = RoadSplineNetwork.sampleAt(d)
-        if (abs(lane) <= s.widthM*.5f || SabirRoad.overlaps(d,lane)) return true
+        if (abs(lane) <= s.widthM*.5f || SabirRoad.overlaps(d,lane) || RegionalRoads.overlaps(d,lane)) return true
         val district = CityStreetNetwork.districtAt(d) ?: return false
         val grid=CityStreetNetwork
         if (abs(lane)>grid.SIDE_STREET_OFFSET_M+grid.SIDE_HALF_WIDTH_M) return false
@@ -26,7 +26,9 @@ object TerrainDriving {
 
     fun surfaceAt(d: Float, lane: Float, weather: WeatherPreset = WeatherPreset.CLEAR): SurfaceType {
         val s = RoadSplineNetwork.sampleAt(d)
-        if (isOnRoad(d, lane)) return if (abs(lane) > s.widthM * .5f) SurfaceType.ASPHALT else s.surface
+        if (abs(lane) <= s.widthM*.5f) return s.surface
+        RegionalRoads.at(d)?.takeIf { it.overlaps(d,lane) }?.let { return it.surface }
+        if (isOnRoad(d, lane)) return SurfaceType.ASPHALT
         val shoulder = abs(lane) <= s.widthM * .5f + 3.6f
         if (shoulder) return SurfaceType.GRAVEL
         return when (s.regionId) {
@@ -55,7 +57,7 @@ object TerrainDriving {
         val hash = (baseHash xor (dInt * if (side > 0) 257 else 149)) and 0x7fffffff
         val width = CityArchitectureCatalog.profile(s.regionId).buildingWidthM + hash % 4
         val lane = side * (s.widthM * .5f + 3.9f + width * .52f)
-        if (SabirRoad.overlaps(d,lane,width*.5f+3f)) return null
+        if (SabirRoad.overlaps(d,lane,width*.5f+3f) || RegionalRoads.overlaps(d,lane,width*.5f+3f)) return null
         return Building(d,lane,width,12f+hash%6,hash)
     }
 
@@ -80,7 +82,7 @@ object TerrainDriving {
             val mosque = di % 264 == 0 && side == -1
             if (!mosque && b.hash % 8 != 0 && b.hash % 3 != 0 && di % 44 == 0 && !(coastal && side > 0)) {
                 val second = side*(48f+b.hash%6)
-                if (!SabirRoad.overlaps(b.d,second,10f) && abs(d-b.d)<b.depth*.65f+radius &&
+                if (!SabirRoad.overlaps(b.d,second,10f) && !RegionalRoads.overlaps(b.d,second,10f) && abs(d-b.d)<b.depth*.65f+radius &&
                     abs(lane-second)<b.width*.64f+radius) return true
             }
         }
@@ -99,22 +101,31 @@ object TerrainDriving {
         }
     }
 
-    /** Find an unobstructed, vehicle-sized merge point without teleporting or snapping. */
-    fun recoveryTarget(from: MapPoint, preferred: MapPoint, radius: Float): MapPoint {
-        if (clearSegment(from,preferred,radius)) return preferred
+    /** Find an unobstructed sequence back to the chosen road, never teleporting. */
+    fun recoveryPath(from: MapPoint, preferred: MapPoint, radius: Float): List<MapPoint> {
+        if (clearSegment(from,preferred,radius)) return listOf(preferred)
+        val detour=RecoveryPathSearch.plan(from,preferred) { a,b -> clearSegment(a,b,radius) }
+        if (detour.isNotEmpty()) return detour
         val candidates = mutableListOf<MapPoint>()
         for (offset in listOf(0f,12f,-12f,24f,-24f,40f,-40f,65f,-65f)) {
             val d = (preferred.d+offset).coerceIn(10f,RoadSplineNetwork.TOTAL_ROAD_LENGTH_M-20f)
-            for (lane in listOf(preferred.l,2.65f,-2.65f)) if (isOnRoad(d,lane)) candidates.add(MapPoint(d,lane))
+            val lanes=mutableListOf(preferred.l,2.65f,-2.65f)
+            RegionalRoads.at(d)?.let { branch -> lanes.add(branch.center(d)+1.65f); lanes.add(branch.center(d)-1.65f) }
+            if (d in SabirRoad.start..SabirRoad.end) { lanes.add(SabirRoad.offset(d)+1.65f); lanes.add(SabirRoad.offset(d)-1.65f) }
+            for (lane in lanes) if (isOnRoad(d,lane)) candidates.add(MapPoint(d,lane))
         }
         val direct = candidates.filter { clearSegment(from,it,radius) }.minByOrNull {
-            from.distance(it)+.35f*preferred.distance(it)
+            from.distance(it)+.85f*preferred.distance(it)
         }
-        if (direct != null) return direct
+        if (direct != null) return listOf(direct)
         // Select an intermediate free point to move around building corners and entrance walls.
         val steps = listOf(-12f,-6f,0f,6f,12f)
-        return steps.flatMap { d -> steps.map { l -> MapPoint(from.d+d,from.l+l) } }
+        val intermediate=steps.flatMap { d -> steps.map { l -> MapPoint(from.d+d,from.l+l) } }
             .filter { from.distance(it)>3f && clearSegment(from,it,radius) }
             .minByOrNull { it.distance(preferred)+.12f*from.distance(it) } ?: from
+        return listOf(intermediate)
     }
+
+    fun recoveryTarget(from: MapPoint, preferred: MapPoint, radius: Float): MapPoint =
+        recoveryPath(from,preferred,radius).firstOrNull() ?: from
 }

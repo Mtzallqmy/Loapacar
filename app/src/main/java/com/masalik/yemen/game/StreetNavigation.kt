@@ -11,7 +11,9 @@ data class MapStreet(val a: MapPoint, val b: MapPoint) {
     fun project(p: MapPoint): MapPoint {
         val x = b.d-a.d
         val y = b.l-a.l
-        val t = (((p.d-a.d)*x + (p.l-a.l)*y)/(x*x+y*y)).coerceIn(0f,1f)
+        val lengthSquared = x*x+y*y
+        if (lengthSquared < .000001f) return a
+        val t = (((p.d-a.d)*x + (p.l-a.l)*y)/lengthSquared).coerceIn(0f,1f)
         return MapPoint(a.d+x*t,a.l+y*t)
     }
 }
@@ -23,6 +25,11 @@ object StreetNavigation {
             main.add(SabirRoad.start)
             main.add(SabirRoad.end)
             SabirRoad.points.zipWithNext { a,b -> add(MapStreet(a,b)) }
+            for (branch in RegionalRoads.all) {
+                main.add(branch.start)
+                main.add(branch.end)
+                branch.points.zipWithNext { a,b -> add(MapStreet(a,b)) }
+            }
             for (district in CityStreetNetwork.districts) {
                 main.addAll(district.junctionsM)
                 for (side in listOf(-CityStreetNetwork.SIDE_STREET_OFFSET_M,CityStreetNetwork.SIDE_STREET_OFFSET_M)) {
@@ -34,6 +41,7 @@ object StreetNavigation {
         }
     }
     fun route(start: MapPoint, goal: MapPoint, deliveryActive: Boolean=false): List<MapPoint> {
+        if (!start.d.isFinite() || !start.l.isFinite() || !goal.d.isFinite() || !goal.l.isFinite()) return emptyList()
         if (deliveryActive && MarketDelivery.inBay(goal.d,goal.l)) return emptyList()
         val source = streets.minBy { it.project(start).distance(start) }
         val dest = streets.minBy { it.project(goal).distance(goal) }

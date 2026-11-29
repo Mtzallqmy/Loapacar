@@ -13,7 +13,14 @@ object DriveDestinations {
         DriveDestination("رصيف عدن",MapPoint(21640f,2.65f)),
         DriveDestination("قرية المحويت", MapPoint(7175f, 2.65f)),
         DriveDestination("سوق مأرب", MapPoint(16812f, 2.65f)),
-        DriveDestination("محطة الحديدة", MapPoint(20520f, 2.65f)))
+        DriveDestination("محطة الحديدة", MapPoint(20520f, 2.65f)),
+        DriveDestination("ساحة ذمار", MapPoint(11400f, 2.65f)),
+        DriveDestination("سوق زبيد", MapPoint(20100f,2.65f)),
+        DriveDestination("محطة المخا", MapPoint(21050f,2.65f))) +
+        RegionalRoads.all.map { branch ->
+            val station = (branch.start + branch.end)*.5f
+            DriveDestination(branch.nameAr,MapPoint(station,branch.center(station)+1.65f))
+        }
 }
 
 /** Sample the same streets shown by GPS into right-hand lanes. Progress is local to the last fix. */

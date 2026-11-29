@@ -288,7 +288,7 @@ object RoadSplineNetwork {
         val terraceFlatten = if (roadSample.distanceM in SabirRoad.start..SabirRoad.end && lateralOffsetM < 0f) {
             ((lateralOffsetM-(SabirRoad.offset(roadSample.distanceM)-SabirRoad.halfWidth-13f))/8f).coerceIn(0f,1f)
         } else 0f
-        val flatten=maxOf(cityFlatten,terraceFlatten)
+        val flatten=maxOf(cityFlatten,terraceFlatten,RegionalRoads.terrainBlend(roadSample.distanceM,lateralOffsetM))
         if (flatten>=.999f) return roadSample.y
         val roadHalf = roadSample.widthM * 0.5f + 3.4f
         if (absLat <= roadHalf + 0.5f) return roadSample.y

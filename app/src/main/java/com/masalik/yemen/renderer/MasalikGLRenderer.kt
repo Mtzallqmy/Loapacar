@@ -5,6 +5,7 @@ import android.opengl.GLES30
 import android.opengl.GLSurfaceView
 import android.opengl.Matrix
 import com.masalik.yemen.game.SabirRoad
+import com.masalik.yemen.game.RegionalRoads
 import com.masalik.yemen.game.YemenJourneys
 import com.masalik.yemen.game.QuayHumps
 import com.masalik.yemen.game.AtmosphereSnapshot
@@ -775,11 +776,29 @@ class MasalikGLRenderer(
                 pushTri(ribbon,ax,s0.y+.085f,az,0f,v0,cx,s1.y+.085f,cz,1f,v1,ex,s1.y+.085f,ez,0f,v1,0f,1f,0f)
             }
 
+            // Rural roads use the same geometry, material and terrain model as
+            // the navigation graph and physics. Both junctions blend into the main road.
+            val regional = RegionalRoads.at((s0.distanceM+s1.distanceM)*.5f)
+            if (regional != null && regional.contains(s0.distanceM) && regional.contains(s1.distanceM)) {
+                val ribbon = roads.getOrPut(RoadFinish(regional.surface,false)) { ArrayList() }
+                val off0 = regional.center(s0.distanceM)
+                val off1 = regional.center(s1.distanceM)
+                val left0=off0-regional.halfWidth; val right0=off0+regional.halfWidth
+                val left1=off1-regional.halfWidth; val right1=off1+regional.halfWidth
+                val ax=s0.x+s0.rightX*left0; val az=s0.z+s0.rightZ*left0
+                val bx=s0.x+s0.rightX*right0; val bz=s0.z+s0.rightZ*right0
+                val cx=s1.x+s1.rightX*right1; val cz=s1.z+s1.rightZ*right1
+                val ex=s1.x+s1.rightX*left1; val ez=s1.z+s1.rightZ*left1
+                pushTri(ribbon,ax,s0.y+.075f,az,0f,v0,bx,s0.y+.075f,bz,1f,v0,cx,s1.y+.075f,cz,1f,v1,0f,1f,0f)
+                pushTri(ribbon,ax,s0.y+.075f,az,0f,v0,cx,s1.y+.075f,cz,1f,v1,ex,s1.y+.075f,ez,0f,v1,0f,1f,0f)
+            }
+
             val swLift0 = if (s0.isUrbanStreet) 0.19f else 0.02f
             val swLift1 = if (s1.isUrbanStreet) 0.19f else 0.02f
             val swW = 3.6f
             for (side in intArrayOf(-1, 1)) {
                 if (side < 0 && SabirRoad.overlaps(s0.distanceM, -hw0, swW)) continue
+                if (RegionalRoads.overlaps(s0.distanceM, side*hw0, swW)) continue
                 val in0 = side * hw0
                 val out0 = side * (hw0 + swW)
                 val in1 = side * hw1
@@ -792,8 +811,17 @@ class MasalikGLRenderer(
                 pushTri(shoulder, p0x, s0.y + swLift0, p0z, 0f, v0, p2x, s1.y + swLift1, p2z, 1f, v1, p3x, s1.y + swLift1, p3z, 0f, v1, 0f, 1f, 0f)
             }
 
+            // Densify only the terrain beside a regional road so a coarse hillside
+            // triangle cannot rise through the asphalt or gravel ribbon.
+            val branchBands = regional?.let { road ->
+                val c0 = abs(road.center(s0.distanceM)); val c1 = abs(road.center(s1.distanceM))
+                val lo = minOf(c0,c1)-road.halfWidth-2f
+                val hi = maxOf(c0,c1)+road.halfWidth+2f
+                val count = kotlin.math.ceil((hi-lo)/2f).toInt().coerceAtLeast(1)
+                (0..count).map { lo+(hi-lo)*it/count }.filter { it>hw0+swW }
+            }.orEmpty()
             val offsets = (listOf(hw0 + swW, hw0 + 9f, hw0 + 18f, hw0 + 30f, hw0 + 46f, hw0 + 65f, hw0 + 88f, 120f, com.masalik.yemen.game.TerrainDriving.RENDERED_HALF_WIDTH_M) +
-                listOf(-SabirRoad.offset(s0.distanceM)+SabirRoad.halfWidth+2f).filter { s0.distanceM in SabirRoad.start..SabirRoad.end && it > hw0+swW }).distinct().sorted()
+                listOf(-SabirRoad.offset(s0.distanceM)+SabirRoad.halfWidth+2f).filter { s0.distanceM in SabirRoad.start..SabirRoad.end && it > hw0+swW } + branchBands).distinct().sorted()
             for (side in intArrayOf(-1, 1)) {
                 for (band in 0 until offsets.lastIndex) {
                     val latA = side * offsets[band]
@@ -1149,7 +1177,7 @@ class MasalikGLRenderer(
 
                     if (authored && bHash % 3 != 0 && dInt % 44 == 0) {
                         val blockLane = side * (48f + bHash % 6)
-                        if (!SabirRoad.overlaps(d, blockLane, 10f) && !(isCoastal && side > 0)) {
+                        if (!SabirRoad.overlaps(d, blockLane, 10f) && !RegionalRoads.overlaps(d,blockLane,10f) && !(isCoastal && side > 0)) {
                             val xx = sample.x+sample.rightX*blockLane
                             val zz = sample.z+sample.rightZ*blockLane
                             val hh = buildingH*(.94f+(bHash%5)*.105f)
@@ -1209,7 +1237,7 @@ class MasalikGLRenderer(
                     else -> hillTreeMeshes
                 }
                 val scale = .76f + (hash%13)*.043f
-                if (!SabirRoad.overlaps(d,lat,2f)) for ((m, mesh) in tree) drawOrientedMesh(mesh,tx,ty,tz,sample.headingRad+hash%11,
+                if (!SabirRoad.overlaps(d,lat,2f) && !RegionalRoads.overlaps(d,lat,2f)) for ((m, mesh) in tree) drawOrientedMesh(mesh,tx,ty,tz,sample.headingRad+hash%11,
                     0f,0f,scale,scale,scale,m.r,m.g,m.b,roughness=.93f)
 
                 // Reflective Curve Chevron Signs (>>>) on outside of sharp mountain switchbacks!
@@ -1230,7 +1258,7 @@ class MasalikGLRenderer(
                 // Steel guardrail posts with amber night reflectors
                 for (gSide in intArrayOf(-1, 1)) {
                     val gLat = gSide * (sample.widthM * 0.5f + 0.60f)
-                    if (SabirRoad.overlaps(d,gLat,1.5f)) continue
+                    if (SabirRoad.overlaps(d,gLat,1.5f) || RegionalRoads.overlaps(d,gLat,1.5f)) continue
                     drawOrientedBox(
                         sample.x + sample.rightX * gLat, sample.y + 0.46f, sample.z + sample.rightZ * gLat,
                         sample.headingRad, 0.24f, 0.86f, 1.4f, 0.86f, 0.84f, 0.80f,

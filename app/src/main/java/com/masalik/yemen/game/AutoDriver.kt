@@ -32,11 +32,12 @@ internal class AutoDriver {
 
     private var mergeTarget: MapPoint? = null
     private var mergeGoal: MapPoint? = null
+    private var mergePath: List<MapPoint> = emptyList()
     private var reverseAnchor: MapPoint? = null
     private var reverseSteer = 0f
     private var brakingAfterReverse = false
     private var recoveryProbeTicks = 0
-    fun reset() { mergeTarget = null; mergeGoal = null; reverseAnchor=null; brakingAfterReverse=false; recoveryProbeTicks=0 }
+    fun reset() { mergeTarget = null; mergeGoal = null; mergePath=emptyList(); reverseAnchor=null; brakingAfterReverse=false; recoveryProbeTicks=0 }
 
     fun step(car: VehiclePhysicsEngine, world: LivingWorldSimulation, style: AutoDriveStyle,
              route: DriverRoute? = null, stopAtGoal: Boolean = true): AutoDriveCommand {
@@ -95,19 +96,26 @@ internal class AutoDriver {
         val needsRecovery = offRoad || offLane || (route == null && abs(car.headingOffsetFromRoadRad) > 1.05f)
         val radius = car.spec.bodyWidthM*.45f
         val aim = if (needsRecovery) {
+            // Preserve the detour around a row of buildings until each corner
+            // has been reached, instead of recalculating a greedy heading every tick.
+            while (mergePath.size>1 && here.distance(mergePath.first())<3f) mergePath=mergePath.drop(1)
+            if (mergePath.isNotEmpty()) mergeTarget=mergePath.first()
             val old = mergeTarget
             val goal = mergeGoal
             recoveryProbeTicks++
             val recheck = recoveryProbeTicks>=20
             if (recheck) recoveryProbeTicks=0
-            if (old == null || goal == null || here.distance(old) < lookAhead ||
+            val nearOld=old?.let { here.distance(it) } ?: Float.POSITIVE_INFINITY
+            if (old == null || goal == null || (mergePath.size<=1 && nearOld in .75f..lookAhead) ||
+                (nearOld < .75f && recheck) ||
                 goal.distance(preferred) > 35f || (recheck && !TerrainDriving.clearSegment(here,old,radius))) {
-                mergeTarget = TerrainDriving.recoveryTarget(here,preferred,radius)
+                mergePath = TerrainDriving.recoveryPath(here,preferred,radius)
+                mergeTarget = mergePath.firstOrNull()
                 mergeGoal = preferred
             }
             mergeTarget ?: preferred
         } else {
-            mergeTarget=null; mergeGoal=null
+            mergeTarget=null; mergeGoal=null; mergePath=emptyList()
             preferred
         }
         val lead = RoadSplineNetwork.sampleAt(aim.d)
