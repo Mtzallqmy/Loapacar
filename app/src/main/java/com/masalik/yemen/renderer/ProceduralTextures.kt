@@ -27,6 +27,7 @@ class ProceduralTextures(private val assets: android.content.res.AssetManager) {
     val quarterFacades: Map<com.masalik.yemen.game.RegionId,Int>
     val districtSigns: Map<com.masalik.yemen.game.RegionId,Int>
     val whiteTex: Int
+    val driverSkinTex: Int
     val naturalRoads: Map<SurfaceType, Int>
     val roadAsphaltTex: Int
     val modernBoulevardTex: Int
@@ -53,6 +54,7 @@ class ProceduralTextures(private val assets: android.content.res.AssetManager) {
     init {
         maxAnisotropy = queryMaxAnisotropy()
         whiteTex = uploadBitmap(createWhiteBitmap(), repeat = true)
+        driverSkinTex = uploadBitmap(photo("driver_skin"), repeat = true)
         val streets = mapOf(
             com.masalik.yemen.game.RegionId.TAIZ_HIGHLANDS to ("taiz" to "سوق البن  •  جبل صبر"),
             com.masalik.yemen.game.RegionId.IBB_GREEN_PEAKS to ("ibb" to "إب  •  طريق جبلة"),

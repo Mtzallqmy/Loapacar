@@ -95,6 +95,8 @@ class MasalikGLRenderer(
     private lateinit var roundedMesh: GpuMesh
     private lateinit var humanMesh: GpuMesh
     private lateinit var driverDetailMesh: GpuMesh
+    private lateinit var driverHeadMesh: GpuMesh
+    private lateinit var driverShirtMesh: GpuMesh
     private lateinit var palmMeshes: Map<JourneyScenery.Finish, GpuMesh>
     private lateinit var hillTreeMeshes: Map<JourneyScenery.Finish, GpuMesh>
     private lateinit var marketMeshes: Map<JourneyScenery.Finish, GpuMesh>
@@ -178,6 +180,8 @@ class MasalikGLRenderer(
         roundedMesh = GpuMesh(VisualMeshData.roundedBox())
         humanMesh = GpuMesh(VisualMeshData.ellipsoid())
         driverDetailMesh = GpuMesh(VisualMeshData.ellipsoid(slices=24,rings=16))
+        driverHeadMesh = loadDriverMesh("driver/head.mesh")
+        driverShirtMesh = loadDriverMesh("driver/shirt.mesh")
         cubeMesh = MeshPrimitives.createUnitCube()
         slopedBodyMesh = MeshPrimitives.createSlopedBody()
         cabinMesh = MeshPrimitives.createTrapezoidCabin()
@@ -2379,6 +2383,14 @@ class MasalikGLRenderer(
         GLES30.glUniform1f(shaders.uUnlit, 0f)
     }
 
+    private fun loadDriverMesh(path:String):GpuMesh {
+        val bytes=assets.open(path).use { it.readBytes() }
+        require(bytes.isNotEmpty() && bytes.size%96==0) { "Invalid driver mesh: $path" }
+        val data=FloatArray(bytes.size/4)
+        ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer().get(data)
+        return GpuMesh(data)
+    }
+
     /** Driver anatomy and all mechanical controls share the same cabin coordinate system.
      * The head is omitted only in a true eye-level first-person or pedal camera. */
     private fun drawCabinControlsAndDriver(t:VehicleTelemetry,cabin:CabinLayout,driverSign:Int,
@@ -2432,14 +2444,16 @@ class MasalikGLRenderer(
         val pitchLean=(cabinMotion.brake-cabinMotion.gas)*.023f
         val hip=CabinPoint(driverX,cabin.seatBaseY+.105f,cabin.seatZ+.045f)
         val shoulders=CabinPoint(driverX+lean,cabin.seatY-.255f,cabin.seatZ+.09f+pitchLean)
-        val skinR=.67f;val skinG=.45f;val skinB=.31f
+        val skinR=.70f;val skinG=.53f;val skinB=.41f
         val shirtR=.79f;val shirtG=.76f;val shirtB=.67f
         val jeansR=.17f;val jeansG=.22f;val jeansB=.28f
 
         if(viewMode!=CameraMode.CABIN_PEDALS) {
             part(hip,.34f,.20f,.28f,jeansR,jeansG,jeansB,true)
-            part(hip.mix(shoulders,.58f),.365f,.45f,.235f,shirtR,shirtG,shirtB,pitch=7f)
-            part(shoulders,.397f,.155f,.223f,shirtR,shirtG,shirtB,true)
+            val torso=world(hip.mix(shoulders,.58f))
+            drawOrientedMesh(driverShirtMesh,torso.x,torso.y,torso.z,t.headingRad,7f,lean*45f,
+                .405f,.49f,.255f,shirtR,shirtG,shirtB,metallic=0f,roughness=.93f,
+                emR=.018f,emG=.016f,emB=.012f)
             // Fabric seams, collar and diagonal seat belt.
             part(CabinPoint(shoulders.x,cabin.seatY-.195f,shoulders.z+.082f),.17f,.07f,.080f,.92f,.90f,.84f)
             limb(CabinPoint(shoulders.x+driverSign*.175f,shoulders.y+.04f,shoulders.z+.13f),
@@ -2483,23 +2497,23 @@ class MasalikGLRenderer(
             }
         }
         if(viewMode==CameraMode.CABIN_PASSENGER) {
-            // Original procedural seated character; separate facial features, ears,
-            // hair, neck and anatomical limbs are lit by the live cabin/world shader.
+            // Anatomical CC0 MakeHuman head and neck topology, with an original
+            // procedural complexion and close-cropped hair texture. No real person's likeness.
             val head=CabinPoint(driverX+lean,cabin.seatY-.012f,cabin.seatZ+.065f+pitchLean)
-            part(CabinPoint(head.x,head.y-.128f,head.z-.008f),.083f,.105f,.084f,skinR,skinG,skinB,true)
-            part(head,.183f,.242f,.195f,skinR,skinG,skinB,true)
-            // A narrower jaw, soft cheeks and a compact hair cap instead of oversized facial spheres.
-            part(CabinPoint(head.x,head.y-.067f,head.z+.018f),.150f,.105f,.159f,skinR*.98f,skinG*.98f,skinB*.98f,true)
-            part(CabinPoint(head.x,head.y+.095f,head.z-.017f),.186f,.078f,.185f,.095f,.065f,.042f,true)
-            part(CabinPoint(head.x,head.y+.020f,head.z-.077f),.181f,.166f,.052f,.095f,.065f,.042f,true)
+            val hp=world(head)
+            drawOrientedMesh(driverHeadMesh,hp.x,hp.y,hp.z,t.headingRad,
+                -pitchLean*120f,lean*45f,1f,1f,1f,1f,1f,1f,
+                texId=textures.driverSkinTex,metallic=0f,roughness=.84f,
+                emR=.021f,emG=.017f,emB=.014f)
+            part(CabinPoint(head.x,head.y-.158f,head.z-.012f),.085f,.068f,.086f,
+                skinR,skinG,skinB,true)
+            // Eye geometry uses the anatomical eye-joint coordinates of the source mesh.
             for(side in intArrayOf(-1,1)) {
-                part(CabinPoint(head.x+side*.090f,head.y-.012f,head.z-.012f),.026f,.057f,.027f,skinR*.96f,skinG*.95f,skinB*.94f,true)
-                part(CabinPoint(head.x+side*.036f,head.y+.022f,head.z+.089f),.032f,.015f,.007f,.80f,.77f,.70f,true)
-                part(CabinPoint(head.x+side*.036f,head.y+.021f,head.z+.093f),.011f,.011f,.005f,.075f,.060f,.046f,true)
-                part(CabinPoint(head.x+side*.037f,head.y+.040f,head.z+.089f),.036f,.006f,.008f,.12f,.082f,.052f,true)
+                val eye=CabinPoint(head.x+side*.0323f,head.y-.0017f,head.z+.0636f)
+                part(eye,.0288f,.0288f,.0288f,.83f,.81f,.75f,true)
+                part(CabinPoint(eye.x,eye.y,eye.z+.0134f),.012f,.012f,.003f,.19f,.12f,.072f,true)
+                part(CabinPoint(eye.x,eye.y,eye.z+.015f),.0058f,.0058f,.0018f,.023f,.021f,.018f,true)
             }
-            part(CabinPoint(head.x,head.y-.008f,head.z+.102f),.032f,.044f,.026f,skinR,skinG,skinB,true)
-            part(CabinPoint(head.x,head.y-.061f,head.z+.089f),.047f,.009f,.012f,.35f,.19f,.14f,true)
         }
     }
 
