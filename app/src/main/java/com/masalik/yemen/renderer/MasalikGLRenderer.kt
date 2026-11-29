@@ -42,6 +42,7 @@ import kotlin.math.sin
 class MasalikGLRenderer(
     private val assets: android.content.res.AssetManager,
     private val onFirstFrame: () -> Unit = {},
+    private val renderScale: () -> Float = { 1f },
     private val onStepFrame: (dtSec: Float) -> RenderFrameSnapshot
 ) : GLSurfaceView.Renderer {
 
@@ -93,6 +94,7 @@ class MasalikGLRenderer(
     private lateinit var textures: ProceduralTextures
     private lateinit var roundedMesh: GpuMesh
     private lateinit var humanMesh: GpuMesh
+    private lateinit var driverDetailMesh: GpuMesh
     private lateinit var palmMeshes: Map<JourneyScenery.Finish, GpuMesh>
     private lateinit var hillTreeMeshes: Map<JourneyScenery.Finish, GpuMesh>
     private lateinit var marketMeshes: Map<JourneyScenery.Finish, GpuMesh>
@@ -133,6 +135,7 @@ class MasalikGLRenderer(
     private var weatherAnimTime = 0f
 
     private val fxEngine = ParticleAndMirrorEngine()
+    private val sceneTarget = SceneRenderTarget()
 
     private lateinit var frameProbe: FrameProbe
     private var currentCamX = 0f
@@ -144,6 +147,7 @@ class MasalikGLRenderer(
     private var camInitialized = false
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
+        sceneTarget.contextCreated()
         GLES30.glEnable(GLES30.GL_DEPTH_TEST)
         GLES30.glDepthFunc(GLES30.GL_LEQUAL)
         GLES30.glDisable(GLES30.GL_CULL_FACE)
@@ -173,6 +177,7 @@ class MasalikGLRenderer(
         textures = ProceduralTextures(assets)
         roundedMesh = GpuMesh(VisualMeshData.roundedBox())
         humanMesh = GpuMesh(VisualMeshData.ellipsoid())
+        driverDetailMesh = GpuMesh(VisualMeshData.ellipsoid(slices=24,rings=16))
         cubeMesh = MeshPrimitives.createUnitCube()
         slopedBodyMesh = MeshPrimitives.createSlopedBody()
         cabinMesh = MeshPrimitives.createTrapezoidCabin()
@@ -261,7 +266,8 @@ class MasalikGLRenderer(
             fxEngine.endRearMirrorPass(screenWidth, screenHeight)
         }
 
-        // Pass B: Primary Full-Resolution 3D Viewport Pass
+        // Pass B: render at adaptive internal resolution, then fill the entire display.
+        val scaled=sceneTarget.begin(screenWidth,screenHeight,renderScale())
         GLES30.glClearColor(atmo.skyR, atmo.skyG, atmo.skyB, 1f)
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT)
 
@@ -289,6 +295,7 @@ class MasalikGLRenderer(
         if (showLiveMirror && !snap.cameraMode.isCabinView) {
             fxEngine.drawMirrorOverlay(shaders, skyVboId, isCockpit = false)
         }
+        sceneTarget.end(screenWidth,screenHeight,scaled)
         frameProbe.end()
         if (!firstFrameReported) { firstFrameReported = true; onFirstFrame() }
     }
@@ -2317,6 +2324,16 @@ class MasalikGLRenderer(
         drawMeshWithCurrentMatrix(roundedMesh, .32f, .34f, .36f, textures.whiteTex, 0f, 1f, 1f,
             .042f, .037f, .03f, .46f, .38f)
         mountWheel()
+        Matrix.translateM(modelMatrix,0,0f,-cabin.wheelSize*.235f,.006f)
+        Matrix.scaleM(modelMatrix,0,.059f,cabin.wheelSize*.31f,.039f)
+        drawMeshWithCurrentMatrix(roundedMesh,.31f,.34f,.37f,textures.whiteTex,0f,1f,1f,.024f,.025f,.026f,.55f,.35f)
+        for(side in intArrayOf(-1,1)) {
+            mountWheel()
+            Matrix.translateM(modelMatrix,0,side*cabin.wheelSize*.29f,.010f,-.024f)
+            Matrix.scaleM(modelMatrix,0,.066f,.046f,.019f)
+            drawMeshWithCurrentMatrix(roundedMesh,.088f,.097f,.105f,textures.whiteTex,0f,1f,1f,.02f,.022f,.024f,.10f,.55f)
+        }
+        mountWheel()
         Matrix.translateM(modelMatrix, 0, 0f, -.032f, -.022f)
         Matrix.scaleM(modelMatrix, 0, .133f, .115f, .045f)
         drawMeshWithCurrentMatrix(roundedMesh, .102f, .107f, .111f, textures.whiteTex, 0f, 1f, 1f,
@@ -2373,7 +2390,7 @@ class MasalikGLRenderer(
         fun part(p:CabinPoint,w:Float,h:Float,d:Float,r:Float,g:Float,b:Float,
                  human:Boolean=false,pitch:Float=0f,metal:Float=.03f,rough:Float=.82f) {
             val wld=world(p)
-            drawOrientedMesh(if(human) humanMesh else roundedMesh,wld.x,wld.y,wld.z,
+            drawOrientedMesh(if(human) driverDetailMesh else roundedMesh,wld.x,wld.y,wld.z,
                 t.headingRad,pitch,0f,w,h,d,r,g,b,emR=.018f,emG=.015f,emB=.012f,metallic=metal,roughness=rough)
         }
         fun limb(a:CabinPoint,b:CabinPoint,width:Float,r:Float,g:Float,bl:Float) {
@@ -2414,15 +2431,15 @@ class MasalikGLRenderer(
         val lean=t.steeringInputNorm.coerceIn(-1f,1f)*.023f
         val pitchLean=(cabinMotion.brake-cabinMotion.gas)*.023f
         val hip=CabinPoint(driverX,cabin.seatBaseY+.105f,cabin.seatZ+.045f)
-        val shoulders=CabinPoint(driverX+lean,cabin.seatY-.285f,cabin.seatZ+pitchLean)
+        val shoulders=CabinPoint(driverX+lean,cabin.seatY-.255f,cabin.seatZ+.09f+pitchLean)
         val skinR=.67f;val skinG=.45f;val skinB=.31f
         val shirtR=.79f;val shirtG=.76f;val shirtB=.67f
         val jeansR=.17f;val jeansG=.22f;val jeansB=.28f
 
         if(viewMode!=CameraMode.CABIN_PEDALS) {
             part(hip,.34f,.20f,.28f,jeansR,jeansG,jeansB,true)
-            part(hip.mix(shoulders,.58f),.395f,.44f,.235f,shirtR,shirtG,shirtB,true,pitch=4f)
-            part(shoulders,.40f,.16f,.22f,shirtR,shirtG,shirtB,true)
+            part(hip.mix(shoulders,.58f),.365f,.45f,.235f,shirtR,shirtG,shirtB,pitch=7f)
+            part(shoulders,.397f,.155f,.223f,shirtR,shirtG,shirtB,true)
             // Fabric seams, collar and diagonal seat belt.
             part(CabinPoint(shoulders.x,cabin.seatY-.195f,shoulders.z+.082f),.17f,.07f,.080f,.92f,.90f,.84f)
             limb(CabinPoint(shoulders.x+driverSign*.175f,shoulders.y+.04f,shoulders.z+.13f),
@@ -2452,9 +2469,11 @@ class MasalikGLRenderer(
                     hand=if(parkingReach>gearReach) hand.mix(parkingGrip,parkingReach) else hand.mix(knob,gearReach)
                 }
                 val shoulder=CabinPoint(shoulders.x+side*.195f,shoulders.y-.04f,shoulders.z)
-                val elbow=CabinPoint(shoulders.x+side*.245f,cabin.wheelY-.22f,cabin.seatZ+.30f)
-                limb(shoulder,elbow,.118f,shirtR,shirtG,shirtB)
-                limb(elbow,hand,.080f,skinR,skinG,skinB)
+                val elbow=CabinPoint(shoulders.x+side*.225f,cabin.wheelY-.19f,cabin.seatZ+.39f)
+                limb(shoulder,elbow,.112f,shirtR,shirtG,shirtB)
+                val wrist=elbow.mix(hand,.88f)
+                limb(elbow,wrist,.081f,skinR,skinG,skinB)
+                limb(wrist,hand,.055f,skinR,skinG,skinB)
                 part(hand,.090f,.076f,.104f,skinR,skinG,skinB,true)
                 for(finger in -1..2) {
                     part(CabinPoint(hand.x+finger*.018f,hand.y-.026f,hand.z+.027f),
@@ -2466,19 +2485,21 @@ class MasalikGLRenderer(
         if(viewMode==CameraMode.CABIN_PASSENGER) {
             // Original procedural seated character; separate facial features, ears,
             // hair, neck and anatomical limbs are lit by the live cabin/world shader.
-            val head=CabinPoint(driverX+lean,cabin.seatY+.005f,cabin.seatZ+pitchLean)
-            part(CabinPoint(head.x,head.y-.145f,head.z),.088f,.16f,.089f,skinR,skinG,skinB,true)
-            part(head,.195f,.25f,.203f,skinR,skinG,skinB,true)
-            part(CabinPoint(head.x,head.y+.079f,head.z-.018f),.203f,.125f,.205f,.105f,.074f,.047f,true)
-            part(CabinPoint(head.x,head.y-.018f,head.z-.075f),.193f,.175f,.087f,.105f,.074f,.047f,true)
+            val head=CabinPoint(driverX+lean,cabin.seatY-.012f,cabin.seatZ+.065f+pitchLean)
+            part(CabinPoint(head.x,head.y-.128f,head.z-.008f),.083f,.105f,.084f,skinR,skinG,skinB,true)
+            part(head,.183f,.242f,.195f,skinR,skinG,skinB,true)
+            // A narrower jaw, soft cheeks and a compact hair cap instead of oversized facial spheres.
+            part(CabinPoint(head.x,head.y-.067f,head.z+.018f),.150f,.105f,.159f,skinR*.98f,skinG*.98f,skinB*.98f,true)
+            part(CabinPoint(head.x,head.y+.095f,head.z-.017f),.186f,.078f,.185f,.095f,.065f,.042f,true)
+            part(CabinPoint(head.x,head.y+.020f,head.z-.077f),.181f,.166f,.052f,.095f,.065f,.042f,true)
             for(side in intArrayOf(-1,1)) {
-                part(CabinPoint(head.x+side*.098f,head.y-.010f,head.z-.006f),.044f,.083f,.047f,skinR*.96f,skinG*.95f,skinB*.94f,true)
-                part(CabinPoint(head.x+side*.039f,head.y+.018f,head.z+.089f),.040f,.021f,.022f,.88f,.85f,.76f,true)
-                part(CabinPoint(head.x+side*.039f,head.y+.017f,head.z+.100f),.015f,.016f,.013f,.096f,.073f,.055f,true)
-                part(CabinPoint(head.x+side*.039f,head.y+.043f,head.z+.087f),.043f,.010f,.017f,.13f,.088f,.055f,true)
+                part(CabinPoint(head.x+side*.090f,head.y-.012f,head.z-.012f),.026f,.057f,.027f,skinR*.96f,skinG*.95f,skinB*.94f,true)
+                part(CabinPoint(head.x+side*.036f,head.y+.022f,head.z+.089f),.032f,.015f,.007f,.80f,.77f,.70f,true)
+                part(CabinPoint(head.x+side*.036f,head.y+.021f,head.z+.093f),.011f,.011f,.005f,.075f,.060f,.046f,true)
+                part(CabinPoint(head.x+side*.037f,head.y+.040f,head.z+.089f),.036f,.006f,.008f,.12f,.082f,.052f,true)
             }
-            part(CabinPoint(head.x,head.y-.018f,head.z+.102f),.041f,.065f,.058f,skinR,skinG,skinB,true)
-            part(CabinPoint(head.x,head.y-.067f,head.z+.090f),.062f,.014f,.028f,.40f,.20f,.15f,true)
+            part(CabinPoint(head.x,head.y-.008f,head.z+.102f),.032f,.044f,.026f,skinR,skinG,skinB,true)
+            part(CabinPoint(head.x,head.y-.061f,head.z+.089f),.047f,.009f,.012f,.35f,.19f,.14f,true)
         }
     }
 

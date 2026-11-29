@@ -10,10 +10,9 @@ import com.masalik.yemen.game.GraphicsQuality
 internal class FramePacedSurfaceView(context: Context) : GLSurfaceView(context), Choreographer.FrameCallback {
     private var targetFps: Int = 60
     private var quality = GraphicsQuality.HIGH
-    private var scale = 1f
+    @Volatile private var scale = 1f
+    val sceneRenderScale get() = scale
     private var lastAdaptMs = SystemClock.uptimeMillis()
-    private var requestedWidth = 0
-    private var requestedHeight = 0
     private var slowSamples = 0
     private var fastSamples = 0
 
@@ -44,23 +43,8 @@ internal class FramePacedSurfaceView(context: Context) : GLSurfaceView(context),
                 fastSamples = 0
             }
         }
-        resizeSurface()
-    }
-
-    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-        super.onSizeChanged(w,h,oldw,oldh)
-        resizeSurface()
-    }
-
-    private fun resizeSurface() {
-        if (width <= 0 || height <= 0) return
-        val w = (width * scale).toInt().coerceAtLeast(1)
-        val h = (height * scale).toInt().coerceAtLeast(1)
-        if (w != requestedWidth || h != requestedHeight) {
-            requestedWidth = w
-            requestedHeight = h
-            holder.setFixedSize(w,h)
-        }
+        // Keep the SurfaceView at the display layout size. The renderer scales its
+        // internal framebuffer instead, preventing partial black viewports on Android.
     }
     private var running = false
     private var resumed = true

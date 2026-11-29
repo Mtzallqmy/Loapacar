@@ -290,7 +290,9 @@ private fun MasalikRootScreen(
                 FramePacedSurfaceView(ctx).apply {
                     setEGLContextClientVersion(3)
                     preserveEGLContextOnPause = true
-                    setRenderer(MasalikGLRenderer(ctx.assets, onFirstFrame = { Handler(Looper.getMainLooper()).post { worldReady = true } }) { dtSec -> vm.stepSimulationFrame(dtSec) })
+                    setRenderer(MasalikGLRenderer(ctx.assets,
+                        onFirstFrame = { Handler(Looper.getMainLooper()).post { worldReady = true } },
+                        renderScale = { sceneRenderScale }) { dtSec -> vm.stepSimulationFrame(dtSec) })
                     renderMode = GLSurfaceView.RENDERMODE_WHEN_DIRTY
                     onBindGLView(this)
                 }

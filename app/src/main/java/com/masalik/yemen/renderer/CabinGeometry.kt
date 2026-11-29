@@ -20,7 +20,7 @@ internal enum class CabinLayout(
 
     val driverX get() = width * .236f
     val wheelY get() = cowl - .015f
-    val wheelZ get() = dashDepth - .195f
+    val wheelZ get() = dashDepth - .295f
     val clusterY get() = cowl + .139f
     val clusterZ get() = dashDepth + .135f
     val clusterWidth get() = width * .314f
@@ -145,8 +145,14 @@ internal object CabinGeometry {
         val cushion=layout.seatBaseY
         val seatWidth=if(tall) .54f else .47f
         val seatDepth=if(tall) .56f else .61f
-        part(Material.CLOTH,0f,floor-.026f,(dash-.80f)*.5f,width*.94f,.06f,2.30f)
-        part(Material.RUBBER,0f,floor+.05f,dash-.12f,width*.93f,.10f,.46f)
+        // The solid floor and firewall fully enclose the footwells, not a floating dashboard.
+        part(Material.CLOTH,0f,floor-.026f,(dash-.80f)*.5f,width*1.02f,.085f,2.80f)
+        part(Material.RUBBER,0f,floor+.05f,dash-.12f,width*.99f,.10f,.62f)
+        part(Material.RUBBER,0f,(floor+cowl-.18f)*.5f,dash+.34f,width*1.025f,cowl-floor-.10f,.11f)
+        for(side in listOf(-1,1)) {
+            part(Material.SHELL,side*width*.49f,floor+.225f,dash-.34f,.115f,.46f,1.75f)
+            part(Material.RUBBER,side*width*.46f,floor+.06f,layout.seatZ+.10f,.12f,.105f,1.35f)
+        }
         for (side in listOf(-1,1)) {
             val sx=side*layout.driverX
             part(Material.ALLOY,sx,floor+.10f,layout.seatZ-.035f,seatWidth*.80f,.06f,.54f)

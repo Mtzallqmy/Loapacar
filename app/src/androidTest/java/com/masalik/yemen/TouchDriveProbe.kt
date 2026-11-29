@@ -90,6 +90,11 @@ class TouchDriveProbe : Instrumentation() {
                 SystemClock.sleep(650)
                 val bitmap=checkNotNull(uiAutomation.takeScreenshot())
                 check(bitmap.width>0 && bitmap.height>0)
+                // Adaptive rendering must still cover the display, not leave a black rectangular strip.
+                val right=(1..18).map { bitmap.getPixel(bitmap.width-9,bitmap.height*it/20) }
+                val bottom=(1..18).map { bitmap.getPixel(bitmap.width*it/20,bitmap.height-9) }
+                check(right.count { it==android.graphics.Color.BLACK }<16 &&
+                    bottom.count { it==android.graphics.Color.BLACK }<16) { "Incomplete full-screen viewport in $name" }
                 java.io.File(targetContext.filesDir,"$name.png").outputStream().use {
                     check(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it))
                 }
