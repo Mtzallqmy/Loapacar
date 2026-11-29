@@ -28,7 +28,11 @@ jobs:
           keytool -genkeypair -keystore "$RUNNER_TEMP/mycar-ci.p12" -storetype PKCS12 -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 7 -dname "CN=Ephemeral CI Preview"
           echo "MASALIK_KEYSTORE=$RUNNER_TEMP/mycar-ci.p12" >> "$GITHUB_ENV"
       - name: Exercise physics, verify Android assets and assemble
-        run: ./gradlew :app:testDebugUnitTest :app:assembleJourneys :app:lintJourneys
+        # Room exports the same database schema for every variant. Build debug
+        # and journeys separately so parallel KSP writers cannot truncate it.
+        run: |
+          ./gradlew :app:testDebugUnitTest
+          ./gradlew :app:assembleJourneys :app:lintJourneys
       - name: Verify packaged native code and certificate
         run: |
           apk=app/build/outputs/apk/journeys/app-journeys.apk
