@@ -296,6 +296,7 @@ fun GarageShowroomScreen(
                             Text("الدفع المدعوم: ${spec.supportedDrivetrains.joinToString(" / ") { it.label }}", color = MasalikIvory, fontSize = 11.sp)
                             Text("الخزان: ${spec.fuelTankLiters.roundToInt()} لتر", color = MasalikSky, fontSize = 11.sp)
                         }
+                        VehicleSpecSheet(spec)
                     }
 
                     1 -> {
@@ -576,5 +577,40 @@ private fun ServiceButton(
         Icon(icon, contentDescription = label, tint = MasalikEmerald, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(5.dp))
         Text(label, color = MasalikIvory, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+/** Derived data sheet. Numbers marked "تقديري" come from the game's own physics values, not official figures. */
+@Composable
+private fun VehicleSpecSheet(spec: VehicleSpec) {
+    val topKmh = (com.masalik.yemen.game.Powertrain.forVehicle(spec.id).topSpeedMs(spec, 1f, 1f) * 3.6f).roundToInt()
+    val avgPowerW = spec.maxPowerHp * 745.7f * .62f
+    val topMs = 100f / 3.6f
+    val zeroTo100 = (.5f * (spec.baseMassKg + 120f) * topMs * topMs / avgPowerW + 1.2f * (spec.forwardGearsCount / 3f)).coerceIn(3.5f, 40f)
+    val rangeKm = (spec.fuelTankLiters / spec.baseFuelBurnLPerMin.coerceAtLeast(.05f)).roundToInt()
+    val rows = listOf(
+        "السرعة القصوى (تقديري)" to "$topKmh كم/س",
+        "0 إلى 100 كم/س (تقديري)" to "${"%.1f".format(zeroTo100)} ث",
+        "القوة إلى الوزن" to "${(spec.maxPowerHp * 1000f / spec.baseMassKg).roundToInt()} حصان لكل طن",
+        "الوزن الفارغ" to "${spec.baseMassKg.roundToInt()} كجم",
+        "الأبعاد (طول × عرض × ارتفاع)" to "${"%.2f".format(spec.bodyLengthM)} × ${"%.2f".format(spec.bodyWidthM)} × ${"%.2f".format(spec.bodyHeightM)} م",
+        "قاعدة العجلات / عرض المسار" to "${"%.2f".format(spec.wheelbaseM)} / ${"%.2f".format(spec.trackWidthM)} م",
+        "قطر الإطار" to "${(spec.wheelRadiusM * 200f).roundToInt()} سم",
+        "عدد السرعات" to "${spec.forwardGearsCount}",
+        "نطاق السير بالخزان (تقديري)" to "$rangeKm كم",
+        "نطاق دوران المحرك" to "${spec.idleRpm.roundToInt()}–${spec.redlineRpm.roundToInt()} دورة/د"
+    )
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(MasalikBorder.copy(alpha = .35f)).padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        Text("بطاقة البيانات الفنية", color = MasalikAmberSoft, fontSize = 12.sp, fontWeight = FontWeight.Black)
+        rows.forEach { (label, value) ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(label, color = MasalikMuted, fontSize = 10.sp)
+                Text(value, color = MasalikIvory, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        Text("الأرقام المعلّمة بـ «تقديري» محسوبة من فيزياء اللعبة وليست بيانات رسمية من الشركة.", color = MasalikMuted, fontSize = 9.sp)
     }
 }
