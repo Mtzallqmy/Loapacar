@@ -147,8 +147,14 @@ jobs:
           set -euo pipefail
           ls -l dist
           tag="v5.2-shaas-drive.${GITHUB_RUN_NUMBER}"
-          cp dist/app-journeys.apk "dist/MyCar-5.2-preview-${GITHUB_RUN_NUMBER}.apk"
+          apk="$(find dist -name 'app-journeys.apk' | head -1)"
+          sums="$(find dist -name SHA256SUMS | head -1)"
+          pkg="$(find dist -name package.txt | head -1)"
+          extra=""
+          sig="$(find dist -name signing.txt | head -1)"
+          [ -n "$sig" ] && extra="$sig"
+          cp "$apk" "MyCar-5.2-preview-${GITHUB_RUN_NUMBER}.apk"
           gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
             --title "MyCar 5.2 preview build ${GITHUB_RUN_NUMBER} (branch feat/sayyarati-5.2-shaas-drive)" \
             --notes "Preview build from commit ${GITHUB_SHA}. Unit tests and lint passed in CI (see the Android preview run). Signed with the stable preview key, installs beside other builds as com.masalik.yemen.preview." \
-            "dist/MyCar-5.2-preview-${GITHUB_RUN_NUMBER}.apk" dist/SHA256SUMS dist/package.txt dist/signing.txt
+            "MyCar-5.2-preview-${GITHUB_RUN_NUMBER}.apk" "$sums" "$pkg" $extra
