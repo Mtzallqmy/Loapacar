@@ -63,7 +63,19 @@ internal class Powertrain(
             floatArrayOf(4.413f,2.808f,1.95f,1.511f,1.274f,1f,.793f,.651f))
         private val lc79 = Powertrain(4.10f,.55f,.85f,false,.46f,118f,
             floatArrayOf(3.60f,2.09f,1.49f,1f,.687f,.58f))
+        private val shaas25 = Powertrain(4.10f,.55f,.85f,false,.44f,118f,
+            floatArrayOf(4.53f,2.53f,1.54f,1.00f,.86f))
+        private val hilux25 = Powertrain(3.909f,.55f,.78f,false,.43f,112f,
+            floatArrayOf(4.20f,2.43f,1.49f,1.00f,.80f,.65f))
+        private val lc76 = Powertrain(4.10f,.54f,.82f,false,.47f,104f,
+            floatArrayOf(3.60f,2.09f,1.49f,1f,.69f,.58f))
+        private val hiace25 = Powertrain(3.727f,.50f,.85f,false,.42f,96f,
+            floatArrayOf(4.20f,2.40f,1.50f,1.00f,.80f,.65f))
         fun forVehicle(id: VehicleId) = when(id) {
+            VehicleId.SHAAS_2025 -> shaas25
+            VehicleId.HILUX_2025 -> hilux25
+            VehicleId.LC76_2025 -> lc76
+            VehicleId.HIACE_2025 -> hiace25
             VehicleId.PRADO_2024 -> prado
             VehicleId.LC79_2024 -> lc79
             VehicleId.SHAHIQ -> suv

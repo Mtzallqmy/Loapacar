@@ -2049,11 +2049,12 @@ class MasalikGLRenderer(
 
         // 2. Sculpted Aerodynamic Lower Body + Dark Metallic Lower Valance/Skirt
         val lowerH = hgt * 0.43f
-        val prado = vehicleId == VehicleId.PRADO_2024
-        val lc79 = vehicleId == VehicleId.LC79_2024
-        val isPickup = vehicleId in listOf(VehicleId.SAQR, VehicleId.BADIYA, VehicleId.MUNQIDH, VehicleId.NIMR, VehicleId.LC79_2024)
+        val prado = vehicleId == VehicleId.PRADO_2024 || vehicleId == VehicleId.LC76_2025
+        val lc79 = vehicleId == VehicleId.LC79_2024 || vehicleId == VehicleId.SHAAS_2025
+        val isPickup = vehicleId in listOf(VehicleId.SAQR, VehicleId.BADIYA, VehicleId.MUNQIDH, VehicleId.NIMR, VehicleId.LC79_2024,
+            VehicleId.SHAAS_2025, VehicleId.HILUX_2025)
         val isTruck = vehicleId == VehicleId.JABAL
-        val isBus = vehicleId in listOf(VehicleId.HAFILAT, VehicleId.QAFILA)
+        val isBus = vehicleId in listOf(VehicleId.HAFILAT, VehicleId.QAFILA, VehicleId.HIACE_2025)
         val lowDetail = frameQuality == com.masalik.yemen.game.GraphicsQuality.LOW
         val bodyMesh = bodies.getOrPut(vehicleId to lowDetail) {
             val lod = if (lowDetail) "low" else "high"

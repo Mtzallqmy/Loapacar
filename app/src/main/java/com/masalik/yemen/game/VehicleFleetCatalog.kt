@@ -385,6 +385,56 @@ object VehicleFleetCatalog {
             rollingResistance = 390f, maxSteerAngleDeg = 35f, wheelbaseM = 3.18f,
             trackWidthM = 1.56f, wheelRadiusM = .40f, bodyLengthM = 5.245f,
             bodyWidthM = 1.87f, bodyHeightM = 1.955f, defaultColorHex = "#E1D6B8"
+        ),
+        // 2025 additions. Names are "inspired by" designs; figures are approximate game calibrations, not official data.
+        BASE_VEHICLES.first { it.id == VehicleId.SAQR }.copy(
+            id = VehicleId.SHAAS_2025, nameAr = "تويوتا شاص 2025 V8",
+            subtitleAr = "شاص غمارة واحدة · ديزل V8 4.5 لتر · قير يدوي 5 سرعات · دفع رباعي",
+            categoryAr = "بيك أب جبلي ثقيل", unlockPriceCoins = 0,
+            maxPowerHp = 202, maxEngineTorqueNm = 430f, baseMassKg = 2330f,
+            maxCargoKg = 1200f, fuelTankLiters = 130f, baseFuelBurnLPerMin = .60f,
+            idleRpm = 700f, redlineRpm = 3800f, engineBaseFreqHz = 33f,
+            forwardGearsCount = 5, maxBrakeForceN = 21000f, dragCoefficient = .47f,
+            rollingResistance = 400f, maxSteerAngleDeg = 35f, wheelbaseM = 3.18f,
+            trackWidthM = 1.56f, wheelRadiusM = .40f, bodyLengthM = 5.27f,
+            bodyWidthM = 1.96f, bodyHeightM = 1.96f, defaultColorHex = "#D8CDAE"
+        ),
+        BASE_VEHICLES.first { it.id == VehicleId.SAQR }.copy(
+            id = VehicleId.HILUX_2025, nameAr = "تويوتا هايلكس 2025 دبل",
+            subtitleAr = "بيك أب غمارتين · ديزل 2.8 لتر · أوتوماتيك 6 سرعات · دفع رباعي",
+            categoryAr = "بيك أب عائلي", unlockPriceCoins = 0,
+            maxPowerHp = 204, maxEngineTorqueNm = 500f, baseMassKg = 2080f,
+            maxCargoKg = 1000f, fuelTankLiters = 80f, baseFuelBurnLPerMin = .38f,
+            idleRpm = 750f, redlineRpm = 4200f, engineBaseFreqHz = 37f,
+            forwardGearsCount = 6, maxBrakeForceN = 19000f, dragCoefficient = .44f,
+            rollingResistance = 360f, maxSteerAngleDeg = 35f, wheelbaseM = 3.085f,
+            trackWidthM = 1.55f, wheelRadiusM = .37f, bodyLengthM = 5.33f,
+            bodyWidthM = 1.855f, bodyHeightM = 1.82f, defaultColorHex = "#2F4054"
+        ),
+        BASE_VEHICLES.first { it.id == VehicleId.SHAHIQ }.copy(
+            id = VehicleId.LC76_2025, nameAr = "تويوتا لاندكروزر 76 ستيشن 2025",
+            subtitleAr = "ستيشن وجيه جبلي · بنزين V6 4.0 لتر · أوتوماتيك 6 سرعات · دفع رباعي",
+            categoryAr = "دفع رباعي ثقيل", unlockPriceCoins = 0,
+            maxPowerHp = 228, maxEngineTorqueNm = 360f, baseMassKg = 2200f,
+            maxCargoKg = 700f, fuelTankLiters = 130f, baseFuelBurnLPerMin = .66f,
+            idleRpm = 700f, redlineRpm = 5800f, engineBaseFreqHz = 44f,
+            forwardGearsCount = 6, maxBrakeForceN = 20000f, dragCoefficient = .47f,
+            rollingResistance = 380f, maxSteerAngleDeg = 35f, wheelbaseM = 2.73f,
+            trackWidthM = 1.56f, wheelRadiusM = .39f, bodyLengthM = 4.91f,
+            bodyWidthM = 1.96f, bodyHeightM = 1.95f, defaultColorHex = "#EFEDE5"
+        ),
+        BASE_VEHICLES.first { it.id == VehicleId.HAFILAT }.copy(
+            id = VehicleId.HIACE_2025, nameAr = "تويوتا هايس 2025",
+            subtitleAr = "فان ركاب وبضائع · ديزل 2.8 لتر · أوتوماتيك 6 سرعات · دفع خلفي",
+            categoryAr = "فان", unlockPriceCoins = 0,
+            maxPowerHp = 177, maxEngineTorqueNm = 450f, baseMassKg = 2150f,
+            maxCargoKg = 1250f, fuelTankLiters = 70f, baseFuelBurnLPerMin = .36f,
+            idleRpm = 750f, redlineRpm = 4200f, engineBaseFreqHz = 38f,
+            forwardGearsCount = 6, maxBrakeForceN = 17500f, dragCoefficient = .38f,
+            rollingResistance = 330f, maxSteerAngleDeg = 36f, wheelbaseM = 3.21f,
+            trackWidthM = 1.69f, wheelRadiusM = .35f, bodyLengthM = 5.38f,
+            bodyWidthM = 1.95f, bodyHeightM = 2.28f, defaultColorHex = "#F3F3EE",
+            defaultDrivetrain = DrivetrainMode.TWO_WD, supportedDrivetrains = listOf(DrivetrainMode.TWO_WD)
         )
     )
 
