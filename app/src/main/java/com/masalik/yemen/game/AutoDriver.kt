@@ -11,9 +11,9 @@ enum class AutoDriveStyle(
     val townKmh: Float,
     val openKmh: Float,
     /** Wide modern boulevards inside cities. */
-    val boulevardKmh: Float = townKmh * 1.4f,
+    val boulevardKmh: Float = townKmh,
     /** Highland and escarpment roads. */
-    val mountainKmh: Float = openKmh * .6f,
+    val mountainKmh: Float = openKmh,
     /** Comfortable cornering acceleration, m/s^2 (higher = faster through bends). */
     val lateralAccel: Float = 1.8f,
     /** Throttle cap, so spirited styles can accelerate with purpose. */
