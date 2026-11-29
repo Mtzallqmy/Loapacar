@@ -46,12 +46,16 @@ enum class SurfaceType(val labelAr: String) {
 enum class CameraMode(val labelAr: String, val subtitleAr: String = "") {
     CHASE_NEAR("تتبع قريب", "منظور الشخص الثالث الرياضي"),
     COCKPIT("المقصورة 3D", "قيادة واقعية من داخل المقصورة"),
+    CABIN_PASSENGER("داخلية الراكب", "شاهد السائق والمقود والمقاعد وناقل الحركة"),
+    CABIN_PEDALS("الدواسات والجلنط", "منظور داخلي للدواسات والقدمين وأدوات التحكم"),
     HOOD("غطاء المحرك", "منظور منخفض فوق غطاء المحرك"),
     CINEMATIC_ORBIT("مداري 360°", "منظور سينمائي قابل للدوران باللمس"),
     CHASE_FAR("تتبع واسع", "منظور بانورامي بعيد للطريق"),
     CINEMATIC_FRONT("أمامية", "لقطة سينمائية لمقدمة المركبة"),
     REVERSE("كاميرا الرجوع", "رؤية من خلف المركبة لتسهيل الاصطفاف"),
-    FREE_PHOTO("حرة 360°", "زاوية تصوير حرة")
+    FREE_PHOTO("حرة 360°", "زاوية تصوير حرة");
+    val isCabinView: Boolean
+        get() = this == COCKPIT || this == CABIN_PASSENGER || this == CABIN_PEDALS
 }
 
 @Serializable
@@ -507,6 +511,7 @@ data class VehicleTelemetry(
     val realismMode: DrivingRealismMode = DrivingRealismMode.SPORT,
     val throttle: Float = 0f,
     val brake: Float = 0f,
+    val clutch: Float = 0f,
     val handbrake: Boolean = false,
     val steeringInputNorm: Float = 0f,
     val steeringWheelAngleDeg: Float = 0f,

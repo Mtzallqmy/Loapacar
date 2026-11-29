@@ -24,6 +24,11 @@ internal enum class CabinLayout(
     val clusterY get() = cowl + .139f
     val clusterZ get() = dashDepth + .135f
     val clusterWidth get() = width * .314f
+    val floorY get() = maxOf(.19f,cowl-.78f)
+    val seatBaseY get() = seatY-.70f
+    val consoleY get() = cowl-.43f
+    val gearZ get() = dashDepth-.42f
+    val handbrakeZ get() = seatZ+.13f
 
     companion object {
         fun of(vehicleId: VehicleId) = when (vehicleId) {
@@ -133,6 +138,57 @@ internal object CabinGeometry {
             part(Material.SHELL, stackX, cowl - .38f, .47f, stackW, .27f, .83f, -.29f)
             part(Material.RUBBER, stackX, cowl - .235f, .30f, .14f, .075f, .18f)
         }
+
+        // Complete interior: carpeted floor, footwells, separate front seats, rear bench,
+        // upholstered headrests, seat rails, door pockets, belt anchors and console mounts.
+        val floor=layout.floorY
+        val cushion=layout.seatBaseY
+        val seatWidth=if(tall) .54f else .47f
+        val seatDepth=if(tall) .56f else .61f
+        part(Material.CLOTH,0f,floor-.026f,(dash-.80f)*.5f,width*.94f,.06f,2.30f)
+        part(Material.RUBBER,0f,floor+.05f,dash-.12f,width*.93f,.10f,.46f)
+        for (side in listOf(-1,1)) {
+            val sx=side*layout.driverX
+            part(Material.ALLOY,sx,floor+.10f,layout.seatZ-.035f,seatWidth*.80f,.06f,.54f)
+            part(Material.SHELL,sx,cushion-.115f,layout.seatZ+.03f,seatWidth*.82f,.19f,.47f)
+            part(Material.HIDE,sx,cushion,layout.seatZ+.06f,seatWidth,.16f,seatDepth,-.09f)
+            part(Material.CLOTH,sx,cushion+.024f,layout.seatZ+.10f,seatWidth*.68f,.12f,seatDepth*.82f,-.09f)
+            for (edge in listOf(-1,1)) {
+                part(Material.HIDE,sx+edge*seatWidth*.40f,cushion+.065f,layout.seatZ+.055f,.10f,.16f,seatDepth*.89f,-.10f)
+                part(Material.STITCH,sx+edge*seatWidth*.31f,cushion+.107f,layout.seatZ+.055f,.008f,.005f,seatDepth*.77f,-.09f)
+            }
+            val backZ=layout.seatZ-.25f
+            part(Material.HIDE,sx,cushion+.37f,backZ,seatWidth,.65f,.15f,-.15f)
+            part(Material.CLOTH,sx,cushion+.37f,backZ+.068f,seatWidth*.72f,.48f,.06f,-.15f)
+            for (edge in listOf(-1,1)) {
+                part(Material.HIDE,sx+edge*seatWidth*.35f,cushion+.36f,backZ+.067f,.13f,.56f,.13f,-.15f)
+                part(Material.ALLOY,sx+edge*.075f,cushion+.74f,backZ-.02f,.021f,.17f,.021f)
+            }
+            part(Material.HIDE,sx,cushion+.86f,backZ-.035f,.255f,.19f,.14f,-.10f)
+            part(Material.STITCH,sx,cushion+.86f,backZ+.03f,.205f,.006f,.012f)
+
+            val doorX=side*(width*.5f-.048f)
+            part(Material.SHELL,doorX,cowl-.40f,layout.seatZ+.05f,.088f,.49f,1.28f)
+            part(Material.HIDE,doorX-side*.048f,cowl-.275f,layout.seatZ+.19f,.15f,.105f,.63f)
+            part(trim,doorX-side*.067f,cowl-.19f,layout.seatZ+.28f,.05f,.055f,.26f)
+            part(Material.RUBBER,doorX-side*.035f,floor+.20f,layout.seatZ+.14f,.09f,.19f,.49f)
+            part(Material.HIDE,side*(width*.48f),cowl+.08f,layout.seatZ-.46f,.095f,layout.roof-cowl+.29f,.11f)
+            part(Material.RUBBER,side*(width*.45f),layout.seatY-.12f,layout.seatZ-.43f,.047f,.085f,.070f)
+        }
+        if (!tall) {
+            part(Material.HIDE,0f,cushion-.01f,layout.seatZ-.96f,width*.78f,.19f,.61f,-.07f)
+            part(Material.CLOTH,0f,cushion+.32f,layout.seatZ-1.21f,width*.77f,.62f,.17f,-.18f)
+            for(side in listOf(-1,0,1)) {
+                part(Material.HIDE,side*width*.24f,cushion+.73f,layout.seatZ-1.27f,.24f,.17f,.13f)
+            }
+        }
+        part(Material.CLOTH,0f,layout.roof-.044f,layout.seatZ-.24f,width*.94f,.069f,1.62f)
+        part(Material.RUBBER,driverX,layout.wheelY-.12f,layout.wheelZ+.17f,.112f,.13f,.30f,-.26f)
+        part(Material.HIDE,0f,layout.consoleY,layout.gearZ,.26f,.20f,.52f,-.08f)
+        part(Material.RUBBER,0f,layout.consoleY+.105f,layout.gearZ,.13f,.07f,.15f)
+        part(trim,0f,layout.consoleY+.10f,layout.gearZ+.145f,.18f,.035f,.075f)
+        part(Material.RUBBER,-driverSign*.06f,layout.consoleY-.035f,layout.handbrakeZ,.105f,.08f,.29f)
+        part(Material.ALLOY,driverX,floor+.44f,dash-.03f,.35f,.042f,.055f)
 
         // The posts and glass follow the same rake so the wipers report the real opening.
         val glassHeight = layout.roof - cowl

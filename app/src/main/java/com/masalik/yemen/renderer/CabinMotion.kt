@@ -1,0 +1,94 @@
+package com.masalik.yemen.renderer
+
+import com.masalik.yemen.game.VehicleTelemetry
+import com.masalik.yemen.game.VehicleId
+import com.masalik.yemen.game.AutomaticShifterState
+import kotlin.math.PI
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.sin
+
+internal data class CabinPoint(val x:Float,val y:Float,val z:Float) {
+    fun mix(other:CabinPoint,t:Float)=CabinPoint(x+(other.x-x)*t,y+(other.y-y)*t,z+(other.z-z)*t)
+}
+
+/** Frame-smoothed, telemetry-driven physical control positions. No Android or GL dependencies. */
+internal class CabinMotion {
+    var gas=0f
+        private set
+    var brake=0f
+        private set
+    var clutch=0f
+        private set
+    var parking=0f
+        private set
+    var gearX=0f
+        private set
+    var gearZ=0f
+        private set
+    var gearReach=0f
+        private set
+    var parkingReach=0f
+        private set
+    private var lastGear=""
+    private var lastParking=false
+    private var lastVehicle:VehicleId?=null
+
+    private fun finitePressure(value:Float)=if(value.isFinite()) value.coerceIn(0f,1f) else 0f
+    fun advance(t:VehicleTelemetry,rawDt:Float) {
+        val dt=if(rawDt.isFinite()) rawDt.coerceIn(0f,.10f) else 0f
+        val k=(dt*15f).coerceAtMost(1f)
+        val key=if(t.transmissionMode=="manual") "M"+t.gear else "A"+t.autoShifter.name
+        val (gx,gz)=gearTarget(t)
+        if(lastVehicle!=t.vehicleId) {
+            lastVehicle=t.vehicleId
+            lastGear=key; lastParking=t.handbrake
+            gas=finitePressure(t.throttle);brake=finitePressure(t.brake);clutch=finitePressure(t.clutch)
+            parking=if(t.handbrake) 1f else 0f;gearX=gx;gearZ=gz
+            gearReach=0f;parkingReach=0f
+            return
+        }
+        gas+=(finitePressure(t.throttle)-gas)*k
+        brake+=(finitePressure(t.brake)-brake)*k
+        clutch+=(finitePressure(t.clutch)-clutch)*k
+        parking+=((if(t.handbrake) 1f else 0f)-parking)*k
+        gearX+=(gx-gearX)*k;gearZ+=(gz-gearZ)*k
+        gearReach=(gearReach-dt*1.65f).coerceAtLeast(0f)
+        parkingReach=(parkingReach-dt*1.65f).coerceAtLeast(0f)
+        if(key!=lastGear) { lastGear=key; gearReach=1f }
+        if(t.handbrake!=lastParking) {lastParking=t.handbrake;parkingReach=1f}
+    }
+    fun pedal(layout:CabinLayout,driverX:Float,offset:Float,pressure:Float)=
+        CabinPoint(driverX+offset,layout.floorY+.185f-.055f*pressure,layout.dashDepth-.18f+.118f*pressure)
+
+    fun gearKnob(layout:CabinLayout)=CabinPoint(gearX,layout.consoleY+.29f,layout.gearZ+gearZ)
+    fun parkingGrip(layout:CabinLayout,driverSign:Int):CabinPoint {
+        val angle=.10f+parking*.86f
+        return CabinPoint(-driverSign*.055f,layout.consoleY+.035f+sin(angle)*.29f,layout.handbrakeZ+cos(angle)*.29f)
+    }
+    fun wheelGrip(layout:CabinLayout,driverX:Float,side:Int,wheelAngleDeg:Float):CabinPoint {
+        val a=if(wheelAngleDeg.isFinite()) -wheelAngleDeg*PI.toFloat()/180f else 0f
+        // Regrip once the wheel rotates past a half turn rather than twisting the arms through 900 degrees.
+        val phase=atan2(sin(a*2f),cos(a*2f))*.5f
+        val angle=phase+if(side<0) 2.48f else .66f
+        val radius=layout.wheelSize*.439f
+        val lx=radius*cos(angle);val ly=radius*sin(angle)
+        return CabinPoint(driverX+lx,layout.wheelY+ly*.961f,layout.wheelZ+ly*.276f)
+    }
+
+    companion object {
+        fun gearTarget(t:VehicleTelemetry):Pair<Float,Float> {
+            if(t.transmissionMode!="manual") return 0f to when(t.autoShifter) {
+                AutomaticShifterState.P -> .102f
+                AutomaticShifterState.R -> .038f
+                AutomaticShifterState.N -> -.026f
+                AutomaticShifterState.D -> -.098f
+            }
+            val n=t.gear.toIntOrNull()
+            if(t.gear=="R") return .085f to -.10f
+            if(n==null || n<1) return 0f to 0f
+            val col=((n-1)/2).coerceIn(0,2)
+            return (-.065f+col*.065f) to (if(n%2==1) .085f else -.085f)
+        }
+    }
+}

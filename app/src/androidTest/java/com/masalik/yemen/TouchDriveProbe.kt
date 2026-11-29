@@ -12,6 +12,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import androidx.lifecycle.ViewModelProvider
 import com.masalik.yemen.game.TouchControlMode
 import com.masalik.yemen.game.HudElementId
+import com.masalik.yemen.game.CameraMode
 import com.masalik.yemen.game.HudVisibilityPreset
 import com.masalik.yemen.ui.MasalikGameViewModel
 import kotlin.math.abs
@@ -81,6 +82,22 @@ class TouchDriveProbe : Instrumentation() {
                     .withVisibilityPreset(HudVisibilityPreset.ESSENTIAL))
             }
             await { widgetRect("brake_pedal")!=null && widgetRect("gas_pedal")!=null }
+            stage="interior camera and physical controls"
+            for ((mode,name) in listOf(CameraMode.CABIN_PASSENGER to "cabin-passenger",
+                CameraMode.CABIN_PEDALS to "cabin-pedals")) {
+                runOnMainSync { vm.setCameraMode(mode); vm.toggleCleanHud() }
+                await { vm.uiState.value.cameraMode==mode && widgetRect("restore_hud_button")!=null }
+                SystemClock.sleep(650)
+                val bitmap=checkNotNull(uiAutomation.takeScreenshot())
+                check(bitmap.width>0 && bitmap.height>0)
+                java.io.File(targetContext.filesDir,"$name.png").outputStream().use {
+                    check(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it))
+                }
+                bitmap.recycle()
+                runOnMainSync { vm.toggleCleanHud() }
+                await { widgetRect("gas_pedal")!=null }
+            }
+            runOnMainSync { vm.setCameraMode(CameraMode.COCKPIT) }
             stage="brake"
             start=SystemClock.uptimeMillis()
             val brake=widget("brake_pedal")
@@ -89,7 +106,7 @@ class TouchDriveProbe : Instrumentation() {
             stage="clear held brake on background"
             runOnMainSync { activity.moveTaskToBack(true) }
             await { vm.inputBrake==0f && vm.inputThrottle==0f && vm.inputSteerNorm==0f }
-            result.putString("stream","PASS two pointers, independent release, selective HUD visibility, focus loss. Emulator dispatch observation=${dispatchMs}ms, speed=${peak}km/h")
+            result.putString("stream","PASS two pointers, independent release, selective HUD visibility, interior camera captures, focus loss. Emulator dispatch observation=${dispatchMs}ms, speed=${peak}km/h")
             finish(Activity.RESULT_OK,result)
         } catch (error:Throwable) {
             result.putString("stream","FAIL during $stage: "+android.util.Log.getStackTraceString(error))

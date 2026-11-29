@@ -240,7 +240,7 @@ class VehiclePhysicsEngine {
     ): VehicleTelemetry {
         if (!rawDt.isFinite() || rawDt <= 0f) return telemetry(livingWorld = livingWorld)
         val dt = rawDt.coerceIn(0.004f, 0.05f)
-        val validControls = input.throttle.isFinite() && input.brake.isFinite() && input.steer.isFinite()
+        val validControls = input.throttle.isFinite() && input.brake.isFinite() && input.steer.isFinite() && input.clutch.isFinite()
         lastCollisionImpulse = 0f
         lastTriggeredRadar = null
 
@@ -385,7 +385,8 @@ class VehiclePhysicsEngine {
         val shaftRpm = wheelRpm * ratio * transmission.finalDrive
         if (input.automated && transmissionMode == "manual") manualGearIndex = currentGearNum
         val manual = transmissionMode == "manual" && !input.automated
-        val pedalCoupling = ((.91f - input.clutch) / .67f).coerceIn(0f,1f)
+        val clutch = if (validControls) input.clutch.coerceIn(0f,1f) else 1f
+        val pedalCoupling = ((.91f - clutch) / .67f).coerceIn(0f,1f)
         val coupling = if (currentGearNum == 0) 0f else if (manual) pedalCoupling else 1f
         if (manual && !assistedClutch && engineRunning && shaftRpm < spec.idleRpm * .45f &&
             coupling > .90f && previousEngagement < .90f && throttle < .18f) engineRunning = false
@@ -667,7 +668,7 @@ class VehiclePhysicsEngine {
         headingOffsetFromRoadRad = kotlin.math.atan2(sin(worldAngle-roadHere.headingRad),cos(worldAngle-roadHere.headingRad))
         headingRad = roadHere.headingRad + headingOffsetFromRoadRad
 
-        return telemetry(throttle, brake, input.handbrake, forces, livingWorld)
+        return telemetry(throttle, brake, input.handbrake, forces, livingWorld, clutch)
     }
 
     // Reading the pose for a menu, garage or relocated vehicle never advances simulation time.
@@ -676,7 +677,8 @@ class VehiclePhysicsEngine {
         brake: Float = 0f,
         handbrake: Boolean = false,
         forces: FloatArray? = null,
-        livingWorld: LivingWorldSimulation? = null
+        livingWorld: LivingWorldSimulation? = null,
+        clutch: Float = 0f
     ): VehicleTelemetry {
         // Nearby POI / service station detection
         var nearServiceType: String? = null
@@ -724,6 +726,7 @@ class VehiclePhysicsEngine {
             realismMode = realismMode,
             throttle = throttle,
             brake = brake,
+            clutch = clutch,
             handbrake = handbrake,
             steeringInputNorm = currentSteerInputNorm,
             steeringWheelAngleDeg = currentSteerInputNorm * (wheelRotationRangeDeg * 0.5f),

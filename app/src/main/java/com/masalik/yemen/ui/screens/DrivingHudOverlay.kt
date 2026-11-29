@@ -4,6 +4,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
@@ -625,7 +628,7 @@ fun DrivingHudOverlay(
                 settings = hud.smartWheel,
                 currentWheelDeg = t.steeringWheelAngleDeg,
                 speedKmh = t.speedKmh,
-                scale = (steerWidget?.scale ?: hud.buttonScale) * if (state.cameraMode == CameraMode.COCKPIT) 0.78f else 1f,
+                scale = (steerWidget?.scale ?: hud.buttonScale) * if (state.cameraMode.isCabinView) 0.78f else 1f,
                 opacity = steerWidget?.opacity ?: hud.hudOpacity,
                 onSteerChanged = { vm.inputSteerNorm = it },
                 onCalibrateGyro = { vm.gyroController.calibrateCenter() },
@@ -637,13 +640,13 @@ fun DrivingHudOverlay(
 
         // Compact by default so the road remains visible on short landscape screens.
         if (show(HudElementId.DASHBOARD)) {
-        if (fullDashboard && state.cameraMode != CameraMode.COCKPIT) {
+        if (fullDashboard && !state.cameraMode.isCabinView) {
             RealisticDashboardCluster(telemetry = t,
                 modifier = Modifier.align(Alignment.BottomCenter).clickable { fullDashboard = false })
         } else {
             Column(modifier = Modifier.align(Alignment.BottomCenter)
                 .clip(RoundedCornerShape(12.dp)).background(MasalikObsidian.copy(alpha = 0.82f))
-                .clickable { if (state.cameraMode != CameraMode.COCKPIT) fullDashboard = true }
+                .clickable { if (!state.cameraMode.isCabinView) fullDashboard = true }
                 .padding(horizontal = 14.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("${kotlin.math.abs(t.speedKmh).toInt()} كم/س", color = MasalikIvory,
                     fontSize = 22.sp, fontWeight = FontWeight.Bold)
@@ -652,7 +655,7 @@ fun DrivingHudOverlay(
                     Text(if (t.coolantTempC > 106f) "حرارة المحرك ${t.coolantTempC.toInt()}°"
                         else "حرارة الفرامل ${t.brakeTempC.toInt()}°", color = MasalikAmber, fontSize = 10.sp)
                 }
-                if (state.cameraMode != CameraMode.COCKPIT) Text("اضغط للعدادات", color = MasalikAmber, fontSize = 9.sp)
+                if (!state.cameraMode.isCabinView) Text("اضغط للعدادات", color = MasalikAmber, fontSize = 9.sp)
             }
         }
         }
@@ -1152,12 +1155,14 @@ private fun CameraViewSwitcherPanel(
 ) {
     val activeIcon = when (currentMode) {
         CameraMode.CINEMATIC_ORBIT, CameraMode.FREE_PHOTO -> Icons.Default.Autorenew
-        CameraMode.COCKPIT -> Icons.Default.DirectionsCar
+        CameraMode.COCKPIT, CameraMode.CABIN_PASSENGER, CameraMode.CABIN_PEDALS -> Icons.Default.DirectionsCar
         else -> Icons.Default.Videocam
     }
     val selectableModes = remember {
         listOf(
             CameraMode.COCKPIT,
+            CameraMode.CABIN_PASSENGER,
+            CameraMode.CABIN_PEDALS,
             CameraMode.HOOD,
             CameraMode.CINEMATIC_ORBIT,
             CameraMode.CHASE_NEAR,
@@ -1183,6 +1188,8 @@ private fun CameraViewSwitcherPanel(
                         .clip(RoundedCornerShape(14.dp))
                         .background(MasalikObsidian.copy(alpha = 0.92f))
                         .border(1.2.dp, MasalikAmber.copy(alpha = 0.65f), RoundedCornerShape(14.dp))
+                        .widthIn(max=450.dp)
+                        .horizontalScroll(rememberScrollState())
                         .padding(horizontal = 8.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                     verticalAlignment = Alignment.CenterVertically

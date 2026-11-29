@@ -526,7 +526,7 @@ class MasalikGameViewModel(application: Application) : AndroidViewModel(applicat
 
         // Update live cinematic audio synthesizer parameters
         physics.assistedClutch = physics.realismMode != DrivingRealismMode.SIMULATION
-        audioEngine.insideCabin = state.cameraMode == CameraMode.COCKPIT
+        audioEngine.insideCabin = state.cameraMode.isCabinView
         audioEngine.drivingActive = isDriving
         audioEngine.engineRunning = telemetry.engineRunning
         audioEngine.vehicleId = physics.vehicleId
@@ -912,6 +912,8 @@ class MasalikGameViewModel(application: Application) : AndroidViewModel(applicat
     fun cycleCameraMode() {
         val primaryCycle = listOf(
             CameraMode.COCKPIT,
+            CameraMode.CABIN_PASSENGER,
+            CameraMode.CABIN_PEDALS,
             CameraMode.HOOD,
             CameraMode.CINEMATIC_ORBIT,
             CameraMode.CHASE_NEAR,

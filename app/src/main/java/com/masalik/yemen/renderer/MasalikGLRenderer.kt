@@ -82,6 +82,7 @@ class MasalikGLRenderer(
     private val streetLighting = StreetLighting()
     private var collectUrban = false
     private lateinit var cabinDisplays: CabinDisplays
+    private val cabinMotion = CabinMotion()
     private lateinit var mirrorGlass: GpuMesh
     private var lastCabinMirrorSeconds = -1f
     private var lastCabinMirrorDistance = -1000f
@@ -221,6 +222,7 @@ class MasalikGLRenderer(
         frameQuality = snap.graphicsQuality
         val atmo = LivingWorldSimulation.sampleAtmosphere(snap.worldTimeHours, snap.weather)
         val t = snap.telemetry
+        cabinMotion.advance(t,dt)
 
         val centerDist = t.distanceAlongRoadM
         frameProbe.begin()
@@ -232,7 +234,7 @@ class MasalikGLRenderer(
 
         // Pass A: Live Rear-View Mirror Render-to-Texture FBO Pass (Backwards-facing 3D camera!)
         val showLiveMirror = snap.graphicsQuality != com.masalik.yemen.game.GraphicsQuality.LOW && !snap.isLobbyOrGarage && !snap.isReplayMode && snap.rearMirrorEnabled &&
-            (snap.cameraMode == CameraMode.COCKPIT || snap.cameraMode == CameraMode.HOOD || snap.cameraMode == CameraMode.CHASE_NEAR)
+            (snap.cameraMode == CameraMode.COCKPIT || snap.cameraMode == CameraMode.CABIN_PASSENGER || snap.cameraMode == CameraMode.HOOD || snap.cameraMode == CameraMode.CHASE_NEAR)
         val mirrorPeriod = when (snap.graphicsQuality) {
             com.masalik.yemen.game.GraphicsQuality.MEDIUM -> .16f
             com.masalik.yemen.game.GraphicsQuality.HIGH -> .10f
@@ -272,17 +274,19 @@ class MasalikGLRenderer(
             snap.cameraMode == CameraMode.FREE_PHOTO -> snap.photoFovDeg
             snap.cameraMode == CameraMode.CINEMATIC_ORBIT -> 54f + speedFovBoost * 0.55f
             snap.cameraMode == CameraMode.HOOD -> 64f + speedFovBoost * 0.65f
+            snap.cameraMode == CameraMode.CABIN_PASSENGER -> 79f
+            snap.cameraMode == CameraMode.CABIN_PEDALS -> 82f
             snap.cameraMode == CameraMode.COCKPIT || (snap.isReplayMode && snap.replayCameraAngle == ReplayCameraAngle.COCKPIT) -> snap.controls.cockpitFov + speedFovBoost * .45f * snap.controls.cameraMotion
             else -> 58f + speedFovBoost
         }
-        Matrix.perspectiveM(projMatrix, 0, fov, aspectRatio, 0.16f, 440f)
+        Matrix.perspectiveM(projMatrix, 0, fov, aspectRatio, if(snap.cameraMode.isCabinView) .075f else .16f, 440f)
         updateCameraMatrix(snap, dt)
         Matrix.multiplyMM(vpMatrix, 0, projMatrix, 0, viewMatrix, 0)
 
         renderWorldScenePass(snap, atmo, centerDist, isMirrorPass = false)
 
         // Composite Live Chrome-Framed Rear-View Mirror HUD directly on top of the 3D scene
-        if (showLiveMirror && snap.cameraMode != CameraMode.COCKPIT) {
+        if (showLiveMirror && !snap.cameraMode.isCabinView) {
             fxEngine.drawMirrorOverlay(shaders, skyVboId, isCockpit = false)
         }
         frameProbe.end()
@@ -372,12 +376,14 @@ class MasalikGLRenderer(
             val drawVehicleId = if (snap.isLobbyOrGarage) snap.previewVehicleId else t.vehicleId
             val drawCustom = if (snap.isLobbyOrGarage) snap.previewCustomization else snap.customization
             val showCockpit = !snap.isLobbyOrGarage &&
-                ((!snap.isReplayMode && snap.cameraMode == CameraMode.COCKPIT) ||
+                ((!snap.isReplayMode && snap.cameraMode.isCabinView) ||
                     (snap.isReplayMode && snap.replayCameraAngle == ReplayCameraAngle.COCKPIT))
             if (showCockpit) {
                 drawCockpitInterior(t, drawCustom, snap.wheelStyle, snap.seatSide, atmo,
                     snap.weather, snap.blinkerOn, !snap.isReplayMode && snap.rearMirrorEnabled &&
-                        frameQuality != com.masalik.yemen.game.GraphicsQuality.LOW)
+                        snap.cameraMode != CameraMode.CABIN_PEDALS &&
+                        frameQuality != com.masalik.yemen.game.GraphicsQuality.LOW,
+                    if(snap.isReplayMode) CameraMode.COCKPIT else snap.cameraMode)
             } else {
                 drawDetailedPlayerVehicle(t, drawVehicleId, drawCustom, snap.blinkerOn, atmo)
             }
@@ -550,6 +556,35 @@ class MasalikGLRenderer(
                     val cockpitRoll = (t.rollDeg * 0.0085f * snap.controls.cameraMotion).coerceIn(-0.075f, 0.075f)
                     upX = rightX * cockpitRoll; upZ = rightZ * cockpitRoll
                     camInitialized = false
+                }
+                CameraMode.CABIN_PASSENGER -> {
+                    val cabin=CabinLayout.of(t.vehicleId)
+                    val side=if(snap.seatSide==DriverSeatSide.LEFT_HAND) -1f else 1f
+                    val x=-side*cabin.driverX*.88f
+                    val z=cabin.seatZ-.055f
+                    val base=t.posY+t.suspensionBounceM*.65f
+                    eyeX=t.posX+rightX*x+fwdX*z
+                    eyeY=base+cabin.seatY+.035f
+                    eyeZ=t.posZ+rightZ*x+fwdZ*z
+                    val targetSide=side*cabin.driverX*.76f
+                    targetX=t.posX+rightX*targetSide+fwdX*(cabin.seatZ+.33f)
+                    targetY=base+cabin.seatY-.25f
+                    targetZ=t.posZ+rightZ*targetSide+fwdZ*(cabin.seatZ+.33f)
+                    camInitialized=false
+                }
+                CameraMode.CABIN_PEDALS -> {
+                    val cabin=CabinLayout.of(t.vehicleId)
+                    val side=if(snap.seatSide==DriverSeatSide.LEFT_HAND) -1f else 1f
+                    val x=side*cabin.driverX-side*.18f
+                    val z=cabin.seatZ+.20f
+                    val base=t.posY+t.suspensionBounceM*.65f
+                    eyeX=t.posX+rightX*x+fwdX*z
+                    eyeY=base+cabin.seatY-.23f
+                    eyeZ=t.posZ+rightZ*x+fwdZ*z
+                    targetX=t.posX+rightX*(side*cabin.driverX*.82f)+fwdX*(cabin.dashDepth-.17f)
+                    targetY=base+cabin.floorY+.21f
+                    targetZ=t.posZ+rightZ*(side*cabin.driverX*.82f)+fwdZ*(cabin.dashDepth-.17f)
+                    camInitialized=false
                 }
                 CameraMode.HOOD -> {
                     // Sculpted Hood-Mounted Sports Camera showing the metallic hood & dynamic pitch/roll!
@@ -2225,7 +2260,8 @@ class MasalikGLRenderer(
         atmo: AtmosphereSnapshot,
         weather: WeatherPreset,
         blinker: Boolean,
-        liveMirror: Boolean
+        liveMirror: Boolean,
+        viewMode: CameraMode
     ) {
         val cabin = CabinLayout.of(t.vehicleId)
         val driverSign = if (seatSide == DriverSeatSide.LEFT_HAND) -1 else 1
@@ -2285,7 +2321,7 @@ class MasalikGLRenderer(
         Matrix.scaleM(modelMatrix, 0, .133f, .115f, .045f)
         drawMeshWithCurrentMatrix(roundedMesh, .102f, .107f, .111f, textures.whiteTex, 0f, 1f, 1f,
             .04f, .034f, .028f, .10f, .64f)
-        drawFirstPersonDriver(t, cabin, seatX, y)
+        drawCabinControlsAndDriver(t,cabin,driverSign,y,viewMode)
 
         val glass = windshields.getOrPut(cabin) {
             GpuMesh(CabinGeometry.panel(cabin.width * .954f, cabin.roof - cabin.cowl - .055f,
@@ -2326,32 +2362,123 @@ class MasalikGLRenderer(
         GLES30.glUniform1f(shaders.uUnlit, 0f)
     }
 
-    private fun drawFirstPersonDriver(t: VehicleTelemetry, cabin: CabinLayout, driverX: Float, bodyY: Float) {
-        val forwardX = sin(t.headingRad); val forwardZ = cos(t.headingRad)
-        val rightX = cos(t.headingRad); val rightZ = -sin(t.headingRad)
-        val seatX = t.posX + rightX * driverX
-        val seatZ = t.posZ + rightZ * driverX
-        val wheelX = seatX + forwardX * cabin.wheelZ
-        val wheelZ = seatZ + forwardZ * cabin.wheelZ
-        val wheelY = bodyY + cabin.wheelY
-        val grip = cabin.wheelSize * .439f
-        val rotation = (-t.steeringWheelAngleDeg * PI.toFloat() / 180f).coerceIn(-1.1f, 1.1f)
-        for (side in intArrayOf(-1, 1)) {
-            val offset = side * .74f
-            val angle = rotation + offset
-            val localX = side * grip * cos(angle)
-            val localY = side * grip * sin(angle)
-            val handX = wheelX + rightX * localX + forwardX * localY * .276f
-            val handY = wheelY + localY * .961f
-            val handZ = wheelZ + rightZ * localX + forwardZ * localY * .276f
-            val elbowX = seatX + rightX * side * .245f + forwardX * (cabin.seatZ + .34f)
-            val elbowZ = seatZ + rightZ * side * .245f + forwardZ * (cabin.seatZ + .34f)
-            drawLimbSegment(elbowX, wheelY - .21f, elbowZ, handX, handY, handZ, .083f, .69f, .52f, .39f)
-            drawLimbSegment(seatX + rightX * side * .20f + forwardX * cabin.seatZ, wheelY - .07f,
-                seatZ + rightZ * side * .20f + forwardZ * cabin.seatZ, elbowX, wheelY - .21f, elbowZ,
-                .115f, .74f, .73f, .66f)
-            drawOrientedMesh(humanMesh, handX, handY, handZ, t.headingRad, 0f, 0f,
-                .089f, .104f, .089f, .73f, .55f, .40f, roughness = .86f)
+    /** Driver anatomy and all mechanical controls share the same cabin coordinate system.
+     * The head is omitted only in a true eye-level first-person or pedal camera. */
+    private fun drawCabinControlsAndDriver(t:VehicleTelemetry,cabin:CabinLayout,driverSign:Int,
+                                          bodyY:Float,viewMode:CameraMode) {
+        val driverX=cabin.driverX*driverSign
+        val fwdX=sin(t.headingRad);val fwdZ=cos(t.headingRad)
+        val rightX=cos(t.headingRad);val rightZ=-sin(t.headingRad)
+        fun world(p:CabinPoint)=CabinPoint(t.posX+rightX*p.x+fwdX*p.z,bodyY+p.y,t.posZ+rightZ*p.x+fwdZ*p.z)
+        fun part(p:CabinPoint,w:Float,h:Float,d:Float,r:Float,g:Float,b:Float,
+                 human:Boolean=false,pitch:Float=0f,metal:Float=.03f,rough:Float=.82f) {
+            val wld=world(p)
+            drawOrientedMesh(if(human) humanMesh else roundedMesh,wld.x,wld.y,wld.z,
+                t.headingRad,pitch,0f,w,h,d,r,g,b,emR=.018f,emG=.015f,emB=.012f,metallic=metal,roughness=rough)
+        }
+        fun limb(a:CabinPoint,b:CabinPoint,width:Float,r:Float,g:Float,bl:Float) {
+            val aw=world(a);val bw=world(b)
+            drawLimbSegment(aw.x,aw.y,aw.z,bw.x,bw.y,bw.z,width,r,g,bl)
+        }
+        fun pedal(offset:Float,pressure:Float,width:Float,height:Float):CabinPoint {
+            val center=cabinMotion.pedal(cabin,driverX,offset,pressure)
+            val pivot=CabinPoint(center.x,cabin.floorY+.43f,cabin.dashDepth-.045f)
+            limb(pivot,center,.032f,.40f,.43f,.46f)
+            part(center,width,height,.039f,.40f,.43f,.45f,pitch=-19f-pressure*27f,metal=.65f,rough=.37f)
+            // Raised rubber tread ribs remain visible as the pedal rotates.
+            val ribs=if(frameQuality==com.masalik.yemen.game.GraphicsQuality.LOW) -1..1 else -2..2
+            for(i in ribs) {
+                part(CabinPoint(center.x,center.y+i*height*.145f,center.z-.021f),
+                    width*.80f,.012f,.017f,.075f,.083f,.09f,pitch=-19f-pressure*27f)
+            }
+            return center
+        }
+        val gas=pedal(.125f,cabinMotion.gas,.062f,.145f)
+        val brake=pedal(-.005f,cabinMotion.brake,.104f,.102f)
+        val clutch=if(t.transmissionMode=="manual") pedal(-.139f,cabinMotion.clutch,.086f,.108f)
+            else CabinPoint(driverX-.145f,cabin.floorY+.12f,cabin.dashDepth-.29f)
+
+        // Mechanical selector and parking lever: the driver's hand reaches the actual knob.
+        val gearBase=CabinPoint(0f,cabin.consoleY+.12f,cabin.gearZ)
+        val knob=cabinMotion.gearKnob(cabin)
+        limb(gearBase,knob,.043f,.52f,.55f,.56f)
+        part(knob,.085f,.086f,.074f,.105f,.114f,.12f,metal=.14f,rough=.43f)
+        part(CabinPoint(knob.x,knob.y+.037f,knob.z),.060f,.015f,.060f,.61f,.62f,.60f,metal=.70f,rough=.28f)
+        val parkingBase=CabinPoint(-driverSign*.055f,cabin.consoleY+.035f,cabin.handbrakeZ)
+        val parkingGrip=cabinMotion.parkingGrip(cabin,driverSign)
+        limb(parkingBase,parkingGrip,.035f,.28f,.31f,.33f)
+        val leverMid=parkingBase.mix(parkingGrip,.77f)
+        limb(leverMid,parkingGrip,.058f,.075f,.080f,.085f)
+        part(parkingGrip,.049f,.045f,.040f,.55f,.58f,.60f,metal=.65f,rough=.34f)
+
+        val lean=t.steeringInputNorm.coerceIn(-1f,1f)*.023f
+        val pitchLean=(cabinMotion.brake-cabinMotion.gas)*.023f
+        val hip=CabinPoint(driverX,cabin.seatBaseY+.105f,cabin.seatZ+.045f)
+        val shoulders=CabinPoint(driverX+lean,cabin.seatY-.285f,cabin.seatZ+pitchLean)
+        val skinR=.67f;val skinG=.45f;val skinB=.31f
+        val shirtR=.79f;val shirtG=.76f;val shirtB=.67f
+        val jeansR=.17f;val jeansG=.22f;val jeansB=.28f
+
+        if(viewMode!=CameraMode.CABIN_PEDALS) {
+            part(hip,.34f,.20f,.28f,jeansR,jeansG,jeansB,true)
+            part(hip.mix(shoulders,.58f),.395f,.44f,.235f,shirtR,shirtG,shirtB,true,pitch=4f)
+            part(shoulders,.40f,.16f,.22f,shirtR,shirtG,shirtB,true)
+            // Fabric seams, collar and diagonal seat belt.
+            part(CabinPoint(shoulders.x,cabin.seatY-.195f,shoulders.z+.082f),.17f,.07f,.080f,.92f,.90f,.84f)
+            limb(CabinPoint(shoulders.x+driverSign*.175f,shoulders.y+.04f,shoulders.z+.13f),
+                CabinPoint(hip.x-driverSign*.13f,hip.y-.01f,hip.z+.132f),.038f,.095f,.10f,.115f)
+        }
+
+        // Seated legs: the right foot changes between gas and brake. The left foot
+        // depresses the clutch only in manual mode and rests otherwise.
+        val footRight=gas.mix(brake,(cabinMotion.brake*3.5f).coerceIn(0f,1f))
+        for(side in intArrayOf(-1,1)) {
+            val foot=if(side>0) footRight else clutch
+            val h=CabinPoint(hip.x+side*.115f,hip.y,hip.z+.075f)
+            val knee=CabinPoint(driverX+side*.116f,hip.y-.085f,cabin.seatZ+.47f)
+            val ankle=CabinPoint(foot.x,foot.y-.05f,foot.z-.13f)
+            limb(h,knee,.162f,jeansR,jeansG,jeansB)
+            limb(knee,ankle,.125f,jeansR,jeansG,jeansB)
+            part(CabinPoint(foot.x,foot.y-.055f,foot.z-.11f),.105f,.083f,.25f,.088f,.080f,.072f,true,pitch=-8f)
+            part(CabinPoint(foot.x,foot.y-.091f,foot.z-.108f),.105f,.025f,.24f,.045f,.047f,.048f)
+        }
+
+        if(viewMode!=CameraMode.CABIN_PEDALS) {
+            val gearReach=sin(cabinMotion.gearReach*PI.toFloat()).coerceIn(0f,1f)
+            val parkingReach=sin(cabinMotion.parkingReach*PI.toFloat()).coerceIn(0f,1f)
+            for(side in intArrayOf(-1,1)) {
+                var hand=cabinMotion.wheelGrip(cabin,driverX,side,t.steeringWheelAngleDeg)
+                if(side==-driverSign) {
+                    hand=if(parkingReach>gearReach) hand.mix(parkingGrip,parkingReach) else hand.mix(knob,gearReach)
+                }
+                val shoulder=CabinPoint(shoulders.x+side*.195f,shoulders.y-.04f,shoulders.z)
+                val elbow=CabinPoint(shoulders.x+side*.245f,cabin.wheelY-.22f,cabin.seatZ+.30f)
+                limb(shoulder,elbow,.118f,shirtR,shirtG,shirtB)
+                limb(elbow,hand,.080f,skinR,skinG,skinB)
+                part(hand,.090f,.076f,.104f,skinR,skinG,skinB,true)
+                for(finger in -1..2) {
+                    part(CabinPoint(hand.x+finger*.018f,hand.y-.026f,hand.z+.027f),
+                        .023f,.054f,.042f,skinR*.97f,skinG*.97f,skinB*.97f,true)
+                }
+                part(CabinPoint(hand.x-side*.039f,hand.y+.011f,hand.z),.039f,.052f,.048f,skinR,skinG,skinB,true)
+            }
+        }
+        if(viewMode==CameraMode.CABIN_PASSENGER) {
+            // Original procedural seated character; separate facial features, ears,
+            // hair, neck and anatomical limbs are lit by the live cabin/world shader.
+            val head=CabinPoint(driverX+lean,cabin.seatY+.005f,cabin.seatZ+pitchLean)
+            part(CabinPoint(head.x,head.y-.145f,head.z),.088f,.16f,.089f,skinR,skinG,skinB,true)
+            part(head,.195f,.25f,.203f,skinR,skinG,skinB,true)
+            part(CabinPoint(head.x,head.y+.079f,head.z-.018f),.203f,.125f,.205f,.105f,.074f,.047f,true)
+            part(CabinPoint(head.x,head.y-.018f,head.z-.075f),.193f,.175f,.087f,.105f,.074f,.047f,true)
+            for(side in intArrayOf(-1,1)) {
+                part(CabinPoint(head.x+side*.098f,head.y-.010f,head.z-.006f),.044f,.083f,.047f,skinR*.96f,skinG*.95f,skinB*.94f,true)
+                part(CabinPoint(head.x+side*.039f,head.y+.018f,head.z+.089f),.040f,.021f,.022f,.88f,.85f,.76f,true)
+                part(CabinPoint(head.x+side*.039f,head.y+.017f,head.z+.100f),.015f,.016f,.013f,.096f,.073f,.055f,true)
+                part(CabinPoint(head.x+side*.039f,head.y+.043f,head.z+.087f),.043f,.010f,.017f,.13f,.088f,.055f,true)
+            }
+            part(CabinPoint(head.x,head.y-.018f,head.z+.102f),.041f,.065f,.058f,skinR,skinG,skinB,true)
+            part(CabinPoint(head.x,head.y-.067f,head.z+.090f),.062f,.014f,.028f,.40f,.20f,.15f,true)
         }
     }
 
