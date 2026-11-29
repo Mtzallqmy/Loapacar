@@ -96,8 +96,10 @@ new_raw=adb("exec-out","run-as",NEW,"cat","files/migration-test/restored.json")
 new=json.loads(new_raw)
 assert new["schemaVersion"] == 4 and "tripHistory" in new
 for key in ("playerNameAr","selectedVehicleId","unlockedVehicles","masalikCoins","driverXp",
-            "customizations","missionCompletions","missionBestTimesSec","playerDistanceM","audioMixer"):
+            "missionCompletions","missionBestTimesSec","playerDistanceM","audioMixer"):
     assert old[key]==new[key],(key,old[key],new[key])
+assert all(new["customizations"].get(k)==v for k,v in old["customizations"].items())
+assert set(new["customizations"]) - set(old["customizations"]) == {"PRADO_2024","LC79_2024"}
 assert all(new["missionRun"].get(k)==v for k,v in old["missionRun"].items()), (old["missionRun"],new["missionRun"])
 for key,value in old["hudSettings"].items():
     if key=="smartWheel":
