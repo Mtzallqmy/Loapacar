@@ -2114,6 +2114,13 @@ class MasalikGLRenderer(
                 fascia(0f,lowerH*(.45f+slat*.067f),len*.528f,wid*.47f,.025f,.035f,.25f,.27f,.28f)
             fascia(0f,lowerH*.15f,len*.503f,wid*.97f,.19f,.26f,.13f,.14f,.15f)
             if(prado) fascia(0f,lowerH*.09f,len*.537f,wid*.54f,.08f,.10f,.55f,.56f,.57f)
+            if(vehicleId == VehicleId.SHAAS_2025) {
+                // 2025 face: full-width grille bar, slim lamp strips and a bright skid plate.
+                fascia(0f,lowerH*.62f,len*.531f,wid*.84f,.045f,.03f,.62f,.64f,.66f)
+                fascia(-wid*.36f,lowerH*.66f,len*.532f,wid*.17f,.05f,.03f,.95f,.96f,.88f)
+                fascia(wid*.36f,lowerH*.66f,len*.532f,wid*.17f,.05f,.03f,.95f,.96f,.88f)
+                fascia(0f,lowerH*.07f,len*.536f,wid*.50f,.07f,.09f,.50f,.52f,.54f)
+            }
             for(side in intArrayOf(-1,1)) {
                 // Contrasting sill covers and wheel-arch flares on both utility vehicles.
                 fascia(side*wid*.49f,lowerH*.17f,0f,.16f,.13f,len*.43f,.12f,.13f,.14f)
