@@ -68,7 +68,10 @@ object TerrainDriving {
             .associateWith { d -> listOfNotNull(cityBuilding(d,-1),cityBuilding(d,1)) }
     }
 
-    fun blocked(d: Float, lane: Float, radius: Float = 0f): Boolean {
+    fun blocked(d: Float, lane: Float, radius: Float = 0f): Boolean =
+        blockedStructure(d,lane,radius) || (RoadSplineNetwork.sampleAt(d).isUrbanStreet && CityLife.standBlocks(d,lane,radius))
+
+    internal fun blockedStructure(d: Float, lane: Float, radius: Float = 0f): Boolean {
         if (!d.isFinite() || !lane.isFinite() || !radius.isFinite() || radius < 0f) return true
         if (d < 8f + radius || d > RoadSplineNetwork.TOTAL_ROAD_LENGTH_M - 15f - radius || abs(lane) > DRIVEABLE_HALF_WIDTH_M - radius) return true
         val s = RoadSplineNetwork.sampleAt(d)

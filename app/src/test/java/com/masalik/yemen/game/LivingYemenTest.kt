@@ -5,6 +5,20 @@ import org.junit.Test
 import kotlin.math.abs
 
 class LivingYemenTest {
+    @Test fun independentControllerAndTouchAxesReleaseWithoutSticking() {
+        val hud=HudCustomizationSettings(acceleratorSensitivity=1.2f,brakeSensitivity=.8f)
+        val touch=ControlInputs(throttle=.5f,steer=-.3f)
+        val mixed=DriverInputMixer.mix(touch,ControllerAxes(.6f,0f,.7f),true,hud)
+        assertEquals(.6f,mixed.steer,.0001f)
+        assertEquals(.6f,mixed.throttle,.0001f)
+        assertEquals(.56f,mixed.brake,.0001f)
+        assertTrue(mixed.handbrake)
+        val released=DriverInputMixer.mix(touch,ControllerAxes(),false,hud)
+        assertEquals(-.3f,released.steer,.0001f)
+        assertEquals(0f,released.brake,.0001f)
+        assertFalse(released.handbrake)
+        assertEquals(ControllerAxes(),ControllerAxes.sanitize(Float.NaN,Float.POSITIVE_INFINITY,Float.NaN))
+    }
     @Test fun starterIsGrantedWithoutChangingExistingGarage() {
         val owned=listOf(VehicleId.BARQ,VehicleId.SHAHIQ)
         val upgraded=VehicleFleetCatalog.grantStarterVehicles(owned)
@@ -47,7 +61,8 @@ class LivingYemenTest {
         assertTrue(CityLife.stands.map { it.goods }.toSet().size>=3)
         assertTrue(CityLife.attendance(18f)>CityLife.attendance(2f))
         for(stand in CityLife.stands) {
-            assertFalse(TerrainDriving.blocked(stand.station,stand.lane,.65f))
+            assertFalse(TerrainDriving.blockedStructure(stand.station,stand.lane,.65f))
+            assertTrue(TerrainDriving.blocked(stand.station,stand.lane,.65f))
             assertTrue(stand.open(10f))
             assertFalse(stand.open(23f))
         }
@@ -57,6 +72,15 @@ class LivingYemenTest {
         assertTrue(sim.pedestrians.any { it.market==stand && it.visible && it.activity==CitizenActivity.SELLING })
         sim.update(.1f,stand.station,2.65f,0f,1f,WeatherPreset.CLEAR,23f)
         assertTrue(sim.pedestrians.filter { it.market==stand }.none { it.visible })
+    }
+
+    @Test fun parkingBaysAreOnTheNetworkAndHaveNavigableEntrances() {
+        assertTrue(CityLife.parkingBays.size>=5)
+        for(bay in CityLife.parkingBays) {
+            assertTrue(TerrainDriving.isOnRoad(bay.position.d,bay.position.l))
+            assertFalse(TerrainDriving.blocked(bay.position.d,bay.position.l,1f))
+            assertTrue(StreetNavigation.route(MapPoint(bay.position.d-30f,2.65f),bay.position).isNotEmpty())
+        }
     }
 
     @Test fun crossingCompletesAndDoesNotImmediatelyRepeatDuringTheSameSignalCycle() {

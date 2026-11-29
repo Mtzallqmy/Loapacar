@@ -108,6 +108,7 @@ fun SteeringControlWidget(
             onSteerChanged = onSteerChanged,
             modifier = modifier
         )
+        TouchControlMode.SLIDER -> SteeringSlider(settings,scale,opacity,onSteerChanged,modifier)
         TouchControlMode.TILT -> {
             Box(
                 modifier = modifier
@@ -132,6 +133,42 @@ fun SteeringControlWidget(
                     fontWeight = FontWeight.Bold
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun SteeringSlider(settings: SmartWheelSettings,scale: Float,opacity: Float,
+                           onSteerChanged: (Float)->Unit,modifier: Modifier=Modifier) {
+    var position by remember { mutableFloatStateOf(0f) }
+    Box(modifier=modifier.size((180f*scale).coerceIn(130f,232f).dp, (60f*scale).coerceIn(46f,82f).dp)
+        .alpha(opacity).clip(RoundedCornerShape(20.dp)).background(MasalikObsidian.copy(alpha=.90f))
+        .border(1.5.dp,MasalikAmber,RoundedCornerShape(20.dp)).testTag("steer_slider")
+        .pointerInput(settings.sensitivity,settings.deadZoneDeg) {
+            awaitEachGesture {
+                val down=awaitFirstDown(requireUnconsumed=false)
+                fun send(x:Float) {
+                    val raw=((x-size.width*.5f)/(size.width*.42f)).coerceIn(-1f,1f)
+                    val dz=(settings.deadZoneDeg/(settings.rotationRangeDeg*.5f)).coerceIn(0f,.20f)
+                    position=if(abs(raw)<=dz) 0f else ((abs(raw)-dz)/(1f-dz)*sign(raw)*settings.sensitivity).coerceIn(-1f,1f)
+                    onSteerChanged(position)
+                }
+                try {
+                    send(down.position.x);down.consume()
+                    while(true) {
+                        val change=awaitPointerEvent().changes.firstOrNull { it.id==down.id } ?: break
+                        if(!change.pressed) break
+                        send(change.position.x);change.consume()
+                    }
+                } finally { position=0f;onSteerChanged(0f) }
+            }
+        }) {
+        Canvas(modifier=Modifier.matchParentSize()) {
+            val center=size.height*.5f
+            drawLine(MasalikAmber.copy(alpha=.35f),Offset(size.width*.09f,center),Offset(size.width*.91f,center),4.dp.toPx(),StrokeCap.Round)
+            drawLine(MasalikAmberSoft,Offset(size.width*.5f,center-9.dp.toPx()),Offset(size.width*.5f,center+9.dp.toPx()),2.dp.toPx())
+            drawCircle(MasalikAmber,radius=17.dp.toPx(),center=Offset(size.width*(.5f+.38f*position),center))
+            drawCircle(MasalikObsidian,radius=5.dp.toPx(),center=Offset(size.width*(.5f+.38f*position),center))
         }
     }
 }

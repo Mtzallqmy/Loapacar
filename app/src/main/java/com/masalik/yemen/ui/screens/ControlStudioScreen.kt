@@ -429,6 +429,11 @@ fun ControlStudioScreen(
                     Slider(value = sw.returnRate, onValueChange = { onUpdateHud(hudSettings.copy(smartWheel = sw.copy(returnRate = it))) }, valueRange = .45f..1.8f)
                     Text("تدرّج ضغط الدواسات", color = MasalikIvory)
                     Slider(value = hudSettings.pedalExponent, onValueChange = { onUpdateHud(hudSettings.copy(pedalExponent = it)) }, valueRange = .65f..2f)
+                    Text("حساسية دواسة البنزين",color=MasalikIvory)
+                    Slider(value=hudSettings.acceleratorSensitivity,onValueChange={onUpdateHud(hudSettings.copy(acceleratorSensitivity=it))},valueRange=.5f..1.5f)
+                    Text("حساسية دواسة الفرامل",color=MasalikIvory)
+                    Slider(value=hudSettings.brakeSensitivity,onValueChange={onUpdateHud(hudSettings.copy(brakeSensitivity=it))},valueRange=.5f..1.5f)
+                    Text("يد التحكم: العصا للتوجيه، الزنادان للدواسات، A للبوق، B لجلنط اليد، X للأنوار، Y للكاميرا، L1/R1 للتعشيق، START للسائق الآلي.",color=MasalikMuted,fontSize=10.sp)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         ToggleCard("إرجاع تلقائي واقعي للمنتصف", sw.autoCenterEnabled, Modifier.weight(1f)) {
                             onUpdateHud(hudSettings.copy(smartWheel = sw.copy(autoCenterEnabled = it)))

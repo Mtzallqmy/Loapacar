@@ -25,7 +25,7 @@ object DriveDestinations {
         RegionalRoads.all.map { branch ->
             val station = (branch.start + branch.end)*.5f
             DriveDestination(branch.nameAr,MapPoint(station,branch.center(station)+1.65f))
-        }
+        } + CityLife.parkingBays.map { DriveDestination(it.labelAr,it.position) }
 }
 
 /** Sample the same streets shown by GPS into right-hand lanes. Progress is local to the last fix. */

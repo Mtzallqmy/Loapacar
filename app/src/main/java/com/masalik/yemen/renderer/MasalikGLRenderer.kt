@@ -21,6 +21,8 @@ import com.masalik.yemen.game.CityLife
 import com.masalik.yemen.game.CitizenActivity
 import com.masalik.yemen.game.MarketGoods
 import com.masalik.yemen.game.LivingFleet
+import com.masalik.yemen.game.StreetFront
+import com.masalik.yemen.game.CityArchitectureCatalog
 import com.masalik.yemen.game.PickupAccessoryType
 import com.masalik.yemen.game.RegionId
 import com.masalik.yemen.game.ReplayCameraAngle
@@ -297,7 +299,7 @@ class MasalikGLRenderer(
             snap.cameraMode == CameraMode.COCKPIT || (snap.isReplayMode && snap.replayCameraAngle == ReplayCameraAngle.COCKPIT) -> snap.controls.cockpitFov + speedFovBoost * .45f * snap.controls.cameraMotion
             else -> 58f + speedFovBoost
         }
-        Matrix.perspectiveM(projMatrix, 0, fov, aspectRatio, if(snap.cameraMode.isCabinView) .075f else .16f, 440f)
+        Matrix.perspectiveM(projMatrix, 0, fov, aspectRatio, if(snap.cameraMode.isCabinView || snap.garageInterior) .075f else .16f, 440f)
         updateCameraMatrix(snap, dt)
         Matrix.multiplyMM(vpMatrix, 0, projMatrix, 0, viewMatrix, 0)
 
@@ -369,6 +371,7 @@ class MasalikGLRenderer(
         collectUrban = false
         urbanBatch.flush(cubeMesh, shaders, vpMatrix, textures.whiteTex)
         if (!snap.isLobbyOrGarage) drawMarketStalls(centerDist, atmo, snap.worldTimeHours)
+        if (!snap.isLobbyOrGarage) drawCommercialParking(centerDist)
         if (snap.livingWorld.deliveryActive && abs(centerDist-199f)<220f) {
             val bay=com.masalik.yemen.game.MarketDelivery
             for (side in listOf(-1,1)) {
@@ -1042,6 +1045,7 @@ class MasalikGLRenderer(
 
                     val isCoastal = sample.regionId == RegionId.COASTAL_ROAD || sample.regionId == RegionId.TIHAMA_PLAINS
                     val isMosqueLandmark = (dInt % 264 == 0) && (side == -1)
+                    val use=if(isMosqueLandmark) StreetFront.HOME else CityArchitectureCatalog.streetFront(sample.regionId,bHash,isModern)
                     val elevation = textures.quarterFacades[sample.regionId]
                     val authored = elevation != null && !isMosqueLandmark && bHash % 8 != 0
                     val facadeTex = when {
@@ -1224,12 +1228,19 @@ class MasalikGLRenderer(
                                 buildingW*1.28f,hh,buildingD*1.3f,.81f,.80f,.75f,texId=facadeTex)
                         }
                     }
-                    if (authored && abs(d-centerDistM)<110f && bHash%3==0) {
+                    if (use!=StreetFront.HOME && abs(d-centerDistM)<115f) {
                         val shop = lat-side*(buildingW*.5f+.12f)
+                        val open=use.open(snap.worldTimeHours)
+                        val useTex=textures.storefrontSigns.getValue(use)
+                        val faceX=sample.x+sample.rightX*shop;val faceZ=sample.z+sample.rightZ*shop
+                        drawOrientedBox(faceX,sample.y+1.48f,faceZ,sample.headingRad,.18f,2.56f,buildingD*.74f,
+                            if(open) .64f else .42f,if(open) .66f else .43f,if(open) .62f else .41f,
+                            texId=if(open) textures.soukShopTex else textures.sidewalkStoneTex,
+                            emR=if(open)nightGlow*.21f else 0f,emG=if(open)nightGlow*.14f else 0f,emB=if(open)nightGlow*.08f else 0f)
                         drawOrientedBox(sample.x+sample.rightX*shop,sample.y+3.22f,
                             sample.z+sample.rightZ*shop,sample.headingRad,.28f,.68f,3.65f,
-                            .98f,.98f,.91f,texId=textures.districtSigns.getValue(sample.regionId),
-                            emR=nightGlow*.15f,emG=nightGlow*.14f,emB=nightGlow*.09f)
+                            .98f,.98f,.91f,texId=useTex,
+                            emR=if(open)nightGlow*.15f else 0f,emG=if(open)nightGlow*.14f else 0f,emB=if(open)nightGlow*.09f else 0f)
                     }
 
                     // Multi-Frond Ornamental Boulevard Palm Trees + Stone Planter Box lining Modern Yemeni Sidewalks
@@ -1501,6 +1512,21 @@ class MasalikGLRenderer(
         }
     }
 
+    private fun drawCommercialParking(center:Float) {
+        for(bay in CityLife.parkingBays) {
+            val d=bay.position.d; val l=bay.position.l
+            if(abs(d-center)>125f) continue
+            val s=RoadSplineNetwork.sampleAt(d)
+            for(edge in listOf(-1f,1f)) {
+                val lane=l+edge*1.25f
+                drawOrientedBox(s.x+s.rightX*lane,s.y+.045f,s.z+s.rightZ*lane,s.headingRad,.075f,.015f,6.2f,.86f,.86f,.75f)
+                val end=s.headingRad
+                drawOrientedBox(s.x+s.rightX*l+sin(end)*edge*3.1f,s.y+.045f,s.z+s.rightZ*l+cos(end)*edge*3.1f,end,
+                    2.5f,.015f,.075f,.86f,.86f,.75f)
+            }
+        }
+    }
+
     private fun drawJourneyScenery(center: Float) {
         fun model(meshes: Map<JourneyScenery.Finish, GpuMesh>, s: RoadSample, lane: Float,
                   y: Float, angle: Float = 0f, roll: Float = 0f, scale: Float = 1f) {
@@ -1704,7 +1730,12 @@ class MasalikGLRenderer(
                     0.48f, 0.025f, 0.32f, ped.accentR * 0.6f, ped.accentG * 0.6f, ped.accentB * 0.6f)
             }
         }
-        drawHumanPart(ped.worldX, ped.worldY + 1.02f, ped.worldZ, ped.headingRad, 0.48f, 0.76f, 0.29f, robeR, robeG, robeB)
+        val nearDetail=frameQuality!=com.masalik.yemen.game.GraphicsQuality.LOW &&
+            (ped.worldX-currentCamX)*(ped.worldX-currentCamX)+(ped.worldZ-currentCamZ)*(ped.worldZ-currentCamZ)<55f*55f
+        if(nearDetail && ped.style in listOf(PedestrianStyle.MAAWIS_COLORFUL,PedestrianStyle.SHAWL_ELDER)) {
+            drawOrientedMesh(driverShirtMesh,ped.worldX,ped.worldY+1.06f,ped.worldZ,ped.headingRad,0f,0f,
+                .45f,.62f,.27f,robeR,robeG,robeB,metallic=0f,roughness=.94f)
+        } else drawHumanPart(ped.worldX, ped.worldY + 1.02f, ped.worldZ, ped.headingRad, 0.48f, 0.76f, 0.29f, robeR, robeG, robeB)
         if (ped.style != PedestrianStyle.ABAYA_CLASSIC) {
             drawHumanPart(ped.worldX, ped.worldY + 0.82f, ped.worldZ, ped.headingRad, 0.46f, 0.11f, 0.28f, ped.accentR, ped.accentG, ped.accentB)
         }
@@ -1721,7 +1752,11 @@ class MasalikGLRenderer(
             drawHumanPart(handX,handY,handZ,ped.headingRad,.105f,.13f,.105f,.76f,.56f,.42f)
             if(carrying) drawOrientedBox(handX,handY-.18f,handZ,ped.headingRad,.22f,.30f,.24f,.66f,.48f,.28f,roughness=.95f)
         }
-        drawHumanPart(ped.worldX, ped.worldY + 1.43f, ped.worldZ, ped.headingRad, 0.25f, 0.26f, 0.25f, 0.76f, 0.56f, 0.42f)
+        val complexion=(ped.id%5)*.044f
+        if(nearDetail) drawOrientedMesh(driverHeadMesh,ped.worldX,ped.worldY+1.43f,ped.worldZ,
+            ped.headingRad+sin(ped.activityPhaseRad*.63f)*.13f,0f,0f,.24f,.29f,.24f,
+            .94f-complexion,.90f-complexion,.86f-complexion,texId=textures.driverSkinTex,metallic=0f,roughness=.78f)
+        else drawHumanPart(ped.worldX, ped.worldY + 1.43f, ped.worldZ, ped.headingRad, 0.25f, 0.26f, 0.25f, 0.76f-complexion, 0.56f-complexion, 0.42f-complexion)
         val (hatR, hatG, hatB) = when (ped.style) {
             PedestrianStyle.ABAYA_CLASSIC -> Triple(0.10f, 0.11f, 0.14f)
             PedestrianStyle.SHAWL_ELDER -> Triple(0.92f, 0.26f, 0.24f)

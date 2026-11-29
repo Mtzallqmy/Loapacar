@@ -14,6 +14,8 @@ data class MarketStand(val station: Float, val lane: Float, val goods: MarketGoo
     fun open(hour: Float) = CityLife.clock(hour) in opensAt..<closesAt
 }
 
+data class CityParkingBay(val labelAr: String,val position: MapPoint)
+
 object CityLife {
     val stands: List<MarketStand> by lazy {
         RoadSplineNetwork.YEMEN_CITY_HUBS.flatMapIndexed { index, hub ->
@@ -22,7 +24,7 @@ object CityLife {
                 val s = RoadSplineNetwork.sampleAt(d)
                 if (!s.isUrbanStreet || s.hasTunnel || CityStreetNetwork.isJunction(d, 13f)) return@mapNotNull null
                 val lane = -(s.widthM*.5f+3.30f)
-                if (TerrainDriving.blocked(d,lane,.65f) || TerrainDriving.blocked(d,lane-1.15f,.30f)) return@mapNotNull null
+                if (TerrainDriving.blockedStructure(d,lane,.65f) || TerrainDriving.blockedStructure(d,lane-1.15f,.30f)) return@mapNotNull null
                 val seed = index*17+slot+3
                 val coastal = s.regionId == RegionId.COASTAL_ROAD || s.regionId == RegionId.TIHAMA_PLAINS
                 val goods = if (coastal && slot%3==0) MarketGoods.FISH else
@@ -31,6 +33,19 @@ object CityLife {
             }
         }.distinctBy { it.station.toInt() }
     }
+
+    val parkingBays: List<CityParkingBay> by lazy {
+        CityStreetNetwork.districts.mapNotNull { district ->
+            val (a,b)=district.junctionsM.zipWithNext().maxBy { it.second-it.first }
+            val d=(a+b)*.5f
+            val lane=CityStreetNetwork.SIDE_STREET_OFFSET_M+2.5f
+            if (TerrainDriving.blockedStructure(d,lane,1.1f)) return@mapNotNull null
+            val city=RoadSplineNetwork.YEMEN_CITY_HUBS.minBy { abs(it.distanceM-district.centerM) }
+            CityParkingBay("موقف ${city.nameAr.substringBefore('—').trim()}",MapPoint(d,lane))
+        }.distinctBy { it.position }
+    }
+
+    fun standBlocks(d:Float,l:Float,radius:Float) = stands.any { abs(it.station-d)<1.7f+radius && abs(it.lane-l)<.72f+radius }
 
     fun clock(hour: Float): Float = if (hour.isFinite()) ((hour%24f)+24f)%24f else 9f
 
@@ -45,6 +60,5 @@ object CityLife {
 
     fun present(id: Int, hour: Float, density: Float=1f): Boolean = ((id*47L+13L)%100L)/100f < attendance(hour)*density
 
-    fun clearSidewalk(d: Float, l: Float): Boolean = !TerrainDriving.blocked(d,l,.30f) &&
-        stands.none { abs(it.station-d)<1.7f && abs(it.lane-l)<.92f }
+    fun clearSidewalk(d: Float, l: Float): Boolean = !TerrainDriving.blocked(d,l,.30f)
 }

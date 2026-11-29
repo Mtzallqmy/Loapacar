@@ -127,6 +127,8 @@ class MasalikGameViewModel(application: Application) : AndroidViewModel(applicat
     @Volatile var inputBrake: Float = 0f
     @Volatile var inputClutch = 0f
     @Volatile var inputHandbrake: Boolean = false
+    @Volatile private var controllerAxes = com.masalik.yemen.game.ControllerAxes()
+    @Volatile var controllerParkingBrake = false
     @Volatile var showroomOrbitRad: Float = 0.65f
     @Volatile private var showroomZoom: Float = 1f
     @Volatile var drivingOrbitYawRad: Float = 0.42f
@@ -214,6 +216,7 @@ class MasalikGameViewModel(application: Application) : AndroidViewModel(applicat
         run = mission?.let { MissionRun(it, progress) }
         missionElapsedSec = run?.elapsed ?: 0f
         physics.resetToRoad(save.playerDistanceM, progress?.lateralM ?: save.playerLateralM, progress?.headingOffsetRad ?: save.playerHeadingOffsetRad)
+        livingWorld.recenterTraffic(physics.distanceAlongRoadM,save.hudSettings.trafficDensity)
         physics.configureAiRival(mission?.hasAiRival == true, (progress?.rivalDistance ?: (save.playerDistanceM + 10f)) - 10f,
             mission?.aiRivalSpeedMs ?: 18f)
         snapToCurrentPose()
@@ -239,8 +242,19 @@ class MasalikGameViewModel(application: Application) : AndroidViewModel(applicat
         inputBrake = 0f
         inputSteerNorm = 0f
         inputClutch = 0f
+        releaseController()
         audioEngine.hornActive = false
         stopAutoDrive()
+    }
+
+    fun setControllerAxes(steer: Float, gas: Float, brake: Float) {
+        controllerAxes=com.masalik.yemen.game.ControllerAxes.sanitize(steer,gas,brake)
+    }
+
+    fun releaseController() {
+        controllerAxes=com.masalik.yemen.game.ControllerAxes()
+        controllerParkingBrake=false
+        audioEngine.hornActive=false
     }
 
     @Synchronized fun onPauseLifecycle() {
@@ -414,14 +428,15 @@ class MasalikGameViewModel(application: Application) : AndroidViewModel(applicat
             } else {
                 inputSteerNorm
             }
-            val manualInputs = ControlInputs(
+            val touchInputs = ControlInputs(
                 throttle = inputThrottle,
                 brake = inputBrake,
                 steer = effectiveSteer,
                 clutch = inputClutch, handbrake = inputHandbrake
             )
+            val manualInputs=com.masalik.yemen.game.DriverInputMixer.mix(touchInputs,controllerAxes,controllerParkingBrake,state.saveState.hudSettings)
             val steeringOverride = if (state.saveState.hudSettings.controlMode==TouchControlMode.TILT)
-                kotlin.math.abs(gyroController.steerNorm-autoDriveGyroOrigin)>.28f
+                kotlin.math.abs(gyroController.steerNorm-autoDriveGyroOrigin)>.28f || kotlin.math.abs(controllerAxes.steer)>.22f
                 else kotlin.math.abs(manualInputs.steer)>.22f
             if (autoDriveStatus != null && (manualInputs.throttle > .08f ||
                     manualInputs.brake > .08f || steeringOverride ||
@@ -716,6 +731,7 @@ class MasalikGameViewModel(application: Application) : AndroidViewModel(applicat
             inputBrake = 0f
             inputSteerNorm = 0f
             inputClutch = 0f
+            releaseController()
             audioEngine.hornActive = false
             saveSnapshotNow()
         }
@@ -767,6 +783,7 @@ class MasalikGameViewModel(application: Application) : AndroidViewModel(applicat
         run = MissionRun(mission, quoteCoins = RegionalEconomy.quote(mission, current))
         physics.weather = mission.weatherPreset
         physics.resetToRoad(mission.startDistanceM, if (mission.id == MissionsCatalog.PARKING_LESSON_ID) 34f else 2.55f)
+        livingWorld.recenterTraffic(mission.startDistanceM,current.hudSettings.trafficDensity)
         snapToCurrentPose()
         physics.configureAiRival(mission.hasAiRival, mission.startDistanceM, mission.aiRivalSpeedMs)
         worldTimeHours = mission.timeOfDayPreset.hours
@@ -807,6 +824,7 @@ class MasalikGameViewModel(application: Application) : AndroidViewModel(applicat
             return
         }
         physics.resetToRoad(city.distanceM)
+        livingWorld.recenterTraffic(city.distanceM,_uiState.value.saveState.hudSettings.trafficDensity)
         snapToCurrentPose()
         physics.weather = city.defaultWeather
         worldTimeHours = city.defaultTimeOfDay.hours
@@ -932,6 +950,7 @@ class MasalikGameViewModel(application: Application) : AndroidViewModel(applicat
             CameraMode.CABIN_PASSENGER,
             CameraMode.CABIN_PEDALS,
             CameraMode.HOOD,
+            CameraMode.BUMPER, CameraMode.WHEEL, CameraMode.SIDE,
             CameraMode.CINEMATIC_ORBIT,
             CameraMode.CHASE_NEAR,
             CameraMode.CHASE_FAR,

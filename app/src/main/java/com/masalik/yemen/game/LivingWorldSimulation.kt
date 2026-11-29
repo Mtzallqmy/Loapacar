@@ -234,6 +234,12 @@ class LivingWorldSimulation {
         spawnInitialTraffic(centerDistanceM)
     }
 
+    /** Rebuild traffic only when the player explicitly loads a city/journey. */
+    fun recenterTraffic(centerDistanceM: Float,newDensity: TrafficDensity) {
+        density=newDensity
+        spawnInitialTraffic(centerDistanceM)
+    }
+
     private fun spawnCityPedestrians() {
         pedestrians.clear()
         var nextId = 1
@@ -489,13 +495,20 @@ class LivingWorldSimulation {
                     else -> CitizenActivity.WALKING
                 }
                 ped.isMoving = ped.activity==CitizenActivity.WALKING || ped.activity==CitizenActivity.CARRYING
+                if(ped.visible && abs(playerSpeedMs)>1.1f && abs(ped.distanceM-playerDistanceM)<8f && abs(ped.lateralOffsetM-playerLateralM)<1.8f) {
+                    val refuge=ped.lateralOffsetM+ped.sideSign*.70f*dt
+                    if(market==null && CityLife.clearSidewalk(ped.distanceM,refuge)) ped.lateralOffsetM=refuge
+                    ped.activity=CitizenActivity.WAITING;ped.isMoving=false
+                }
                 val reach = if (market!=null || ped.isMarketResident) 8f else 36f
                 if (ped.isMoving) {
                     val next = ped.distanceM+ped.walkDir*ped.walkSpeedMs*dt
                     val nextRoad = RoadSplineNetwork.sampleAt(next)
                     val nextLane = if(market!=null) market.customerLane else ped.sideSign*(nextRoad.widthM*.5f+1.55f+(ped.id%3)*.33f)
                     val occupied = nearbyPeople.any { other -> other.id!=ped.id && other.visible &&
-                        abs(other.distanceM-next)<.68f && abs(other.lateralOffsetM-nextLane)<.55f }
+                        abs(other.distanceM-next)<.68f && abs(other.lateralOffsetM-nextLane)<.55f } ||
+                        trafficVehicles.any { abs(it.distanceM-next)<4f && abs(it.laneOffsetM-nextLane)<1.3f } ||
+                        (abs(playerDistanceM-next)<4.5f && abs(playerLateralM-nextLane)<1.3f)
                     if (abs(next-ped.anchorDistanceM)>reach || !CityLife.clearSidewalk(next,nextLane) || occupied) {
                         ped.walkDir=-ped.walkDir
                         ped.isMoving=false

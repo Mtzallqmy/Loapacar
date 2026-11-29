@@ -54,7 +54,9 @@ internal object SaveBackupCodec {
             worldTimeHours = decoded.worldTimeHours.coerceIn(0f, 24f),
             hudSettings = decoded.hudSettings.copy(
                 targetFps = decoded.hudSettings.targetFps.coerceIn(30, 60),
-                tiltSensitivity = decoded.hudSettings.tiltSensitivity.coerceIn(.5f, 2f)
+                tiltSensitivity = decoded.hudSettings.tiltSensitivity.coerceIn(.5f, 2f),
+                acceleratorSensitivity = decoded.hudSettings.acceleratorSensitivity.coerceIn(.5f,1.5f),
+                brakeSensitivity = decoded.hudSettings.brakeSensitivity.coerceIn(.5f,1.5f)
             )
         ), trips, missing)
     }

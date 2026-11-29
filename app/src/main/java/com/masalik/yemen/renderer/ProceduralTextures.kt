@@ -1,6 +1,7 @@
 package com.masalik.yemen.renderer
 
 import com.masalik.yemen.game.SurfaceType
+import com.masalik.yemen.game.StreetFront
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -26,6 +27,7 @@ class ProceduralTextures(private val assets: android.content.res.AssetManager) {
 
     val quarterFacades: Map<com.masalik.yemen.game.RegionId,Int>
     val districtSigns: Map<com.masalik.yemen.game.RegionId,Int>
+    val storefrontSigns: Map<StreetFront,Int>
     val whiteTex: Int
     val driverSkinTex: Int
     val naturalRoads: Map<SurfaceType, Int>
@@ -68,6 +70,9 @@ class ProceduralTextures(private val assets: android.content.res.AssetManager) {
         val elevations = streets.values.map { it.first }.distinct().associateWith { uploadBitmap(photo("quarter_"+it), false) }
         quarterFacades = streets.mapValues { elevations.getValue(it.value.first) }
         districtSigns = streets.mapValues { uploadBitmap(districtSign(it.value.second), false) }
+        storefrontSigns=StreetFront.entries.filter { it!=StreetFront.HOME }.associateWith { front ->
+            uploadBitmap(districtSign(front.labelAr,front.ink or (0xff shl 24)),false)
+        }
         naturalRoads = SurfaceType.entries.filter { it != SurfaceType.ASPHALT }.associateWith { surface ->
             uploadBitmap(photo("route_" + surface.name.lowercase(java.util.Locale.ROOT)), repeat = true)
         }
@@ -92,10 +97,10 @@ class ProceduralTextures(private val assets: android.content.res.AssetManager) {
         contactShadowTex = uploadBitmap(createContactShadowBitmap(), repeat = false)
     }
 
-    private fun districtSign(label: String): Bitmap {
+    private fun districtSign(label: String,background: Int=Color.rgb(28,65,58)): Bitmap {
         val image = Bitmap.createBitmap(512, 96, Bitmap.Config.ARGB_8888)
         val c=Canvas(image)
-        image.eraseColor(Color.rgb(28,65,58))
+        image.eraseColor(background)
         val ink=Paint(Paint.ANTI_ALIAS_FLAG)
         ink.color=Color.rgb(226,223,195)
         ink.style=Paint.Style.STROKE; ink.strokeWidth=3f
@@ -103,6 +108,7 @@ class ProceduralTextures(private val assets: android.content.res.AssetManager) {
         ink.style=Paint.Style.FILL; ink.textAlign=Paint.Align.CENTER
         ink.typeface=android.graphics.Typeface.DEFAULT_BOLD
         ink.textSize=42f
+        while(ink.measureText(label)>470f && ink.textSize>20f) ink.textSize-=2f
         c.drawText(label,256f,63f,ink)
         return image
     }

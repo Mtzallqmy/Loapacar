@@ -250,6 +250,14 @@ internal class AutoDriver {
                 abs(pedestrian.lateralOffsetM - (if (guide != null) lane else laneAt(pedestrian.distanceM))) < 2.4f) {
                 limit(gap - halfLength - 3f, 0f, AutoDriveStatus.WAITING)
             }
+            // The car may be following a side-street or recovering in a market.
+            // Account for all people in its swept heading corridor, not only zebra crossings.
+            if(pedestrian.visible && (needsRecovery || guide!=null) && abs(pedestrian.distanceM-distance)<40f) {
+                val h=car.headingOffsetFromRoadRad
+                val d=pedestrian.distanceM-distance;val l=pedestrian.lateralOffsetM-here.l
+                val along=d*cos(h)+l*sin(h);val sideGap=abs(-d*sin(h)+l*cos(h))
+                if(along in 0f..28f && sideGap<radius+.65f) limit(along-halfLength-2.4f,0f,AutoDriveStatus.WAITING)
+            }
         }
         for (other in world.trafficVehicles) {
             if (needsRecovery && abs(car.lateralOffsetM-lane)>2.5f && abs(other.laneOffsetM-lane)<2.2f &&

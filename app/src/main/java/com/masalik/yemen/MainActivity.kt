@@ -74,6 +74,14 @@ class MainActivity : ComponentActivity() {
     private val viewModel: MasalikGameViewModel by viewModels()
     private var incomingBackup by mutableStateOf<Uri?>(null)
     private var glSurfaceViewRef: GLSurfaceView? = null
+    private var activeControllerId: Int? = null
+    private val controllerListener = object: android.hardware.input.InputManager.InputDeviceListener {
+        override fun onInputDeviceAdded(deviceId: Int) = Unit
+        override fun onInputDeviceChanged(deviceId: Int) = Unit
+        override fun onInputDeviceRemoved(deviceId: Int) {
+            if(activeControllerId==deviceId) { activeControllerId=null; viewModel.releaseController() }
+        }
+    }
     private val screenshotPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) saveGameScreenshot() else viewModel.notifyScreenshotSaved(false)
     }
@@ -157,12 +165,15 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        getSystemService(android.hardware.input.InputManager::class.java)?.registerInputDeviceListener(controllerListener,Handler(Looper.getMainLooper()))
         hideSystemBarsImmersive()
         glSurfaceViewRef?.onResume()
         viewModel.onResumeLifecycle()
     }
 
     override fun onPause() {
+        getSystemService(android.hardware.input.InputManager::class.java)?.unregisterInputDeviceListener(controllerListener)
+        activeControllerId=null
         super.onPause()
         glSurfaceViewRef?.onPause()
         viewModel.onPauseLifecycle()
@@ -176,12 +187,42 @@ class MainActivity : ComponentActivity() {
                 val flat = event.device?.getMotionRange(id, event.source)?.flat ?: .04f
                 return if (kotlin.math.abs(v) <= flat) 0f else v
             }
-            viewModel.inputSteerNorm = axis(android.view.MotionEvent.AXIS_X).coerceIn(-1f, 1f)
-            viewModel.inputThrottle = maxOf(axis(android.view.MotionEvent.AXIS_RTRIGGER), axis(android.view.MotionEvent.AXIS_GAS)).coerceIn(0f,1f)
-            viewModel.inputBrake = maxOf(axis(android.view.MotionEvent.AXIS_LTRIGGER), axis(android.view.MotionEvent.AXIS_BRAKE)).coerceIn(0f,1f)
+            activeControllerId=event.deviceId
+            viewModel.setControllerAxes(axis(android.view.MotionEvent.AXIS_X),
+                maxOf(axis(android.view.MotionEvent.AXIS_RTRIGGER), axis(android.view.MotionEvent.AXIS_GAS)),
+                maxOf(axis(android.view.MotionEvent.AXIS_LTRIGGER), axis(android.view.MotionEvent.AXIS_BRAKE)))
             return true
         }
         return super.onGenericMotionEvent(event)
+    }
+
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        if ((event.isFromSource(android.view.InputDevice.SOURCE_GAMEPAD) || event.isFromSource(android.view.InputDevice.SOURCE_JOYSTICK)) &&
+            viewModel.uiState.value.activeModal==ActiveModal.DRIVING) {
+            activeControllerId=event.deviceId
+            val down=event.action==android.view.KeyEvent.ACTION_DOWN
+            if (!down && event.action!=android.view.KeyEvent.ACTION_UP) return super.dispatchKeyEvent(event)
+            when(event.keyCode) {
+                android.view.KeyEvent.KEYCODE_BUTTON_A -> viewModel.setHornActive(down)
+                android.view.KeyEvent.KEYCODE_BUTTON_B -> viewModel.controllerParkingBrake=down
+                else -> {
+                    if(event.keyCode !in listOf(android.view.KeyEvent.KEYCODE_BUTTON_X,android.view.KeyEvent.KEYCODE_BUTTON_Y,
+                            android.view.KeyEvent.KEYCODE_BUTTON_L1,android.view.KeyEvent.KEYCODE_BUTTON_R1,
+                            android.view.KeyEvent.KEYCODE_BUTTON_START,android.view.KeyEvent.KEYCODE_BUTTON_SELECT)) return super.dispatchKeyEvent(event)
+                    if(down && event.repeatCount==0) when(event.keyCode) {
+                        android.view.KeyEvent.KEYCODE_BUTTON_X -> viewModel.toggleHeadlights()
+                        android.view.KeyEvent.KEYCODE_BUTTON_Y -> viewModel.cycleCameraMode()
+                        android.view.KeyEvent.KEYCODE_BUTTON_L1 -> viewModel.manualGearDown()
+                        android.view.KeyEvent.KEYCODE_BUTTON_R1 -> viewModel.manualGearUp()
+                        android.view.KeyEvent.KEYCODE_BUTTON_START -> viewModel.toggleAutoDrive()
+                        android.view.KeyEvent.KEYCODE_BUTTON_SELECT -> viewModel.toggleTransmissionMode()
+                        else -> Unit
+                    }
+                }
+            }
+            return true
+        }
+        return super.dispatchKeyEvent(event)
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {

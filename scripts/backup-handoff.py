@@ -1,5 +1,6 @@
 """Cross-package transfer through Android's document picker. Only run on disposable CI devices."""
 import json
+import csv
 import re
 import shlex
 import subprocess
@@ -95,11 +96,13 @@ new_raw=adb("exec-out","run-as",NEW,"cat","files/migration-test/restored.json")
 (OUT/"cities-restored.json").write_bytes(new_raw)
 new=json.loads(new_raw)
 assert new["schemaVersion"] == 4 and "tripHistory" in new
-for key in ("playerNameAr","selectedVehicleId","unlockedVehicles","masalikCoins","driverXp",
+for key in ("playerNameAr","selectedVehicleId","masalikCoins","driverXp",
             "missionCompletions","missionBestTimesSec","playerDistanceM","audioMixer"):
     assert old[key]==new[key],(key,old[key],new[key])
+assert new["unlockedVehicles"] == list(dict.fromkeys(old["unlockedVehicles"]+["SHAHIQ","SAQR","MADINA","LC79_2024"]))
 assert all(new["customizations"].get(k)==v for k,v in old["customizations"].items())
-assert set(new["customizations"]) - set(old["customizations"]) == {"PRADO_2024","LC79_2024","SHAAS_2025","HILUX_2025","LC76_2025","HIACE_2025"}
+with (Path(__file__).resolve().parents[1]/"art/fleet/shapes.csv").open() as fleet:
+    assert set(new["customizations"]) == {row["id"].upper() for row in csv.DictReader(fleet)}
 assert all(new["missionRun"].get(k)==v for k,v in old["missionRun"].items()), (old["missionRun"],new["missionRun"])
 for key,value in old["hudSettings"].items():
     if key=="smartWheel":

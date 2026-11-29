@@ -75,6 +75,18 @@ class TouchDriveProbe : Instrumentation() {
             await { abs(vm.inputSteerNorm)<.01f && vm.inputThrottle>.06f }
             touch(MotionEvent.ACTION_UP,listOf(gas))
             await { vm.inputThrottle==0f }
+            stage="spring-centered steering slider"
+            runOnMainSync { vm.updateHudSettings(vm.uiState.value.saveState.hudSettings.copy(controlMode=TouchControlMode.SLIDER)) }
+            val slider=widget("steer_slider")
+            val edgeX=slider.left+(slider.width()*0.82f).toInt()
+            val edge=Rect(edgeX-1,slider.centerY()-1,edgeX+1,slider.centerY()+1)
+            start=SystemClock.uptimeMillis()
+            touch(MotionEvent.ACTION_DOWN,listOf(edge))
+            await { vm.inputSteerNorm>.25f }
+            touch(MotionEvent.ACTION_UP,listOf(edge))
+            await { abs(vm.inputSteerNorm)<.01f }
+            runOnMainSync { vm.updateHudSettings(vm.uiState.value.saveState.hudSettings.copy(controlMode=TouchControlMode.BUTTONS)) }
+            await { widgetRect("steer_right_button")!=null }
             stage="HUD selective visibility"
             runOnMainSync {
                 vm.updateHudSettings(vm.uiState.value.saveState.hudSettings

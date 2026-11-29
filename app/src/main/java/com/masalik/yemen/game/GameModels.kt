@@ -133,7 +133,8 @@ enum class TouchControlMode(val labelAr: String) {
     WHEEL("المقود الذكي"),
     BUTTONS("أزرار يمين/يسار"),
     TILT("الجيروسكوب (إمالة)"),
-    JOYSTICK("عصا تحكم")
+    JOYSTICK("عصا تحكم"),
+    SLIDER("شريط توجيه")
 }
 
 @Serializable
@@ -355,7 +356,9 @@ data class HudCustomizationSettings(
     val smartWheel: SmartWheelSettings = SmartWheelSettings(),
     val widgets: Map<HudWidgetId, HudWidgetLayout> = HudWidgetId.entries.associateWith { HudWidgetLayout() },
     val hiddenHudElements: Set<HudElementId> = emptySet(),
-    val trafficDensity: TrafficDensity = TrafficDensity.NORMAL
+    val trafficDensity: TrafficDensity = TrafficDensity.NORMAL,
+    val acceleratorSensitivity: Float = 1f,
+    val brakeSensitivity: Float = 1f
 ) {
     fun shows(id: HudElementId): Boolean = when (id) {
         HudElementId.MINIMAP -> showMinimap

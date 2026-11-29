@@ -4,6 +4,7 @@ import hashlib
 import math
 import re
 import struct
+import sys
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
@@ -26,3 +27,9 @@ for vehicle in sorted(ids):
         sizes.append(len(data))
     assert sizes[0] > sizes[1], vehicle
 print(f'PASS: {len(ids)} vehicles, {len(digests)} distinct finite meshes')
+sys.path.insert(0,str(root/'art/fleet'))
+from glb import mesh_to_glb, glb_to_mesh
+for vehicle in ('lc79_2024','tarhal_300','amana_bus'):
+    raw=(root/'app/src/main/assets/fleet'/f'{vehicle}_high.mesh').read_bytes()
+    assert glb_to_mesh(mesh_to_glb(raw))==raw, vehicle
+print('PASS: GLB 2.0 shell interchange round-trip (3 body classes)')
