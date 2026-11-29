@@ -33,24 +33,29 @@ class OffRoadRecoveryTest {
         }
     }
 
-    @Test fun offRoadAutopilotUsesNormalPhysicsAndReducesRouteError() {
-        val car=VehiclePhysicsEngine()
+    @Test fun offRoadAutopilotRejoinsAndFollowsItsLaneFromEitherShoulder() {
         val world=LivingWorldSimulation().apply { trafficVehicles.clear(); pedestrians.clear(); trafficSignals.forEach { it.phase=TrafficSignalPhase.GREEN } }
-        val driver=AutoDriver()
-        car.resetToRoad(17450f,45f,-.85f)
-        car.transmissionMode="manual"
-        car.manualGearIndex=0
-        car.engineRunning=false
-        assertTrue(driver.canEngage(car))
-        val initial=abs(car.lateralOffsetM-2.65f)
-        var best=initial
-        repeat(3600) {
-            val command=driver.step(car,world,AutoDriveStyle.MOUNTAIN)
-            car.step(1f/60f,command.pedals,null)
-            best=minOf(best,abs(car.lateralOffsetM-2.65f))
+        for (side in listOf(-1,1)) for (mode in DrivingRealismMode.entries) {
+            val car=VehiclePhysicsEngine()
+            val driver=AutoDriver()
+            car.realismMode=mode
+            car.resetToRoad(17450f,side*45f,-side*.85f)
+            car.transmissionMode="manual"
+            car.manualGearIndex=0
+            car.engineRunning=false
+            assertTrue(driver.canEngage(car))
+            var consecutive=0
+            for (tick in 1..7200) {
+                val command=driver.step(car,world,AutoDriveStyle.MOUNTAIN)
+                car.step(1f/60f,command.pedals,null)
+                val tracking=abs(car.lateralOffsetM-2.65f)<1.4f &&
+                    abs(car.headingOffsetFromRoadRad)<.22f && car.forwardSpeedMs>1f
+                consecutive=if(tracking) consecutive+1 else 0
+                if(consecutive==180) break
+            }
+            assertEquals("side=$side mode=$mode d=${car.distanceAlongRoadM} lane=${car.lateralOffsetM}",180,consecutive)
+            assertEquals("manual",car.transmissionMode)
         }
-        assertTrue("initial=$initial best=$best pose=${car.distanceAlongRoadM},${car.lateralOffsetM}",best<initial*.6f)
-        assertEquals("manual",car.transmissionMode)
     }
 
     @Test fun invalidFrameAndControlsDoNotCorruptVehiclePose() {

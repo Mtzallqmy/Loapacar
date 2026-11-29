@@ -83,9 +83,13 @@ internal class AutoDriver {
         val lookAhead = (6f + speed * .66f).coerceIn(6f, 18f)
         val here = MapPoint(distance,car.lateralOffsetM)
         val guide = route?.guide(here,lookAhead)
-        val preferred = guide?.aim ?: MapPoint(
-            (distance+lookAhead).coerceAtMost(RoadSplineNetwork.TOTAL_ROAD_LENGTH_M-18f),
-            laneAt(distance+lookAhead))
+        // Aim further along the lane when approaching from the shoulder. A target
+        // immediately abeam makes the vehicle cross the lane almost sideways.
+        val laneError = abs(here.l - laneAt(distance))
+        val mergeLead = (laneError - 3.4f).coerceIn(0f, 32f)
+        val laneDistance = (distance + lookAhead + mergeLead)
+            .coerceAtMost(RoadSplineNetwork.TOTAL_ROAD_LENGTH_M - 18f)
+        val preferred = guide?.aim ?: MapPoint(laneDistance, laneAt(laneDistance))
         val offRoad = !TerrainDriving.isOnRoad(distance,car.lateralOffsetM)
         val offLane = guide?.let { it.error > 5f } ?: (abs(car.lateralOffsetM-laneAt(distance)) > 3.4f)
         val needsRecovery = offRoad || offLane || (route == null && abs(car.headingOffsetFromRoadRad) > 1.05f)
@@ -96,7 +100,7 @@ internal class AutoDriver {
             recoveryProbeTicks++
             val recheck = recoveryProbeTicks>=20
             if (recheck) recoveryProbeTicks=0
-            if (old == null || goal == null || here.distance(old) < 2.4f ||
+            if (old == null || goal == null || here.distance(old) < lookAhead ||
                 goal.distance(preferred) > 35f || (recheck && !TerrainDriving.clearSegment(here,old,radius))) {
                 mergeTarget = TerrainDriving.recoveryTarget(here,preferred,radius)
                 mergeGoal = preferred

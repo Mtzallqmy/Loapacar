@@ -52,11 +52,20 @@ internal class CabinMotion {
         brake+=(finitePressure(t.brake)-brake)*k
         clutch+=(finitePressure(t.clutch)-clutch)*k
         parking+=((if(t.handbrake) 1f else 0f)-parking)*k
-        gearX+=(gx-gearX)*k;gearZ+=(gz-gearZ)*k
         gearReach=(gearReach-dt*1.65f).coerceAtLeast(0f)
         parkingReach=(parkingReach-dt*1.65f).coerceAtLeast(0f)
         if(key!=lastGear) { lastGear=key; gearReach=1f }
         if(t.handbrake!=lastParking) {lastParking=t.handbrake;parkingReach=1f}
+        // Move through the neutral cross-gate before entering another gear column.
+        val travel=dt*.95f
+        fun toward(value:Float,target:Float)=target.coerceIn(value-travel,value+travel)
+        if(t.transmissionMode=="manual" && gearX!=gx) {
+            gearZ=toward(gearZ,0f)
+            if(gearZ==0f) gearX=toward(gearX,gx)
+        } else {
+            gearX=toward(gearX,gx)
+            gearZ=toward(gearZ,gz)
+        }
     }
     fun pedal(layout:CabinLayout,driverX:Float,offset:Float,pressure:Float)=
         CabinPoint(driverX+offset,layout.floorY+.185f-.055f*pressure,layout.dashDepth-.18f+.118f*pressure)
@@ -84,11 +93,12 @@ internal class CabinMotion {
                 AutomaticShifterState.N -> -.026f
                 AutomaticShifterState.D -> -.098f
             }
-            val n=t.gear.toIntOrNull()
-            if(t.gear=="R") return .085f to -.10f
+            // Older recorded drives labeled automated manual gears D1 or L1.
+            val n=t.gear.removePrefix("D").removePrefix("L").toIntOrNull()
+            if(t.gear=="R") return .10f to -.10f
             if(n==null || n<1) return 0f to 0f
-            val col=((n-1)/2).coerceIn(0,2)
-            return (-.065f+col*.065f) to (if(n%2==1) .085f else -.085f)
+            val col=((n-1)/2).coerceIn(0,3)
+            return (-.075f+col*.05f) to (if(n%2==1) .085f else -.085f)
         }
     }
 }

@@ -50,6 +50,43 @@ class CabinMotionTest {
         repeat(120) { m.advance(t.copy(gear="2"),.016f) }
         assertEquals(0f,m.gearReach,0f)
     }
+    @Test fun manualLeverCrossesNeutralAndAllEightForwardPositionsAreDistinct() {
+        val t = VehicleTelemetry(transmissionMode="manual",gear="2")
+        val positions = (1..8).map { CabinMotion.gearTarget(t.copy(gear=it.toString())) }
+        assertEquals(8, positions.distinct().size)
+        assertEquals(positions[6], CabinMotion.gearTarget(t.copy(gear="L7")))
+        assertEquals(positions[2], CabinMotion.gearTarget(t.copy(gear="D3")))
+        val m = CabinMotion()
+        val dt = 1f / 60f
+        m.advance(t, dt)
+        var crossed = false
+        repeat(50) {
+            val previousX = m.gearX
+            m.advance(t.copy(gear="3"),dt)
+            if (previousX != m.gearX) {
+                assertEquals(0f, m.gearZ, 0f)
+                crossed = true
+            }
+        }
+        assertTrue(crossed)
+        assertEquals(positions[2].first, m.gearX, 0f)
+        assertEquals(positions[2].second, m.gearZ, 0f)
+    }
+
+    @Test fun automaticDriverOperatesThePhysicalManualGearAndClutch() {
+        val car=VehiclePhysicsEngine()
+        car.transmissionMode="manual"
+        car.manualGearIndex=0
+        val command=ControlInputs(throttle=.25f,automated=true,automatedGear=AutomaticShifterState.D)
+        val engaged=car.step(1f/60f,command,null)
+        assertEquals("1",engaged.gear)
+        assertEquals("manual",engaged.transmissionMode)
+        assertEquals(1f,engaged.clutch,0f)
+        var settled=engaged
+        repeat(30) { settled=car.step(1f/60f,command,null) }
+        assertEquals(0f,settled.clutch,.001f)
+        assertEquals(car.manualGearIndex.toString(),settled.gear)
+    }
     @Test fun regrippingRemainsOnWheelAtFullLockAndForRightHandDrive() {
         val m=CabinMotion()
         for(cabin in CabinLayout.entries) for(side in listOf(-1,1)) for(angle in listOf(-450f,-360f,0f,360f,450f)) {

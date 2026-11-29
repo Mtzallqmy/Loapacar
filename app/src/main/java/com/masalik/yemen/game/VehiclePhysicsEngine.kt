@@ -363,7 +363,11 @@ class VehiclePhysicsEngine {
                     currentGearNum = if (shiftCooldown > 0f) previous else
                         transmission.nextGear(previous, spec.forwardGearsCount, inputRpm, spec.redlineRpm, throttle)
                     if (currentGearNum != previous) shiftCooldown = .32f
-                    activeGearLabel = if (drivetrainMode == DrivetrainMode.FOUR_L) "L$currentGearNum" else "D$currentGearNum"
+                    activeGearLabel = when {
+                        transmissionMode == "manual" -> currentGearNum.toString()
+                        drivetrainMode == DrivetrainMode.FOUR_L -> "L$currentGearNum"
+                        else -> "D$currentGearNum"
+                    }
                     driveDir = 1
                 }
             }
@@ -383,11 +387,19 @@ class VehiclePhysicsEngine {
 
         val ratio = transmission.ratio(currentGearNum, spec.forwardGearsCount) * gearMultiplier
         val shaftRpm = wheelRpm * ratio * transmission.finalDrive
-        if (input.automated && transmissionMode == "manual") manualGearIndex = currentGearNum
+        val automatedManual = input.automated && transmissionMode == "manual"
+        if (automatedManual) {
+            if (manualGearIndex != currentGearNum) shiftCooldown = .32f
+            manualGearIndex = currentGearNum
+        }
         val manual = transmissionMode == "manual" && !input.automated
-        val clutch = if (validControls) input.clutch.coerceIn(0f,1f) else 1f
+        val clutch = when {
+            !validControls -> 1f
+            automatedManual -> (shiftCooldown / .24f).coerceIn(0f, 1f)
+            else -> input.clutch.coerceIn(0f, 1f)
+        }
         val pedalCoupling = ((.91f - clutch) / .67f).coerceIn(0f,1f)
-        val coupling = if (currentGearNum == 0) 0f else if (manual) pedalCoupling else 1f
+        val coupling = if (currentGearNum == 0) 0f else if (manual || automatedManual) pedalCoupling else 1f
         if (manual && !assistedClutch && engineRunning && shaftRpm < spec.idleRpm * .45f &&
             coupling > .90f && previousEngagement < .90f && throttle < .18f) engineRunning = false
         previousEngagement = coupling
