@@ -62,6 +62,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.masalik.yemen.game.VehicleSpec
 import com.masalik.yemen.game.BullbarStyle
 import com.masalik.yemen.game.DamageState
 import com.masalik.yemen.game.GearRatioPreset
