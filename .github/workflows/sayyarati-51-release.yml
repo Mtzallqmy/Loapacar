@@ -2,20 +2,42 @@ name: Publish verified Sayyarati 5.1
 on:
   push:
     branches: [feat/sayyarati-5.1-realism]
+    tags: [v5.1.0]
     paths: ['.github/workflows/sayyarati-51-release.yml', 'app/build.gradle.kts']
   workflow_dispatch:
 permissions:
   contents: write
+  actions: read
 concurrency:
   group: sayyarati-51-publish
   cancel-in-progress: false
 jobs:
   signed-release:
-    if: github.ref == 'refs/heads/feat/sayyarati-5.1-realism'
+    if: github.ref == 'refs/heads/feat/sayyarati-5.1-realism' || github.ref == 'refs/tags/v5.1.0'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Require the full Android test run for the stable tag
+        if: github.ref == 'refs/tags/v5.1.0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          commit=$(git rev-parse HEAD)
+          branch=feat/sayyarati-5.1-realism
+          git merge-base --is-ancestor "$commit" "origin/$branch"
+          run_id=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/runs" \
+            -f head_sha="$commit" -f branch="$branch" -f event=push -f per_page=100 \
+            --jq '[.workflow_runs[] | select(.path == ".github/workflows/android-preview.yml")] | first | select(.conclusion == "success") | .id')
+          [[ "$run_id" =~ ^[0-9]+$ ]] || { echo "::error::Full Android validation has not passed for $commit"; exit 1; }
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/jobs?per_page=100" > "$RUNNER_TEMP/android-jobs.json"
+          for check in test-and-build 'play-on-android (touch)' 'play-on-android (touch-oreo)' \
+            'play-on-android (migration)' 'play-on-android (benchmark)' 'play-on-android (journeys)' 'play-on-android (soak)'; do
+            jq -e --arg name "$check" 'any(.jobs[]; .name == $name and .conclusion == "success")' "$RUNNER_TEMP/android-jobs.json" >/dev/null
+          done
       - name: Check original release signing material is configured
         env:
           KEYSTORE_B64: ${{ secrets.MASALIK_RELEASE_KEYSTORE_B64 }}
@@ -69,6 +91,9 @@ jobs:
           actual=$(awk -F': ' '/Signer #1 certificate SHA-256 digest:/ {print $2; exit}' dist/signing.txt | tr 'A-F' 'a-f')
           expected=$(printf '%s' "$EXPECTED_CERT" | tr -d ':[:space:]' | tr 'A-F' 'a-f')
           [[ "$actual" == "$expected" && -n "$actual" ]] || { echo "::error::Certificate does not match the trusted original"; exit 1; }
+          if [[ "$GITHUB_REF" == refs/tags/v5.1.0 ]]; then
+            [[ "$actual" == 570dd95b026bd36fe371328c1294534656c111eece621c46491a44dc31b8507c ]] || { echo "::error::Certificate differs from the signed 3.0 baseline"; exit 1; }
+          fi
           "$tools/zipalign" -c -P 16 4 "$apk"
           "$tools/aapt" dump badging "$apk" > dist/package.txt
           grep -F "package: name='com.masalik.yemen' versionCode='14' versionName='5.1.0'" dist/package.txt
@@ -81,6 +106,7 @@ jobs:
           name: Sayyarati-5.1-original-signed
           path: dist/
       - name: Publish verified maintenance preview
+        if: github.ref != 'refs/tags/v5.1.0'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -95,6 +121,22 @@ jobs:
           برمجة وتطوير معتز العلقمي – تعز – اليمن – 2026م
           NOTES
           gh release create v5.1.0-preview.1 dist/* --target "$GITHUB_SHA" --prerelease --title 'سيارتي 5.1 — الواقعية والاستقرار (معاينة صيانة)' --notes-file "$RUNNER_TEMP/notes.md"
+      - name: Publish stable signed APK
+        if: github.ref == 'refs/tags/v5.1.0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/release.md" <<'NOTES'
+          سيارتي 5.1 — عالم اليمن المفتوح
+
+          يمكنك القيادة خارج الطريق وتفعيل السائق الآلي للعودة إلى الحارة الموافقة لاتجاه الوجهة. اختر العناصر الظاهرة من أيقونة العين أثناء القيادة. تتيح كاميرا الراكب ومنظور الدواسات رؤية حركة السائق والمقود والفرامل والكلتش وذراع التعشيق.
+
+          ملف Android 8 فأحدث بمعمارية ARM64. تحمل حزمة com.masalik.yemen شهادة النسخة الأصلية 3.0. لحفظ تقدمك عند الانتقال من معاينات cities أو world ذات الهوية المختلفة، صدّر بياناتك من إعدادات المعاينة واستوردها في اللعبة الجديدة. تحقّق من التوقيع وبصمة الملف في المرفقات.
+
+          برمجة وتطوير معتز العلقمي – تعز – اليمن – 2026م
+          NOTES
+          gh release create "$GITHUB_REF_NAME" --verify-tag dist/* --title 'سيارتي 5.1 — عالم اليمن المفتوح' --notes-file "$RUNNER_TEMP/release.md"
       - name: Remove signing material
         if: always()
         run: rm -f "$RUNNER_TEMP/mycar-release.keystore" "$RUNNER_TEMP/ci-test.p12"

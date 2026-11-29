@@ -1,7 +1,7 @@
 name: Android preview
 on:
   push:
-    paths: ["app/**", "scripts/**", "gradle/**", "*.kts", "gradle.properties", ".github/workflows/android-preview.yml"]
+    paths: ["app/**", "scripts/**", "gradle/**", "*.kts", "gradle.properties", ".github/workflows/android-preview.yml", ".github/workflows/sayyarati-51-release.yml"]
   workflow_dispatch:
 permissions:
   contents: read
