@@ -586,15 +586,16 @@ class MasalikGLRenderer(
                 CameraMode.CABIN_PEDALS -> {
                     val cabin=CabinLayout.of(t.vehicleId)
                     val side=if(snap.seatSide==DriverSeatSide.LEFT_HAND) -1f else 1f
-                    val x=side*cabin.driverX-side*.18f
-                    val z=cabin.seatZ+.20f
+                    // Look in from beside the driver's outer knee, below the wheel.
+                    val x = side * cabin.width * .448f
+                    val z = cabin.dashDepth - .57f
                     val base=t.posY+t.suspensionBounceM*.65f
                     eyeX=t.posX+rightX*x+fwdX*z
-                    eyeY=base+cabin.seatY-.23f
+                    eyeY=base+cabin.floorY+.56f
                     eyeZ=t.posZ+rightZ*x+fwdZ*z
-                    targetX=t.posX+rightX*(side*cabin.driverX*.82f)+fwdX*(cabin.dashDepth-.17f)
+                    targetX=t.posX+rightX*(side*cabin.driverX)+fwdX*(cabin.dashDepth-.17f)
                     targetY=base+cabin.floorY+.21f
-                    targetZ=t.posZ+rightZ*(side*cabin.driverX*.82f)+fwdZ*(cabin.dashDepth-.17f)
+                    targetZ=t.posZ+rightZ*(side*cabin.driverX)+fwdZ*(cabin.dashDepth-.17f)
                     camInitialized=false
                 }
                 CameraMode.HOOD -> {
@@ -2413,12 +2414,19 @@ class MasalikGLRenderer(
             val center=cabinMotion.pedal(cabin,driverX,offset,pressure)
             val pivot=CabinPoint(center.x,cabin.floorY+.43f,cabin.dashDepth-.045f)
             limb(pivot,center,.032f,.40f,.43f,.46f)
-            part(center,width,height,.039f,.40f,.43f,.45f,pitch=-19f-pressure*27f,metal=.65f,rough=.37f)
+            val pitch = -19f - pressure * 27f
+            val angle = pitch * PI.toFloat() / 180f
+            val cosine = cos(angle)
+            val sine = sin(angle)
+            part(center,width,height,.039f,.40f,.43f,.45f,pitch=pitch,metal=.65f,rough=.37f)
             // Raised rubber tread ribs remain visible as the pedal rotates.
             val ribs=if(frameQuality==com.masalik.yemen.game.GraphicsQuality.LOW) -1..1 else -2..2
             for(i in ribs) {
-                part(CabinPoint(center.x,center.y+i*height*.145f,center.z-.021f),
-                    width*.80f,.012f,.017f,.075f,.083f,.09f,pitch=-19f-pressure*27f)
+                val rise = i * height * .145f
+                val face = -.021f
+                val rib = CabinPoint(center.x, center.y + rise * cosine - face * sine,
+                    center.z + rise * sine + face * cosine)
+                part(rib,width*.80f,.012f,.017f,.075f,.083f,.09f,pitch=pitch)
             }
             return center
         }
