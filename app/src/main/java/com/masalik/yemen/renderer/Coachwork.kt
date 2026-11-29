@@ -14,9 +14,9 @@ internal object Coachwork {
     enum class Material { PAINT, GLAZING, RUBBER, BRIGHTWORK }
     private data class Point(val x: Float,val y: Float,val z: Float)
 
-    fun build(profile: Profile): Map<Material,FloatArray> {
+    fun build(profile: Profile, radialSteps:Int=64): Map<Material,FloatArray> {
         val vertices=mutableMapOf<Material,MutableList<Float>>()
-        val steps=64
+        val steps=radialSteps.coerceIn(16,64)
         val heights=floatArrayOf(0f,.075f,.105f,.135f,.19f,.28f,.44f,.62f,.77f,.835f,.87f,.91f,.96f,1f)
         fun point(a: Double, h: Float): Point {
             val sx=sin(a); val cz=cos(a)

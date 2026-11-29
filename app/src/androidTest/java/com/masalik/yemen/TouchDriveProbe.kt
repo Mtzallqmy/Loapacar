@@ -104,8 +104,9 @@ class TouchDriveProbe : Instrumentation() {
             stage="interior camera and physical controls"
             for ((mode,name) in listOf(CameraMode.CABIN_PASSENGER to "cabin-passenger",
                 CameraMode.CABIN_PEDALS to "cabin-pedals")) {
+                val previousFrame=vm.lastPresentedFrame.serial
                 runOnMainSync { vm.setCameraMode(mode); vm.toggleCleanHud() }
-                await { vm.uiState.value.cameraMode==mode && widgetRect("restore_hud_button")!=null }
+                await { vm.lastPresentedFrame.serial>previousFrame && vm.lastPresentedFrame.camera==mode && widgetRect("restore_hud_button")!=null }
                 SystemClock.sleep(650)
                 val bitmap=captureDisplay()
                 check(bitmap.width>0 && bitmap.height>0)
@@ -124,6 +125,7 @@ class TouchDriveProbe : Instrumentation() {
             stage="night street lighting and new fleet"
             for ((id,name) in listOf(VehicleId.PRADO_2024 to "prado-night",
                 VehicleId.LC79_2024 to "lc79-night")) {
+                val previousFrame=vm.lastPresentedFrame.serial
                 runOnMainSync {
                     vm.unlockVehicle(id)
                     vm.confirmSelectVehicle(id)
@@ -131,7 +133,8 @@ class TouchDriveProbe : Instrumentation() {
                     vm.setCameraMode(CameraMode.CINEMATIC_FRONT)
                     vm.toggleCleanHud()
                 }
-                await { vm.uiState.value.telemetry.vehicleId==id && widgetRect("restore_hud_button")!=null }
+                await { vm.lastPresentedFrame.serial>previousFrame && vm.lastPresentedFrame.vehicle==id &&
+                    vm.lastPresentedFrame.camera==CameraMode.CINEMATIC_FRONT && widgetRect("restore_hud_button")!=null }
                 SystemClock.sleep(1200)
                 val bitmap=captureDisplay()
                 java.io.File(targetContext.filesDir,"$name.png").outputStream().use {
@@ -142,13 +145,14 @@ class TouchDriveProbe : Instrumentation() {
                 await { widgetRect("gas_pedal")!=null }
             }
             stage="Living Yemen garage and coastal viewpoints"
+            val garageFrame=vm.lastPresentedFrame.serial
             runOnMainSync {
                 vm.setModal(ActiveModal.GARAGE)
                 vm.selectPreviewVehicle(VehicleId.TARHAL_300)
                 vm.zoomGarage(-.25f)
                 vm.toggleGarageInterior()
             }
-            await { vm.uiState.value.garageInterior && vm.uiState.value.previewVehicleId==VehicleId.TARHAL_300 }
+            await { vm.lastPresentedFrame.serial>garageFrame && vm.lastPresentedFrame.garageInterior && vm.lastPresentedFrame.vehicle==VehicleId.TARHAL_300 }
             SystemClock.sleep(950)
             captureDisplay().also { bitmap ->
                 java.io.File(targetContext.filesDir,"garage-interior.png").outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG,100,it)) }
@@ -163,9 +167,11 @@ class TouchDriveProbe : Instrumentation() {
             }
             await { vm.uiState.value.telemetry.distanceAlongRoadM>25000f && vm.uiState.value.telemetry.vehicleId==VehicleId.LC79_2024 }
             for((mode,name) in listOf(CameraMode.WHEEL to "mukalla-wheel",CameraMode.SIDE to "mukalla-side",CameraMode.BUMPER to "mukalla-bumper")) {
+                val previousFrame=vm.lastPresentedFrame.serial
                 runOnMainSync { vm.setCameraMode(mode) }
-                await { vm.uiState.value.cameraMode==mode }
-                SystemClock.sleep(400)
+                await { vm.lastPresentedFrame.serial>previousFrame && vm.lastPresentedFrame.camera==mode &&
+                    vm.lastPresentedFrame.vehicle==VehicleId.LC79_2024 && vm.lastPresentedFrame.distanceM>25000f && !vm.lastPresentedFrame.garageInterior }
+                SystemClock.sleep(700)
                 captureDisplay().also { bitmap ->
                     java.io.File(targetContext.filesDir,"$name.png").outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG,100,it)) }
                     bitmap.recycle()

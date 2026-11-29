@@ -64,6 +64,9 @@ enum class ActiveModal {
     MENU, DRIVING, PAUSE, WORLD_MAP, GARAGE, MISSIONS, CONTROL_STUDIO, SETTINGS, PHOTO, REPLAY, TRIPS
 }
 
+data class PresentedFrame(val serial:Long=0,val camera:CameraMode=CameraMode.CHASE_NEAR,
+                          val vehicle:VehicleId=VehicleId.SHAHIQ,val garageInterior:Boolean=false,val distanceM:Float=0f)
+
 data class MasalikUiState(
     val profileReady: Boolean = false,
     val backupBusy: Boolean = false,
@@ -146,6 +149,13 @@ class MasalikGameViewModel(application: Application) : AndroidViewModel(applicat
     private var autoDriveGyroOrigin = 0f
     private var fixedRemainder = 0.0
     private var lastTelemetry = physics.telemetry()
+    @Volatile var lastPresentedFrame=PresentedFrame()
+        private set
+    fun onFramePresented(frame:MasalikGLRenderer.RenderFrameSnapshot) {
+        lastPresentedFrame=PresentedFrame(lastPresentedFrame.serial+1,frame.cameraMode,
+            if(frame.isLobbyOrGarage) frame.previewVehicleId else frame.telemetry.vehicleId,
+            frame.garageInterior,frame.telemetry.distanceAlongRoadM)
+    }
     private var previousTelemetry = lastTelemetry
 
     private fun snapToCurrentPose() {
@@ -449,7 +459,8 @@ class MasalikGameViewModel(application: Application) : AndroidViewModel(applicat
             var radar: com.masalik.yemen.game.SpeedRadarDef? = null
             while (fixedRemainder + 1e-9 >= tick) {
                 livingWorld.configureTraffic(state.saveState.hudSettings.trafficDensity, physics.distanceAlongRoadM)
-                livingWorld.update(tick.toFloat(), physics.distanceAlongRoadM, physics.lateralOffsetM, physics.forwardSpeedMs, atmo.nightFactor, physics.weather, worldTimeHours)
+                livingWorld.update(tick.toFloat(), physics.distanceAlongRoadM, physics.lateralOffsetM, physics.forwardSpeedMs, atmo.nightFactor, physics.weather, worldTimeHours,
+                    physics.spec.bodyLengthM,physics.spec.bodyWidthM,physics.headingOffsetFromRoadRad)
                 physics.jobPayloadKg = run?.payloadKg ?: 0f
                 previousTelemetry = lastTelemetry
                 val automated = when {

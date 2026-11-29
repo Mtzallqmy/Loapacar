@@ -196,19 +196,19 @@ class MainActivity : ComponentActivity() {
         return super.onGenericMotionEvent(event)
     }
 
-    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+    private fun handleControllerKey(event: android.view.KeyEvent): Boolean {
         if ((event.isFromSource(android.view.InputDevice.SOURCE_GAMEPAD) || event.isFromSource(android.view.InputDevice.SOURCE_JOYSTICK)) &&
             viewModel.uiState.value.activeModal==ActiveModal.DRIVING) {
             activeControllerId=event.deviceId
             val down=event.action==android.view.KeyEvent.ACTION_DOWN
-            if (!down && event.action!=android.view.KeyEvent.ACTION_UP) return super.dispatchKeyEvent(event)
+            if (!down && event.action!=android.view.KeyEvent.ACTION_UP) return false
             when(event.keyCode) {
                 android.view.KeyEvent.KEYCODE_BUTTON_A -> viewModel.setHornActive(down)
                 android.view.KeyEvent.KEYCODE_BUTTON_B -> viewModel.controllerParkingBrake=down
                 else -> {
                     if(event.keyCode !in listOf(android.view.KeyEvent.KEYCODE_BUTTON_X,android.view.KeyEvent.KEYCODE_BUTTON_Y,
                             android.view.KeyEvent.KEYCODE_BUTTON_L1,android.view.KeyEvent.KEYCODE_BUTTON_R1,
-                            android.view.KeyEvent.KEYCODE_BUTTON_START,android.view.KeyEvent.KEYCODE_BUTTON_SELECT)) return super.dispatchKeyEvent(event)
+                            android.view.KeyEvent.KEYCODE_BUTTON_START,android.view.KeyEvent.KEYCODE_BUTTON_SELECT)) return false
                     if(down && event.repeatCount==0) when(event.keyCode) {
                         android.view.KeyEvent.KEYCODE_BUTTON_X -> viewModel.toggleHeadlights()
                         android.view.KeyEvent.KEYCODE_BUTTON_Y -> viewModel.cycleCameraMode()
@@ -222,8 +222,14 @@ class MainActivity : ComponentActivity() {
             }
             return true
         }
-        return super.dispatchKeyEvent(event)
+        return false
     }
+
+    override fun onKeyDown(keyCode:Int,event:android.view.KeyEvent):Boolean =
+        handleControllerKey(event) || super.onKeyDown(keyCode,event)
+
+    override fun onKeyUp(keyCode:Int,event:android.view.KeyEvent):Boolean =
+        handleControllerKey(event) || super.onKeyUp(keyCode,event)
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
@@ -334,7 +340,7 @@ private fun MasalikRootScreen(
                     preserveEGLContextOnPause = true
                     setRenderer(MasalikGLRenderer(ctx.assets,
                         onFirstFrame = { Handler(Looper.getMainLooper()).post { worldReady = true } },
-                        renderScale = { sceneRenderScale }) { dtSec -> vm.stepSimulationFrame(dtSec) })
+                        renderScale = { sceneRenderScale }, onFramePresented=vm::onFramePresented) { dtSec -> vm.stepSimulationFrame(dtSec) })
                     renderMode = GLSurfaceView.RENDERMODE_WHEN_DIRTY
                     onBindGLView(this)
                 }

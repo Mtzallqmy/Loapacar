@@ -5,6 +5,18 @@ import org.junit.Test
 import kotlin.math.abs
 
 class LivingYemenTest {
+    @Test fun approachingTrafficCannotPassThroughAStoppedPlayer() {
+        val world=LivingWorldSimulation().apply { trafficVehicles.clear();pedestrians.clear() }
+        val car=TrafficVehicleAgent(99,1390f,15f,15f,1,2.65f,type=TrafficVehicleType.TRUCK,colorR=.5f,colorG=.5f,colorB=.5f)
+        world.trafficVehicles.add(car)
+        repeat(450) {
+            world.update(1f/60f,1420f,2.65f,0f,0f,WeatherPreset.CLEAR,10f,5.24f,1.87f,0f)
+            assertTrue(car.distanceM<=1420f-(5.24f+6.35f)*.5f+.01f)
+            assertFalse(world.trafficOccupies(1420f,2.65f,5.24f*.5f,1.87f*.5f))
+        }
+        assertEquals(0f,TrafficFlow.clearAdvance(1f,3f,5f),0f)
+        assertEquals(.2f,TrafficFlow.clearAdvance(1f,5.2f,5f),.0001f)
+    }
     @Test fun independentControllerAndTouchAxesReleaseWithoutSticking() {
         val hud=HudCustomizationSettings(acceleratorSensitivity=1.2f,brakeSensitivity=.8f)
         val touch=ControlInputs(throttle=.5f,steer=-.3f)

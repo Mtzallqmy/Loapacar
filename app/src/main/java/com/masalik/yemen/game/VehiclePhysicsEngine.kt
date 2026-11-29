@@ -573,7 +573,15 @@ class VehiclePhysicsEngine {
 
         // Check collision with AI traffic, red-light rules & smart Speed Radars (ساهر)
         if (livingWorld != null) {
-            val hitSpeed = livingWorld.checkPlayerTrafficCollision(distanceAlongRoadM, lateralOffsetM, forwardSpeedMs)
+            val h=headingOffsetFromRoadRad
+            val longHalf=(abs(cos(h))*spec.bodyLengthM+abs(sin(h))*spec.bodyWidthM)*.5f
+            val sideHalf=(abs(sin(h))*spec.bodyLengthM+abs(cos(h))*spec.bodyWidthM)*.5f
+            val hitSpeed = livingWorld.checkPlayerTrafficCollision(distanceAlongRoadM, lateralOffsetM, forwardSpeedMs*cos(h),longHalf,sideHalf)
+            if(livingWorld.trafficOccupies(distanceAlongRoadM,lateralOffsetM,longHalf,sideHalf) &&
+                !livingWorld.trafficOccupies(prevDist,prevLateral,longHalf,sideHalf)) {
+                distanceAlongRoadM=prevDist;lateralOffsetM=prevLateral;posX=prevX;posZ=prevZ
+                correctPose=true;forwardSpeedMs*=.12f;lateralSpeedMs*=.12f
+            }
             if (hitSpeed > 0f) {
                 forwardSpeedMs *= 0.22f
                 applyCollisionDamage(hitSpeed)

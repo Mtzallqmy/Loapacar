@@ -19,6 +19,16 @@ enum class TrafficVehicleType {
     AMBULANCE
 }
 
+/** Matches the dimensions of the rendered traffic vehicles. */
+internal data class TrafficFootprint(val length:Float,val width:Float,val height:Float)
+private val TRAFFIC_FOOTPRINTS= arrayOf(
+    TrafficFootprint(4.55f,1.84f,1.55f),TrafficFootprint(4.48f,1.96f,1.35f),
+    TrafficFootprint(4.98f,2.02f,2.03f),TrafficFootprint(4.50f,1.82f,1.57f),
+    TrafficFootprint(5.08f,1.92f,1.91f),TrafficFootprint(3.92f,1.78f,1.60f),
+    TrafficFootprint(5.40f,2f,2.42f),TrafficFootprint(6.35f,2.24f,3.12f),
+    TrafficFootprint(4.68f,1.88f,1.64f),TrafficFootprint(5.55f,2.04f,2.54f))
+internal fun TrafficVehicleType.footprint():TrafficFootprint = TRAFFIC_FOOTPRINTS[ordinal]
+
 data class TrafficVehicleAgent(
     val id: Int,
     var distanceM: Float,
@@ -384,8 +394,12 @@ class LivingWorldSimulation {
         playerSpeedMs: Float,
         nightFactor: Float,
         weather: WeatherPreset = WeatherPreset.CLEAR,
-        worldHours: Float = if (nightFactor > .6f) 23f else 9f
+        worldHours: Float = if (nightFactor > .6f) 23f else 9f,
+        playerLengthM:Float=4.92f, playerWidthM:Float=1.98f, playerHeadingOffset:Float=0f
     ) {
+        val playerLongHalf=(abs(cos(playerHeadingOffset))*playerLengthM+abs(sin(playerHeadingOffset))*playerWidthM)*.5f
+        val playerSideHalf=(abs(sin(playerHeadingOffset))*playerLengthM+abs(cos(playerHeadingOffset))*playerWidthM)*.5f
+        val playerRoadSpeed=playerSpeedMs*cos(playerHeadingOffset)
         hourOfDay = CityLife.clock(worldHours)
         elapsedSec += dt
         val cdIter = radarCooldowns.entries.iterator()
@@ -639,12 +653,13 @@ class LivingWorldSimulation {
             }
 
             // Rule D: Yield cleanly to player vehicle if player is ahead in the same lane
-            val sameLaneAsPlayer = abs(playerLateralM - car.laneOffsetM) < 2.15f
+            val footprint=car.type.footprint()
+            val sameLaneAsPlayer = abs(playerLateralM - car.laneOffsetM) < playerSideHalf+footprint.width*.5f+.20f
             if (sameLaneAsPlayer) {
                 val gapToPlayer = (playerDistanceM - car.distanceM) * car.direction
                 if (gapToPlayer in 2f..26f) {
-                    val playerDirSpeed = maxOf(0f, playerSpeedMs * car.direction)
-                    targetSpeed = if (gapToPlayer < 12f) 0f else minOf(targetSpeed, playerDirSpeed * 0.9f)
+                    val playerDirSpeed = maxOf(0f, playerRoadSpeed * car.direction)
+                    targetSpeed = minOf(targetSpeed, TrafficFlow.safeSpeed(gapToPlayer,playerDirSpeed,car.speedMs,false))
                 }
             }
 
@@ -654,6 +669,15 @@ class LivingWorldSimulation {
             val rate = if (targetSpeed < car.speedMs) 9.5f else 4.6f
             car.speedMs += (targetSpeed - car.speedMs).coerceIn(-rate * dt, rate * dt)
             car.speedMs = car.speedMs.coerceAtLeast(0f)
+            var advance=car.speedMs*dt
+            if(sameLaneAsPlayer) advance=TrafficFlow.clearAdvance(advance,(playerDistanceM-car.distanceM)*car.direction,
+                playerLongHalf+footprint.length*.5f+.85f)
+            for(other in trafficVehicles) {
+                if(other.id==car.id || abs(other.laneOffsetM-car.laneOffsetM)>(other.type.footprint().width+footprint.width)*.5f+.12f) continue
+                advance=TrafficFlow.clearAdvance(advance,(other.distanceM-car.distanceM)*car.direction,
+                    (other.type.footprint().length+footprint.length)*.5f+.65f)
+            }
+            car.speedMs=minOf(car.speedMs,advance/dt.coerceAtLeast(.001f))
             val accelMs2 = (car.speedMs - prevSpeed) / dt.coerceAtLeast(0.005f)
             car.braking = (targetSpeed < prevSpeed - 0.8f) || car.speedMs < 0.4f
             car.headlightsOn = isEmergency || nightFactor > 0.32f || sample.hasTunnel || visibilityFactor < 0.85f
@@ -719,12 +743,30 @@ class LivingWorldSimulation {
         }
     }
 
-    fun checkPlayerTrafficCollision(playerDistM: Float, playerLatM: Float, playerSpeedMs: Float): Float {
+    fun trafficOccupies(d:Float,l:Float,longHalf:Float,sideHalf:Float):Boolean = trafficVehicles.any { car ->
+        val shape=car.type.footprint()
+        abs(d-car.distanceM)<longHalf+shape.length*.5f && abs(l-car.laneOffsetM)<sideHalf+shape.width*.5f
+    }
+
+    /** Camera obstruction, in oriented world coordinates, without hiding traffic actors. */
+    fun cameraObstructed(x:Float,y:Float,z:Float,centerD:Float):Boolean {
+        fun intersects(cx:Float,cy:Float,cz:Float,heading:Float,type:TrafficVehicleType):Boolean {
+            val shape=type.footprint();val dx=x-cx;val dz=z-cz
+            return y in (cy-.2f)..(cy+shape.height+.2f) &&
+                abs(dx*sin(heading)+dz*cos(heading))<shape.length*.5f+.2f &&
+                abs(dx*cos(heading)-dz*sin(heading))<shape.width*.5f+.2f
+        }
+        return trafficVehicles.any { abs(it.distanceM-centerD)<26f && intersects(it.worldX,it.worldY,it.worldZ,it.headingRad,it.type) } ||
+            parkedCars.any { abs(it.distanceM-centerD)<26f && intersects(it.worldX,it.worldY,it.worldZ,it.headingRad,it.type) }
+    }
+
+    fun checkPlayerTrafficCollision(playerDistM: Float, playerLatM: Float, playerSpeedMs: Float,
+                                    longHalf:Float=2.46f,sideHalf:Float=.99f): Float {
         for (car in trafficVehicles) {
             val dDiff = abs(car.distanceM - playerDistM)
             val lDiff = abs(car.laneOffsetM - playerLatM)
-            val carHalfLen = if (car.type == TrafficVehicleType.TRUCK) 3.4f else 2.5f
-            if (dDiff < carHalfLen + 1.8f && lDiff < 1.95f) {
+            val shape=car.type.footprint()
+            if (dDiff < shape.length*.5f+longHalf && lDiff < shape.width*.5f+sideHalf) {
                 val rel = abs(playerSpeedMs - car.speedMs * car.direction)
                 if (rel > 2.0f) {
                     car.speedMs = 0f

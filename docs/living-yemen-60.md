@@ -16,11 +16,15 @@ No unrelated branch or stable application ID is changed.
   carrying bags, canopy variants and closed shutters. Traffic density is adjustable and persists in HUD settings.
 - New gold/blue-green UI, adaptive vector launcher icon, Arabic menu names, trip history entry and about dialog.
   Garage zoom and live interior inspection; additional bumper, front-wheel and side cameras.
-- Keep package ID and Room schema of the 5.2 preview; versionCode 21 (preview.2), minSdk 26, ARM64 journeys build.
+- Keep package ID and Room schema of the 5.2 preview; versionCode 22 (preview.3), minSdk 26, ARM64 journeys build.
   Newly created profiles, existing Room saves and imported portable backups retain existing ownership and progress.
 - Preview.2: independent touch/controller inputs, disconnect handling, gamepad buttons, spring-centering slider and adjustable pedals.
   Additional named storefront signs and opening hours, collision-aware market stands and navigable parking bays; traffic loads around the chosen city.
   `art/fleet/glb.py` exports and imports static GLB 2.0 geometry and validates buffer ranges, UVs and normals. Texture-map and animation pipelines remain separate work.
+- Preview.3: limit movement using actual traffic footprint clearance, reject new player/traffic overlaps,
+  avoid obstructed exterior camera booms, and synchronize screenshot probes with completed renderer frames.
+  Controllers use the public Android key-down/key-up callbacks.
+  Traffic rendering uses the same original fleet shell assets and curved material-separated greenhouse profiles rather than generic box bodies.
 
 ## Verification required before calling this a completed release
 

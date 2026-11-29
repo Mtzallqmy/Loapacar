@@ -5,6 +5,15 @@ import org.junit.Test
 import org.junit.Assert.*
 
 class VisualMeshTest {
+    @Test fun trafficCanopiesRetainEveryMaterialAtLowerDetail() {
+        for(profile in com.masalik.yemen.renderer.Coachwork.Profile.entries) {
+            val high=com.masalik.yemen.renderer.Coachwork.build(profile)
+            val low=com.masalik.yemen.renderer.Coachwork.build(profile,24)
+            assertEquals(high.keys,low.keys)
+            assertTrue(low.values.sumOf { it.size }<high.values.sumOf { it.size })
+            assertTrue(low.values.all { it.isNotEmpty() && it.size%24==0 && it.all(Float::isFinite) })
+        }
+    }
     @Test fun roundedBodyHasFiniteUnitNormalsAndBeveledCorners() {
         val mesh = VisualMeshData.roundedBox()
         assertEquals(0, mesh.size % 24)
