@@ -3,8 +3,11 @@ package com.masalik.yemen
 import android.app.Activity
 import android.app.Instrumentation
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Rect
 import android.os.Bundle
+import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
@@ -88,7 +91,7 @@ class TouchDriveProbe : Instrumentation() {
                 runOnMainSync { vm.setCameraMode(mode); vm.toggleCleanHud() }
                 await { vm.uiState.value.cameraMode==mode && widgetRect("restore_hud_button")!=null }
                 SystemClock.sleep(650)
-                val bitmap=checkNotNull(uiAutomation.takeScreenshot())
+                val bitmap=captureDisplay()
                 check(bitmap.width>0 && bitmap.height>0)
                 // Adaptive rendering must still cover the display, not leave a black rectangular strip.
                 val right=(1..18).map { bitmap.getPixel(bitmap.width-9,bitmap.height*it/20) }
@@ -116,6 +119,16 @@ class TouchDriveProbe : Instrumentation() {
         } catch (error:Throwable) {
             result.putString("stream","FAIL during $stage: "+android.util.Log.getStackTraceString(error))
             finish(Activity.RESULT_CANCELED,result)
+        }
+    }
+
+    private fun captureDisplay(): Bitmap {
+        uiAutomation.takeScreenshot()?.let { return it }
+        // Some Oreo images return null when taking a rotated display snapshot.
+        // Capture the same composed display, including its OpenGL surface.
+        val descriptor = uiAutomation.executeShellCommand("screencap -p")
+        return ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { input ->
+            checkNotNull(BitmapFactory.decodeStream(input)) { "Could not decode Android's display capture" }
         }
     }
 
