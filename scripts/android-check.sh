@@ -1,6 +1,6 @@
 set -eu
 case "$1" in
-    touch)
+    touch|touch-oreo)
         adb install emulator-apks/touch.apk
         adb shell am instrument -w com.masalik.yemen.preview.test/com.masalik.yemen.TouchDriveProbe | tee journey-captures/touch.txt
         grep -q 'PASS two pointers' journey-captures/touch.txt

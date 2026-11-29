@@ -76,6 +76,34 @@ class OffRoadRecoveryTest {
         assertTrue(car.headingRad.isFinite())
     }
 
+    @Test fun selectedReturnTripRejoinsTheLaneForItsDirection() {
+        val start=MapPoint(17450f,36f)
+        val route=DriverRoute(start,MapPoint(17100f,-2.65f))
+        assertTrue(route.reachable)
+        val entry=route.guide(start,8f)
+        assertTrue(entry.error>30f)
+        assertTrue(entry.aim.d<start.d)
+        assertEquals(-2.65f,entry.aim.l,.01f)
+        val car=VehiclePhysicsEngine()
+        car.resetToRoad(start.d,start.l,-2.4f)
+        val driver=AutoDriver()
+        val world=LivingWorldSimulation().apply {
+            trafficVehicles.clear()
+            pedestrians.clear()
+            trafficSignals.forEach { it.phase=TrafficSignalPhase.GREEN }
+        }
+        var consecutive=0
+        for(tick in 1..7200) {
+            val command=driver.step(car,world,AutoDriveStyle.TOURING,route)
+            car.step(1f/60f,command.pedals,null)
+            val following=abs(car.lateralOffsetM+2.65f)<1.4f && car.forwardSpeedMs>1f &&
+                kotlin.math.cos(car.headingOffsetFromRoadRad)<-.97f && car.distanceAlongRoadM<start.d
+            consecutive=if(following) consecutive+1 else 0
+            if(consecutive==180) break
+        }
+        assertEquals("return route d=${car.distanceAlongRoadM} lane=${car.lateralOffsetM}",180,consecutive)
+    }
+
     @Test fun terrainClearanceRejectsInvalidCoordinatesAndVehicleOverhang() {
         assertTrue(TerrainDriving.blocked(Float.NaN, 0f))
         assertTrue(TerrainDriving.blocked(6000f, Float.POSITIVE_INFINITY))

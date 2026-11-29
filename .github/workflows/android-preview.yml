@@ -77,7 +77,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        check: ${{ fromJSON(contains(github.event.head_commit.message, '[save-check]') && '["migration"]' || '["touch","migration","benchmark","journeys","soak"]') }}
+        check: ${{ fromJSON(contains(github.event.head_commit.message, '[save-check]') && '["migration"]' || '["touch","touch-oreo","migration","benchmark","journeys","soak"]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -92,7 +92,7 @@ jobs:
       - name: Launch cockpit, autopilot and journeys on Android
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 30
+          api-level: ${{ matrix.check == 'touch-oreo' && 26 || 30 }}
           arch: x86_64
           target: google_apis
           disable-animations: true

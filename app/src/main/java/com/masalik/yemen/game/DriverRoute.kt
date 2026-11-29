@@ -25,14 +25,16 @@ internal class DriverRoute(start: MapPoint, val goal: MapPoint, deliveryActive: 
             if (dst.lastOrNull() != p) dst.add(p)
             dst
         }
-        add(start)
+        // The start can be a field or the opposite shoulder. Keep the guide on
+        // the street so its error and merge point describe the actual route.
         for ((a,b) in center.zipWithNext()) {
             val length=a.distance(b)
             if (length < .01f) continue
             val fd=(b.d-a.d)/length
             val fl=(b.l-a.l)/length
             val steps=ceil(length/3f).toInt().coerceAtLeast(1)
-            for (j in 1..steps) {
+            val firstSample = if (isEmpty()) 0 else 1
+            for (j in firstSample..steps) {
                 val t=j.toFloat()/steps
                 val d=a.d+(b.d-a.d)*t
                 val main=abs(a.l)+abs(b.l)<.01f
