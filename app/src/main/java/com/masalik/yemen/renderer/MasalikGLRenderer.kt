@@ -2466,8 +2466,8 @@ class MasalikGLRenderer(
         for(side in intArrayOf(-1,1)) {
             val foot=if(side>0) footRight else clutch
             val h=CabinPoint(hip.x+side*.115f,hip.y,hip.z+.075f)
-            val knee=CabinPoint(driverX+side*.116f,hip.y-.085f,cabin.seatZ+.47f)
             val ankle=CabinPoint(foot.x,foot.y-.05f,foot.z-.13f)
+            val knee=CabinMotion.joint(h,ankle,CabinPoint(side*.10f,1f,.45f),.445f,.43f)
             limb(h,knee,.162f,jeansR,jeansG,jeansB)
             limb(knee,ankle,.125f,jeansR,jeansG,jeansB)
             part(CabinPoint(foot.x,foot.y-.055f,foot.z-.11f),.105f,.083f,.25f,.088f,.080f,.072f,true,pitch=-8f)
@@ -2483,7 +2483,7 @@ class MasalikGLRenderer(
                     hand=if(parkingReach>gearReach) hand.mix(parkingGrip,parkingReach) else hand.mix(knob,gearReach)
                 }
                 val shoulder=CabinPoint(shoulders.x+side*.195f,shoulders.y-.04f,shoulders.z)
-                val elbow=CabinPoint(shoulders.x+side*.225f,cabin.wheelY-.19f,cabin.seatZ+.39f)
+                val elbow=CabinMotion.joint(shoulder,hand,CabinPoint(side*.45f,-1f,-.15f),.34f,.34f)
                 limb(shoulder,elbow,.112f,shirtR,shirtG,shirtB)
                 val wrist=elbow.mix(hand,.88f)
                 limb(elbow,wrist,.081f,skinR,skinG,skinB)

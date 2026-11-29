@@ -100,4 +100,32 @@ class CabinMotionTest {
         assertTrue(CameraMode.CABIN_PEDALS.isCabinView)
         assertFalse(CameraMode.HOOD.isCabinView)
     }
+    @Test fun handsMoveContinuouslyThroughEachRegripInBothDirections() {
+        val m=CabinMotion()
+        for(side in listOf(-1,1)) {
+            val cabin=CabinLayout.COMMERCIAL
+            var previous=m.wheelGrip(cabin,cabin.driverX,side,-540f)
+            for(deg in -539..540) {
+                val hand=m.wheelGrip(cabin,cabin.driverX,side,deg.toFloat())
+                assertTrue("side=$side angle=$deg",length(previous,hand)<.022f)
+                previous=hand
+            }
+        }
+    }
+
+    @Test fun seatedJointPreservesBothBoneLengthsAsTheControlMoves() {
+        val hip=com.masalik.yemen.renderer.CabinPoint(0f,.77f,0f)
+        val bend=com.masalik.yemen.renderer.CabinPoint(.1f,1f,.45f)
+        for(i in 0..10) {
+            val ankle=com.masalik.yemen.renderer.CabinPoint(.1f,.39f-i*.005f,.52f+i*.01f)
+            val knee=CabinMotion.joint(hip,ankle,bend,.445f,.43f)
+            assertEquals(.445f,length(hip,knee),.0001f)
+            assertEquals(.43f,length(knee,ankle),.0001f)
+        }
+    }
+
+    private fun length(a:com.masalik.yemen.renderer.CabinPoint,b:com.masalik.yemen.renderer.CabinPoint):Float {
+        val x=a.x-b.x; val y=a.y-b.y; val z=a.z-b.z
+        return kotlin.math.sqrt(x*x+y*y+z*z)
+    }
 }
