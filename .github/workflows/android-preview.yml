@@ -23,9 +23,22 @@ jobs:
           packages: platform-tools
       - name: Install Android build tools
         run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
-      - name: Prepare ephemeral CI signer
+      - name: Prepare CI signer (stable preview key when configured)
+        env:
+          PREVIEW_KS_B64: ${{ secrets.LOAPACAR_PREVIEW_KS_B64 }}
+          PREVIEW_KS_PASS: ${{ secrets.LOAPACAR_PREVIEW_KS_PASS }}
         run: |
-          keytool -genkeypair -keystore "$RUNNER_TEMP/mycar-ci.p12" -storetype PKCS12 -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 7 -dname "CN=Ephemeral CI Preview"
+          set -euo pipefail
+          if [ -n "$PREVIEW_KS_B64" ] && [ -n "$PREVIEW_KS_PASS" ] && [ "${GITHUB_REF_NAME}" = "feat/sayyarati-5.2-shaas-drive" ]; then
+            umask 077
+            printf '%s' "$PREVIEW_KS_B64" | base64 --decode > "$RUNNER_TEMP/mycar-ci.p12"
+            echo "::add-mask::$PREVIEW_KS_PASS"
+            echo "MASALIK_STORE_PASSWORD=$PREVIEW_KS_PASS" >> "$GITHUB_ENV"
+            echo "MASALIK_KEY_PASSWORD=$PREVIEW_KS_PASS" >> "$GITHUB_ENV"
+            echo "Using stable preview signing key."
+          else
+            keytool -genkeypair -keystore "$RUNNER_TEMP/mycar-ci.p12" -storetype PKCS12 -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 7 -dname "CN=Ephemeral CI Preview"
+          fi
           echo "MASALIK_KEYSTORE=$RUNNER_TEMP/mycar-ci.p12" >> "$GITHUB_ENV"
       - name: Exercise physics, verify Android assets and assemble
         # Room exports the same database schema for every variant. Build debug
@@ -115,3 +128,27 @@ jobs:
           name: Android-captures-${{ matrix.check }}
           path: journey-captures/
           if-no-files-found: ignore
+
+  publish-prerelease:
+    needs: test-and-build
+    if: github.ref == 'refs/heads/feat/sayyarati-5.2-shaas-drive'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: MyCar-5.0-Open-World-Android8Plus-ARM64
+          path: dist
+      - name: Publish prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          ls -l dist
+          tag="v5.2-shaas-drive.${GITHUB_RUN_NUMBER}"
+          cp dist/app-journeys.apk "dist/MyCar-5.2-preview-${GITHUB_RUN_NUMBER}.apk"
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+            --title "MyCar 5.2 preview build ${GITHUB_RUN_NUMBER} (branch feat/sayyarati-5.2-shaas-drive)" \
+            --notes "Preview build from commit ${GITHUB_SHA}. Unit tests and lint passed in CI (see the Android preview run). Signed with the stable preview key, installs beside other builds as com.masalik.yemen.preview." \
+            "dist/MyCar-5.2-preview-${GITHUB_RUN_NUMBER}.apk" dist/SHA256SUMS dist/package.txt dist/signing.txt
