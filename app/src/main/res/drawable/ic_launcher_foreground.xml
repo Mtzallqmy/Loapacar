@@ -1,8 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item
-        android:width="66dp"
-        android:height="66dp"
-        android:drawable="@drawable/mycar_emblem"
-        android:gravity="center" />
-</layer-list>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Original mountain-road emblem: desert gold over deep blue-green. -->
+    <path android:fillColor="#344F54" android:pathData="M18,57 L38,32 L49,45 L62,27 L89,57 Z"/>
+    <path android:fillColor="#E7BD79" android:pathData="M20,57 L38,35 L49,47 L61,30 L86,57 L80,57 L62,36 L50,52 L38,42 L25,57 Z"/>
+    <path android:fillColor="#F3D9A4" android:pathData="M43,57 L51,57 L47,91 L35,91 Z M57,57 L65,57 L73,91 L61,91 Z"/>
+    <path android:fillColor="#63C6A6" android:pathData="M52,61 L56,61 L57,66 L51,66 Z M50,73 L58,73 L59,82 L49,82 Z"/>
+    <path android:fillColor="#F6F3EA" android:pathData="M36,46 L42,39 L65,39 L72,46 L78,49 L80,57 L80,68 L74,68 L72,63 L36,63 L34,68 L28,68 L28,57 L30,49 Z"/>
+    <path android:fillColor="#14262B" android:pathData="M40,43 L46,41 L63,41 L68,47 L40,47 Z M32,53 L44,53 L44,57 L32,57 Z M64,53 L76,53 L76,57 L64,57 Z M47,53 L61,53 L61,59 L47,59 Z"/>
+</vector>

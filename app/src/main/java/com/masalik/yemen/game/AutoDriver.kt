@@ -52,7 +52,8 @@ internal class AutoDriver {
     private var reverseSteer = 0f
     private var brakingAfterReverse = false
     private var recoveryProbeTicks = 0
-    fun reset() { mergeTarget = null; mergeGoal = null; mergePath=emptyList(); reverseAnchor=null; brakingAfterReverse=false; recoveryProbeTicks=0 }
+    private var recoveryRetryTicks = 0
+    fun reset() { mergeTarget = null; mergeGoal = null; mergePath=emptyList(); reverseAnchor=null; brakingAfterReverse=false; recoveryProbeTicks=0; recoveryRetryTicks=0 }
 
     fun step(car: VehiclePhysicsEngine, world: LivingWorldSimulation, style: AutoDriveStyle,
              route: DriverRoute? = null, stopAtGoal: Boolean = true): AutoDriveCommand {
@@ -70,7 +71,7 @@ internal class AutoDriver {
             val minL = minOf(here.l, rear.l) - radius - 1.5f
             val maxL = maxOf(here.l, rear.l) + radius + 1.5f
             return world.trafficVehicles.none { it.distanceM in minD..maxD && it.laneOffsetM in minL..maxL } &&
-                world.pedestrians.none { it.distanceM in minD..maxD && it.lateralOffsetM in minL..maxL }
+                world.pedestrians.none { it.visible && it.distanceM in minD..maxD && it.lateralOffsetM in minL..maxL }
         }
         if (brakingAfterReverse) {
             if (abs(car.forwardSpeedMs)>.15f) return command(ControlInputs(brake=.9f),AutoDriveStatus.RECOVERING,AutomaticShifterState.R)
@@ -121,16 +122,20 @@ internal class AutoDriver {
             val recheck = recoveryProbeTicks>=20
             if (recheck) recoveryProbeTicks=0
             val nearOld=old?.let { here.distance(it) } ?: Float.POSITIVE_INFINITY
-            if (old == null || goal == null || (mergePath.size<=1 && nearOld in .75f..lookAhead) ||
+            recoveryRetryTicks = (recoveryRetryTicks - 1).coerceAtLeast(0)
+            if (recoveryRetryTicks == 0 && (old == null || goal == null || (mergePath.size<=1 && nearOld in .75f..lookAhead) ||
                 (nearOld < .75f && recheck) ||
-                goal.distance(preferred) > 35f || (recheck && !TerrainDriving.clearSegment(here,old,radius))) {
+                goal.distance(preferred) > 35f || (recheck && !TerrainDriving.clearSegment(here,old,radius)))) {
                 mergePath = TerrainDriving.recoveryPath(here,preferred,radius)
                 mergeTarget = mergePath.firstOrNull()
                 mergeGoal = preferred
+                // A blocked/short detour can require a costly search. Re-evaluate
+                // at most four times per second instead of on every physics tick.
+                recoveryRetryTicks = 15
             }
             mergeTarget ?: preferred
         } else {
-            mergeTarget=null; mergeGoal=null; mergePath=emptyList()
+            mergeTarget=null; mergeGoal=null; mergePath=emptyList(); recoveryRetryTicks=0
             preferred
         }
         val lead = RoadSplineNetwork.sampleAt(aim.d)
@@ -234,13 +239,14 @@ internal class AutoDriver {
             limit(RoadSplineNetwork.TOTAL_ROAD_LENGTH_M - 28f - distance, 0f, AutoDriveStatus.ARRIVING)
         for (signal in world.trafficSignals) {
             val gap = (signal.def.distanceM - distance)*direction
-            if (abs(car.lateralOffsetM)<sample.widthM*.55f && gap in 0f..85f && (signal.phase != TrafficSignalPhase.GREEN || signal.pedestriansCrossing)) {
+            val crosses = world.pedestrians.any { it.visible && it.intersectionId==signal.def.id && it.activity==CitizenActivity.CROSSING }
+            if (abs(car.lateralOffsetM)<sample.widthM*.55f && gap in 0f..85f && (signal.phase != TrafficSignalPhase.GREEN || crosses)) {
                 limit(gap - halfLength - 3f, 0f, AutoDriveStatus.WAITING)
             }
         }
         for (pedestrian in world.pedestrians) {
             val gap = (pedestrian.distanceM - distance)*direction
-            if (pedestrian.isCrosswalkPedestrian && gap in -1f..50f &&
+            if (pedestrian.visible && pedestrian.isCrosswalkPedestrian && gap in -1f..50f &&
                 abs(pedestrian.lateralOffsetM - (if (guide != null) lane else laneAt(pedestrian.distanceM))) < 2.4f) {
                 limit(gap - halfLength - 3f, 0f, AutoDriveStatus.WAITING)
             }

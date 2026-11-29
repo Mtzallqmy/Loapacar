@@ -22,7 +22,10 @@ enum class VehicleId {
     SHAAS_2025,
     HILUX_2025,
     LC76_2025,
-    HIACE_2025
+    HIACE_2025,
+    TARHAL_300, MURTAFAAT_SPORT, MADINA_COMPACT, SAFEER, WAHA_CROSS, YASMIN,
+    KUTHBAN_V6, RIF_PICKUP, NASIM_HATCH, JAWLA_MPV, NAQL_DOUBLE_CAB,
+    QIMMA_WAGON, SUQ_DELIVERY, QAFILA_TRUCK, AMANA_BUS
 }
 
 @Serializable
@@ -59,7 +62,10 @@ enum class CameraMode(val labelAr: String, val subtitleAr: String = "") {
     CHASE_FAR("تتبع واسع", "منظور بانورامي بعيد للطريق"),
     CINEMATIC_FRONT("أمامية", "لقطة سينمائية لمقدمة المركبة"),
     REVERSE("كاميرا الرجوع", "رؤية من خلف المركبة لتسهيل الاصطفاف"),
-    FREE_PHOTO("حرة 360°", "زاوية تصوير حرة");
+    FREE_PHOTO("حرة 360°", "زاوية تصوير حرة"),
+    BUMPER("الصدام الأمامي", "رؤية الطريق من مستوى منخفض"),
+    WHEEL("العجلة الأمامية", "مشاهدة تماس الإطارات مع الطريق"),
+    SIDE("جانبية", "رؤية الهيكل والتعليق من الجانب");
     val isCabinView: Boolean
         get() = this == COCKPIT || this == CABIN_PASSENGER || this == CABIN_PEDALS
 }
@@ -99,6 +105,11 @@ enum class GraphicsQuality(val labelAr: String) {
     HIGH("عالٍ"),
     ULTRA("فائق 3D"),
     CINEMATIC("سينمائي")
+}
+
+@Serializable
+enum class TrafficDensity(val labelAr: String, val vehicleCount: Int, val residentFactor: Float) {
+    LIGHT("خفيفة",14,.58f), NORMAL("متوازنة",34,1f), BUSY("مزدحمة",48,1f)
 }
 
 @Serializable
@@ -343,7 +354,8 @@ data class HudCustomizationSettings(
     val invertTilt: Boolean = false,
     val smartWheel: SmartWheelSettings = SmartWheelSettings(),
     val widgets: Map<HudWidgetId, HudWidgetLayout> = HudWidgetId.entries.associateWith { HudWidgetLayout() },
-    val hiddenHudElements: Set<HudElementId> = emptySet()
+    val hiddenHudElements: Set<HudElementId> = emptySet(),
+    val trafficDensity: TrafficDensity = TrafficDensity.NORMAL
 ) {
     fun shows(id: HudElementId): Boolean = when (id) {
         HudElementId.MINIMAP -> showMinimap
@@ -737,7 +749,7 @@ data class SaveGameSchema(
     val timestampIso: String = "",
     val playerNameAr: String = "سائق مَسَالِك",
     val selectedVehicleId: VehicleId = VehicleId.SHAHIQ,
-    val unlockedVehicles: List<VehicleId> = listOf(VehicleId.SHAHIQ, VehicleId.SAQR, VehicleId.MADINA),
+    val unlockedVehicles: List<VehicleId> = VehicleFleetCatalog.STARTER_VEHICLES,
     val masalikCoins: Int = 12500,
     val driverXp: Int = 150,
     val drivingRealism: DrivingRealismMode = DrivingRealismMode.SPORT,

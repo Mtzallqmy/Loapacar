@@ -73,6 +73,7 @@ import com.masalik.yemen.game.RadioPlayerSettings
 import com.masalik.yemen.game.RadioStationId
 import com.masalik.yemen.game.SaveGameSchema
 import com.masalik.yemen.game.TimeOfDayPreset
+import com.masalik.yemen.game.TrafficDensity
 import com.masalik.yemen.game.VehicleFleetCatalog
 import com.masalik.yemen.game.WeatherPreset
 import com.masalik.yemen.ui.theme.JetBrainsMonoFontFamily
@@ -105,10 +106,12 @@ fun SettingsAndSaveScreen(
     onResetProgress: () -> Unit,
     onRunDiagnostics: () -> Unit,
     onClose: () -> Unit,
+    initialTab: Int = 0,
+    onSetTrafficDensity: (TrafficDensity) -> Unit = {},
     autoDriveStyle: AutoDriveStyle = AutoDriveStyle.AUTO,
     onSetAutoDriveStyle: (AutoDriveStyle) -> Unit = {}
 ) {
-    var activeTab by remember { mutableIntStateOf(0) } // 0=World&Graphics, 1=Audio, 2=Room DB, 3=Diagnostics
+    var activeTab by remember(initialTab) { mutableIntStateOf(initialTab.coerceIn(0,3)) } // 0=World&Graphics, 1=Audio, 2=Room DB, 3=Diagnostics
     var confirmResetOpen by remember { mutableStateOf(false) }
 
     LaunchedEffect(activeTab) {
@@ -226,6 +229,13 @@ fun SettingsAndSaveScreen(
                         }
                     }
 
+                    Text("كثافة حركة المدينة والسكان",color=MasalikAmberSoft,fontSize=12.sp,fontWeight=FontWeight.Bold)
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        TrafficDensity.entries.forEach { level ->
+                            OptionPill(level.labelAr,saveState.hudSettings.trafficDensity==level,Modifier.weight(1f)) { onSetTrafficDensity(level) }
+                        }
+                    }
+
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text("وقت اليوم ودورة الـ 24 ساعة", color = MasalikAmberSoft, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -303,7 +313,7 @@ fun SettingsAndSaveScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text("لوحة محلية: أفضل الرحلات الحديثة حسب المسافة", color = MasalikAmber, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        Text("سجلات هذا الجهاز فقط، وليست منافسة عبر الإنترنت. النسخ الاحتياطي يحفظ التقدم وإعدادات التحكم وأرقام المهمات، ولا يشمل سجل الرحلات.", color = MasalikMuted, fontSize = 10.sp)
+                        Text("سجلات هذا الجهاز فقط. النسخ الاحتياطي الحديث يحفظ التقدم وإعدادات التحكم والمهمات وسجل الرحلات.", color = MasalikMuted, fontSize = 10.sp)
                         com.masalik.yemen.game.LocalLeaderboard.topTrips(dbStats.recentTrips).forEachIndexed { index, trip ->
                             Text("${index + 1}. ${VehicleFleetCatalog.specOf(trip.vehicleId).nameAr} · ${"%.2f".format(trip.distanceKm)} كم", color = MasalikIvory, fontSize = 11.sp)
                         }

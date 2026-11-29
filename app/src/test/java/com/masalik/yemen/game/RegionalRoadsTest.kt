@@ -7,11 +7,13 @@ import kotlin.math.ceil
 
 class RegionalRoadsTest {
     @Test fun scenicRoadsConnectAtBothEndsAndShareTheDrivableTerrain() {
-        assertEquals(6,RegionalRoads.all.size)
-        assertTrue(RegionalRoads.all.sumOf { it.lengthM.toDouble() } > 3730.0)
+        assertEquals(17,RegionalRoads.all.size)
+        assertTrue(RegionalRoads.all.sumOf { it.lengthM.toDouble() } > 9200.0)
         for (branch in RegionalRoads.all) {
             assertEquals(0f,branch.center(branch.start),0f)
             assertEquals(0f,branch.center(branch.end),0f)
+            assertEquals(MapPoint(branch.start,0f),branch.points.first())
+            assertEquals(MapPoint(branch.end,0f),branch.points.last())
             val station=(branch.start+branch.end)*.5f
             val lane=branch.center(station)+1.65f
             assertTrue(branch.nameAr,abs(lane)>20f)

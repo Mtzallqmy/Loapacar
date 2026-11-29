@@ -28,6 +28,6 @@ object EngineVoiceCatalog {
         VehicleId.PRADO_2024, VehicleId.LC76_2025 -> EngineVoice(.43f,.29f,.18f,.07f,.03f)
         VehicleId.BARQ -> EngineVoice(.27f,.31f,.25f,.15f,.02f)
         VehicleId.MADINA, VehicleId.SAHIL -> EngineVoice(.40f,.35f,.18f,.05f,.02f)
-        else -> EngineVoice(.51f,.25f,.15f,.06f,.03f)
+        else -> LivingFleet.voice(id) ?: EngineVoice(.51f,.25f,.15f,.06f,.03f)
     }
 }

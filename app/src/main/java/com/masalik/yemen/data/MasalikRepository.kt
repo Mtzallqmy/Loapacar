@@ -68,9 +68,9 @@ class MasalikRepository(
         val hudRow = dao.getHudSettingsOnce()
         val radioRow = dao.getRadioPrefsOnce()
 
-        val unlocked = fleetRows.filter { it.unlocked }
+        val unlocked = VehicleFleetCatalog.grantStarterVehicles(fleetRows.filter { it.unlocked }
             .mapNotNull { runCatching { VehicleId.valueOf(it.vehicleId) }.getOrNull() }
-            .ifEmpty { listOf(VehicleId.SHAHIQ) }
+        )
 
         val defaultCustom = VehicleFleetCatalog.defaultCustomizations().toMutableMap()
         val defaultFuel = VehicleFleetCatalog.defaultFuelMap().toMutableMap()

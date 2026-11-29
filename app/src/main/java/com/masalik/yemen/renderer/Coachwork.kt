@@ -7,7 +7,9 @@ internal object Coachwork {
     enum class Profile(val frontRake: Float, val rearRake: Float, val taper: Float) {
         SALOON(.25f,.22f,.17f), COUPE(.31f,.31f,.20f), WAGON(.19f,.09f,.11f),
         PICKUP(.24f,.075f,.12f), COMMERCIAL(.105f,.045f,.075f),
-        PRADO(.12f,.055f,.075f), LC79(.13f,.025f,.045f)
+        PRADO(.12f,.055f,.075f), LC79(.13f,.025f,.045f),
+        HATCH(.30f,.09f,.18f), CROSSOVER(.21f,.14f,.135f), LUXURY(.29f,.25f,.15f),
+        DOUBLE_CAB(.21f,.045f,.085f), VAN(.13f,.035f,.065f), BUS(.07f,.035f,.035f)
     }
     enum class Material { PAINT, GLAZING, RUBBER, BRIGHTWORK }
     private data class Point(val x: Float,val y: Float,val z: Float)
@@ -44,7 +46,7 @@ internal object Coachwork {
             val sx=abs(sin(mid));val cz=cos(mid)
             val side=sx>.77; val end=sx<.63
             val post=side && profile!=Profile.LC79 && (abs(cz-.09)<.068 ||
-                ((profile==Profile.COMMERCIAL || profile==Profile.PRADO) && abs(cz+.41)<.07))
+                ((profile in listOf(Profile.COMMERCIAL,Profile.PRADO,Profile.VAN,Profile.BUS)) && abs(cz+.41)<.07))
             for(j in 0 until heights.lastIndex) {
                 val h=heights[j];val next=heights[j+1]
                 val material=when {

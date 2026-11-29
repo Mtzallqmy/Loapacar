@@ -1,6 +1,7 @@
 package com.masalik.yemen.renderer
 
 import com.masalik.yemen.game.VehicleId
+import com.masalik.yemen.game.LivingFleet
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -16,7 +17,12 @@ internal enum class CabinLayout(
     TOURER(1.83f, 1.21f, 2.11f, 1.27f, .50f, .84f, 1.62f, -.25f, .40f, false),
     SEDAN(1.68f, .97f, 1.72f, 1.26f, .32f, .78f, 1.34f, -.28f, .36f, true),
     SPORT(1.70f, .90f, 1.55f, 1.24f, .38f, .71f, 1.20f, -.23f, .34f, true),
-    COMMERCIAL(2.05f, 1.43f, 2.52f, 1.49f, 1.04f, .97f, 1.91f, -.02f, .47f, false);
+    COMMERCIAL(2.05f, 1.43f, 2.52f, 1.49f, 1.04f, .97f, 1.91f, -.02f, .47f, false),
+    COMPACT(1.59f,.96f,1.69f,1.13f,.38f,.70f,1.30f,-.23f,.34f,true),
+    LUXURY(1.76f,.99f,1.77f,1.33f,.38f,.82f,1.36f,-.30f,.37f,true),
+    CROSSOVER(1.73f,1.10f,1.93f,1.24f,.50f,.77f,1.48f,-.24f,.37f,true),
+    VAN(1.82f,1.22f,2.20f,1.27f,.78f,.86f,1.62f,-.14f,.40f,false),
+    BUS(2.14f,1.45f,2.62f,1.47f,1.19f,.97f,1.94f,.0f,.46f,false);
 
     val driverX get() = width * .236f
     val wheelY get() = cowl - .015f
@@ -38,6 +44,17 @@ internal enum class CabinLayout(
             VehicleId.MADINA, VehicleId.ASIL, VehicleId.SAHIL -> SEDAN
             VehicleId.BARQ -> SPORT
             VehicleId.HAFILAT, VehicleId.QAFILA, VehicleId.JABAL, VehicleId.HIACE_2025 -> COMMERCIAL
+            else -> when(LivingFleet.bodyOf(vehicleId)) {
+                LivingFleet.Body.HATCH -> COMPACT
+                LivingFleet.Body.LUXURY -> LUXURY
+                LivingFleet.Body.CROSSOVER, LivingFleet.Body.MPV -> CROSSOVER
+                LivingFleet.Body.WAGON -> TOURER
+                LivingFleet.Body.PICKUP,LivingFleet.Body.DOUBLE_CAB -> PICKUP
+                LivingFleet.Body.VAN -> VAN
+                LivingFleet.Body.TRUCK -> COMMERCIAL
+                LivingFleet.Body.BUS -> BUS
+                else -> SEDAN
+            }
         }
     }
 }
@@ -61,9 +78,9 @@ internal object CabinGeometry {
         val dash = layout.dashDepth
         val cowl = layout.cowl
         val driverX = layout.driverX * driverSign
-        val tall = layout == CabinLayout.COMMERCIAL
+        val tall = layout in listOf(CabinLayout.COMMERCIAL,CabinLayout.VAN,CabinLayout.BUS)
         val sporty = layout == CabinLayout.SPORT
-        val premium = layout == CabinLayout.SEDAN || layout == CabinLayout.TOURER
+        val premium = layout in listOf(CabinLayout.SEDAN,CabinLayout.TOURER,CabinLayout.LUXURY,CabinLayout.CROSSOVER)
         val trim = when {
             premium -> Material.TRIM
             sporty -> Material.RUBBER

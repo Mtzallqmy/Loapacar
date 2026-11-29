@@ -68,7 +68,12 @@ data class PedestrianAgent(
     var worldY: Float = 0f,
     var worldZ: Float = 0f,
     var headingRad: Float = 0f,
-    val isMarketResident: Boolean = false
+    val isMarketResident: Boolean = false,
+    val market: MarketStand? = null,
+    var activity: CitizenActivity = CitizenActivity.WALKING,
+    var visible: Boolean = true,
+    var crossingCycle: Int = -1,
+    var activityPhaseRad: Float = 0f
 )
 
 data class ParkedCarPlacement(
@@ -128,6 +133,9 @@ class LivingWorldSimulation {
 
     private val radarCooldowns = HashMap<String, Float>()
     private var elapsedSec: Float = 0f
+    var hourOfDay: Float = 9f
+        private set
+    private var density = TrafficDensity.NORMAL
     private val carColors = listOf(
         Triple(0.95f, 0.95f, 0.96f), // Pearl Frost White
         Triple(0.78f, 0.81f, 0.85f), // Liquid Silver Metallic
@@ -166,10 +174,10 @@ class LivingWorldSimulation {
             TrafficVehicleType.MINIBUS,
             TrafficVehicleType.TRUCK
         )
-        for (i in 0 until 34) {
+        for (i in 0 until density.vehicleCount) {
             val dir = if (i % 2 == 0) 1 else -1
-            val dist = (centerDistanceM + (i - 16) * 28f + (i % 3) * 6f)
-                .coerceIn(25f, RoadSplineNetwork.TOTAL_ROAD_LENGTH_M - 30f)
+            val dist = TrafficFlow.spawnStation(centerDistanceM, if (i%4<2) 1 else -1,
+                trafficVehicles.filter { it.direction==dir }.map { it.distanceM }, 38f) ?: continue
             val type = when (i) {
                 5, 21 -> TrafficVehicleType.POLICE
                 13, 29 -> TrafficVehicleType.AMBULANCE
@@ -218,6 +226,12 @@ class LivingWorldSimulation {
                 )
             )
         }
+    }
+
+    fun configureTraffic(newDensity: TrafficDensity, centerDistanceM: Float) {
+        if (density==newDensity) return
+        density=newDensity
+        spawnInitialTraffic(centerDistanceM)
     }
 
     private fun spawnCityPedestrians() {
@@ -293,6 +307,17 @@ class LivingWorldSimulation {
                 )
             }
         }
+        // Vendors have a consistent physical stall; customers walk along the adjacent aisle.
+        for (stand in CityLife.stands) for (vendor in listOf(true,false)) {
+            val id = nextId++
+            val lane = if (vendor) stand.vendorLane else stand.customerLane
+            if (TerrainDriving.blocked(stand.station,lane,.3f)) continue
+            val style = styles[(stand.seed+if(vendor) 0 else 1)%styles.size]
+            val acc = accents[stand.seed%accents.size]
+            pedestrians.add(PedestrianAgent(id,stand.station,stand.station,lane,false,null,-1,
+                1,1.1f,style,acc.first,acc.second,acc.third,isMarketResident=true,market=stand,
+                activity=if(vendor) CitizenActivity.SELLING else CitizenActivity.SHOPPING))
+        }
     }
 
     private fun generateRoadsideParkedCars(): List<ParkedCarPlacement> {
@@ -352,8 +377,10 @@ class LivingWorldSimulation {
         playerLateralM: Float,
         playerSpeedMs: Float,
         nightFactor: Float,
-        weather: WeatherPreset = WeatherPreset.CLEAR
+        weather: WeatherPreset = WeatherPreset.CLEAR,
+        worldHours: Float = if (nightFactor > .6f) 23f else 9f
     ) {
+        hourOfDay = CityLife.clock(worldHours)
         elapsedSec += dt
         val cdIter = radarCooldowns.entries.iterator()
         while (cdIter.hasNext()) {
@@ -412,43 +439,72 @@ class LivingWorldSimulation {
         nearbyTrafficSignal = closestSignalAhead
 
         // 2. Update Pedestrians (Sidewalk stroll + Crosswalk signal-obeying crossing)
-        for (ped in pedestrians) {
-            if (abs(ped.anchorDistanceM - playerDistanceM) > 260f) continue
+        val nearbyPeople = pedestrians.filter { abs(it.anchorDistanceM-playerDistanceM)<=260f }
+        for (ped in nearbyPeople) {
             val sample = RoadSplineNetwork.sampleAt(ped.distanceM)
             val halfRoad = sample.widthM * 0.5f
 
             if (ped.isCrosswalkPedestrian) {
                 val sig = trafficSignals.firstOrNull { it.def.id == ped.intersectionId }
                 val playerVeryClose = abs(ped.distanceM - playerDistanceM) < 9f && abs(playerSpeedMs) > 4f
-                val onRoad = abs(ped.lateralOffsetM) < halfRoad + 0.4f
-                val canCross = (sig?.pedestriansCrossing == true) && !playerVeryClose
+                val onRoad = abs(ped.lateralOffsetM) < halfRoad + 1.40f && ped.crossingCycle>=0
+                val cycle = ((elapsedSec+(sig?.def?.cycleOffsetSec ?: 0f))/26f).toInt()
+                val trafficTooClose = trafficVehicles.any { abs(it.distanceM-ped.distanceM)<10f && it.speedMs>2f }
+                // Complete a crossing even if the light changes. Start only once
+                // per red phase, so pedestrians cannot reverse endlessly on the road.
+                val canCross = sig?.pedestriansCrossing == true && cycle!=ped.crossingCycle && !playerVeryClose && !trafficTooClose
+                ped.visible = true
+                if (canCross && !onRoad) ped.crossingCycle=cycle
 
                 if (canCross || onRoad) {
                     ped.isMoving = true
+                    ped.activity = CitizenActivity.CROSSING
                     ped.lateralOffsetM += ped.walkDir * ped.walkSpeedMs * dt
-                    val targetEdge = -ped.sideSign * (halfRoad + 1.45f)
                     if ((ped.walkDir > 0 && ped.lateralOffsetM >= halfRoad + 1.45f) ||
                         (ped.walkDir < 0 && ped.lateralOffsetM <= -(halfRoad + 1.45f))
                     ) {
                         ped.lateralOffsetM = ped.lateralOffsetM.coerceIn(-(halfRoad + 1.45f), halfRoad + 1.45f)
                         ped.walkDir = -ped.walkDir
                         ped.isMoving = false
+                        ped.activity = CitizenActivity.WAITING
                     }
                     ped.headingRad = sample.headingRad + if (ped.walkDir > 0) (PI.toFloat() * 0.5f) else (-PI.toFloat() * 0.5f)
                 } else {
                     ped.isMoving = false
+                    ped.activity = CitizenActivity.WAITING
                     ped.headingRad = sample.headingRad + if (ped.walkDir > 0) (PI.toFloat() * 0.5f) else (-PI.toFloat() * 0.5f)
                 }
             } else {
-                // Sidewalk resident walking back and forth along Yemeni street shops
-                ped.isMoving = !ped.isMarketResident || ((elapsedSec + ped.id * 1.7f) % 14f) > 8f
-                if (ped.isMoving) ped.distanceM += ped.walkDir * ped.walkSpeedMs * dt
-                if (abs(ped.distanceM - ped.anchorDistanceM) > if (ped.isMarketResident) 8f else 36f) {
-                    ped.walkDir = -ped.walkDir
+                val market = ped.market
+                val vendor = market != null && ped.lateralOffsetM < market.lane
+                val present=CityLife.present(ped.id,hourOfDay,density.residentFactor)
+                ped.visible = if (market!=null) market.open(hourOfDay) && (vendor || present) else present
+                val phase = (elapsedSec + ped.id*1.7f)%18f
+                ped.activity = when {
+                    !ped.visible -> CitizenActivity.RESTING
+                    vendor -> CitizenActivity.SELLING
+                    market!=null && phase<9f -> CitizenActivity.SHOPPING
+                    market!=null || ped.isMarketResident && phase>9f -> CitizenActivity.CARRYING
+                    ped.isMarketResident && phase<7f -> CitizenActivity.WAITING
+                    else -> CitizenActivity.WALKING
                 }
-                ped.headingRad = if (ped.walkDir > 0) sample.headingRad else sample.headingRad + PI.toFloat()
+                ped.isMoving = ped.activity==CitizenActivity.WALKING || ped.activity==CitizenActivity.CARRYING
+                val reach = if (market!=null || ped.isMarketResident) 8f else 36f
+                if (ped.isMoving) {
+                    val next = ped.distanceM+ped.walkDir*ped.walkSpeedMs*dt
+                    val nextRoad = RoadSplineNetwork.sampleAt(next)
+                    val nextLane = if(market!=null) market.customerLane else ped.sideSign*(nextRoad.widthM*.5f+1.55f+(ped.id%3)*.33f)
+                    val occupied = nearbyPeople.any { other -> other.id!=ped.id && other.visible &&
+                        abs(other.distanceM-next)<.68f && abs(other.lateralOffsetM-nextLane)<.55f }
+                    if (abs(next-ped.anchorDistanceM)>reach || !CityLife.clearSidewalk(next,nextLane) || occupied) {
+                        ped.walkDir=-ped.walkDir
+                        ped.isMoving=false
+                    } else { ped.distanceM=next; ped.lateralOffsetM=nextLane }
+                }
+                ped.headingRad = if (vendor) sample.headingRad+PI.toFloat()*.5f else if(ped.activity==CitizenActivity.SHOPPING) sample.headingRad-PI.toFloat()*.5f else if (ped.walkDir > 0) sample.headingRad else sample.headingRad + PI.toFloat()
             }
 
+            ped.activityPhaseRad = (elapsedSec * 2.1f + ped.id)%(2f*PI.toFloat())
             if (ped.isMoving) {
                 ped.walkPhaseRad = (ped.walkPhaseRad + ped.walkSpeedMs * 4.4f * dt) % (2f * PI.toFloat())
             }
@@ -465,12 +521,13 @@ class LivingWorldSimulation {
             val previousLaneOffset = car.laneOffsetM
             // Respawn far-away cars ahead/behind the player to keep every city street bustling
             val deltaToPlayer = car.distanceM - playerDistanceM
-            if (deltaToPlayer > 380f) {
-                car.distanceM = (playerDistanceM - 240f - (car.id % 5) * 18f)
-                    .coerceIn(20f, RoadSplineNetwork.TOTAL_ROAD_LENGTH_M - 25f)
-            } else if (deltaToPlayer < -290f) {
-                car.distanceM = (playerDistanceM + 260f + (car.id % 5) * 20f)
-                    .coerceIn(20f, RoadSplineNetwork.TOTAL_ROAD_LENGTH_M - 25f)
+            if (abs(deltaToPlayer)>480f || (car.distanceM<=15.1f && car.direction==-1) ||
+                (car.distanceM>=RoadSplineNetwork.TOTAL_ROAD_LENGTH_M-15.1f && car.direction==1)) {
+                TrafficFlow.spawnStation(playerDistanceM,if(deltaToPlayer>0f) -1 else 1,
+                    trafficVehicles.filter { it.id!=car.id && it.direction==car.direction }.map { it.distanceM })?.let {
+                    car.distanceM=it; car.speedMs=car.baseSpeedMs*.55f
+                    car.laneOffsetM=car.direction*2.75f; car.targetLaneOffsetM=car.laneOffsetM
+                }
             }
 
             if (car.type == TrafficVehicleType.POLICE || car.type == TrafficVehicleType.AMBULANCE) {
@@ -535,7 +592,7 @@ class LivingWorldSimulation {
             car.laneOffsetM += (car.targetLaneOffsetM - car.laneOffsetM).coerceIn(-2.2f * dt, 2.2f * dt)
 
             // Rule A: Stop cleanly at RED or YELLOW traffic signals before the crosswalk (Emergency may cruise cautiously)
-            if (!isEmergency && abs(car.laneOffsetM)<sample.widthM*.5f+1f) {
+            if (abs(car.laneOffsetM)<sample.widthM*.5f+1f) {
                 for (sig in trafficSignals) {
                     val distToStopLine = (sig.def.distanceM - car.distanceM) * car.direction - 4.8f
                     if (distToStopLine in -1.5f..36f) {
@@ -548,7 +605,7 @@ class LivingWorldSimulation {
 
             // Rule B: Yield to any pedestrian currently on the road ahead
             for (ped in pedestrians) {
-                if (ped.isCrosswalkPedestrian && abs(car.laneOffsetM) < sample.widthM * .5f && abs(ped.lateralOffsetM) < sample.widthM * 0.5f + 0.2f) {
+                if (ped.visible && ped.isCrosswalkPedestrian && abs(car.laneOffsetM) < sample.widthM * .5f && abs(ped.lateralOffsetM) < sample.widthM * 0.5f + 0.2f) {
                     val ahead = (ped.distanceM - car.distanceM) * car.direction
                     if (ahead in 2f..22f) {
                         targetSpeed = 0f

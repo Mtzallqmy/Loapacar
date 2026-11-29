@@ -8,7 +8,7 @@ import org.junit.Test
 class ExpansionIntegrityTest {
     @Test fun everyVehicleHasUniqueSpecAndDefaults() {
         val fleet = VehicleFleetCatalog.ALL_VEHICLES
-        assertEquals(19, fleet.size)
+        assertEquals(34, fleet.size)
         assertEquals(VehicleId.entries.toSet(), fleet.map { it.id }.toSet())
         assertEquals(fleet.size, fleet.map { it.id }.distinct().size)
         fleet.forEach {
@@ -36,12 +36,12 @@ class ExpansionIntegrityTest {
     @Test fun destinationsRemainInsideTheirRegions() {
         val cities = RoadSplineNetwork.YEMEN_CITY_HUBS
         assertEquals(cities.size, cities.map { it.id }.distinct().size)
-        assertEquals(13, cities.size)
+        assertEquals(18, cities.size)
         cities.forEach { assertEquals(it.regionId, RoadSplineNetwork.getRegionAt(it.distanceM).id) }
     }
 
     @Test fun roadSamplesAreFiniteAndBounded() {
-        for (d in 0..22000 step 25) {
+        for (d in 0..RoadSplineNetwork.TOTAL_ROAD_LENGTH_M.toInt() step 25) {
             val p = RoadSplineNetwork.sampleAt(d.toFloat())
             assertTrue(p.x.isFinite() && p.y.isFinite() && p.z.isFinite())
             assertTrue(p.headingRad.isFinite() && p.widthM > 0f)

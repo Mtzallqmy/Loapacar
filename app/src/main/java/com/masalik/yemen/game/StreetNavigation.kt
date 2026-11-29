@@ -30,11 +30,16 @@ object StreetNavigation {
                 main.add(branch.end)
                 branch.points.zipWithNext { a,b -> add(MapStreet(a,b)) }
             }
-            for (district in CityStreetNetwork.districts) {
-                main.addAll(district.junctionsM)
-                for (side in listOf(-CityStreetNetwork.SIDE_STREET_OFFSET_M,CityStreetNetwork.SIDE_STREET_OFFSET_M)) {
-                    district.junctionsM.forEach { add(MapStreet(MapPoint(it,0f),MapPoint(it,side))) }
-                    district.junctionsM.zipWithNext { a,b -> add(MapStreet(MapPoint(a,side),MapPoint(b,side))) }
+            val districts=CityStreetNetwork.districts
+            val junctions=districts.flatMap { it.junctionsM }.distinct().sorted()
+            main.addAll(junctions)
+            for (side in listOf(-CityStreetNetwork.SIDE_STREET_OFFSET_M,CityStreetNetwork.SIDE_STREET_OFFSET_M)) {
+                junctions.forEach { add(MapStreet(MapPoint(it,0f),MapPoint(it,side))) }
+                // Split an overlapping service road at every actual junction,
+                // ensuring all visually connected intersections are navigable.
+                junctions.zipWithNext { a,b ->
+                    if(districts.any { a>=it.junctionsM.first() && b<=it.junctionsM.last() })
+                        add(MapStreet(MapPoint(a,side),MapPoint(b,side)))
                 }
             }
             main.zipWithNext { a,b -> add(MapStreet(MapPoint(a,0f),MapPoint(b,0f))) }

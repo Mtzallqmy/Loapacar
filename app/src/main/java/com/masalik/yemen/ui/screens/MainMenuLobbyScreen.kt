@@ -35,12 +35,20 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material.icons.filled.WbTwilight
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -79,8 +87,17 @@ fun MainMenuLobbyScreen(
     onOpenGarage: () -> Unit,
     onOpenControlStudio: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenTrips: () -> Unit,
     onToggleRadio: () -> Unit
 ) {
+    var aboutOpen by remember { mutableStateOf(false) }
+    if (aboutOpen) AlertDialog(onDismissRequest={aboutOpen=false},
+        title={Text("سيارتي — عالم اليمن النابض بالحياة")},
+        text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            Text("الإصدار 6.0 · ${VehicleFleetCatalog.ALL_VEHICLES.size} مركبة · ${RoadSplineNetwork.YEMEN_CITY_HUBS.size} وجهة")
+            Text("محاكاة قيادة ثلاثية الأبعاد تعمل دون اتصال. الطرق والمدن مستوحاة من اليمن، وليست خريطة ملاحة جغرافية مطابقة.")
+            Text("برمجة وتطوير معتز العلقمي – تعز – اليمن – 2026م",color=MasalikAmberSoft,fontWeight=FontWeight.Bold)
+        }},confirmButton={TextButton(onClick={aboutOpen=false}) { Text("إغلاق") }})
     val rank = MissionsCatalog.getDriverRank(saveState.driverXp)
     val vehicle = VehicleFleetCatalog.specOf(saveState.selectedVehicleId)
     val completedMissions = saveState.missionCompletions.values.count { it > 0 }
@@ -220,28 +237,28 @@ fun MainMenuLobbyScreen(
             verticalArrangement = Arrangement.Top
         ) {
             Text(
-                "MY CAR · YEMEN",
+                "SAYYARATI 6.0   /   LIVING YEMEN",
                 color = MasalikAmber,
                 fontFamily = JetBrainsMonoFontFamily,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold
             )
             Text(
-                "سيارتي — My Car",
-                fontSize = 34.sp,
-                lineHeight = 40.sp,
-                fontWeight = FontWeight.Bold,
+                "سيارتي",
+                fontSize = 38.sp,
+                lineHeight = 44.sp,
+                fontWeight = FontWeight.Black,
                 color = MasalikIvory
             )
             Text(
-                "قيادة في عالم مستوحى من مدن وجبال اليمن",
+                "عالم اليمن النابض بالحياة",
                 color = MasalikAmberSoft,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold
             )
             Spacer(Modifier.height(5.dp))
             Text(
-                "مدن وطرق تخيلية مستوحاة من اليمن. اختر مركبتك والطقس والكاميرا، واستكشف أحياء المدينة والطرق الجبلية.",
+                "مدن وأسواق متغيرة مع ساعات اليوم، ومقصورة قيادة ثلاثية الأبعاد. استكشف اليمن المستوحى من الواقع.",
                 color = MasalikMuted,
                 fontSize = 11.sp,
                 lineHeight = 16.sp
@@ -301,7 +318,7 @@ fun MainMenuLobbyScreen(
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 LobbyNavCard(
-                    title = "خريطة مدن اليمن",
+                    title = "اختيار المدينة والخريطة",
                     subtitle = "${saveState.visitedCities.size}/${RoadSplineNetwork.YEMEN_CITY_HUBS.size} مدن · انتقال سريع",
                     icon = Icons.Default.Map,
                     accent = MasalikEmerald,
@@ -324,8 +341,8 @@ fun MainMenuLobbyScreen(
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 LobbyNavCard(
-                    title = "الكراج والورشة 3D",
-                    subtitle = "${VehicleFleetCatalog.ALL_VEHICLES.size} مركبة وتعديلات كاملة",
+                    title = "المرآب ومعرض السيارات",
+                    subtitle = "اختيار ${VehicleFleetCatalog.ALL_VEHICLES.size} مركبة وتخصيصها",
                     icon = Icons.Default.DirectionsCar,
                     accent = MasalikSky,
                     tag = "lobby_garage_button",
@@ -341,6 +358,15 @@ fun MainMenuLobbyScreen(
                     onClick = onOpenControlStudio,
                     modifier = Modifier.weight(1f)
                 )
+            }
+
+            Spacer(Modifier.height(8.dp))
+
+            Row(modifier=Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                LobbyNavCard(title="سجل الرحلات",subtitle="التقدم والنسخ الاحتياطي",icon=Icons.Default.History,
+                    accent=MasalikEmerald,tag="lobby_trips_button",onClick=onOpenTrips,modifier=Modifier.weight(1f))
+                LobbyNavCard(title="معلومات اللعبة",subtitle="Living Yemen · 6.0",icon=Icons.Default.Info,
+                    accent=MasalikAmber,tag="lobby_about_button",onClick={aboutOpen=true},modifier=Modifier.weight(1f))
             }
 
             Spacer(Modifier.height(8.dp))
@@ -371,7 +397,7 @@ fun MainMenuLobbyScreen(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text("برمجة وتطوير معتز العلقمي – تعز – اليمن – 2026م", color = MasalikMuted, fontSize = 10.sp)
-            Text("سيارتي · رحلة في اليمن", color = MasalikMuted, fontFamily = JetBrainsMonoFontFamily, fontSize = 10.sp)
+            Text("LIVING YEMEN · 6.0", color = MasalikMuted, fontFamily = JetBrainsMonoFontFamily, fontSize = 10.sp)
         }
     }
 }

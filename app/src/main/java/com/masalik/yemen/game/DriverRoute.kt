@@ -16,7 +16,12 @@ object DriveDestinations {
         DriveDestination("محطة الحديدة", MapPoint(20520f, 2.65f)),
         DriveDestination("ساحة ذمار", MapPoint(11400f, 2.65f)),
         DriveDestination("سوق زبيد", MapPoint(20100f,2.65f)),
-        DriveDestination("محطة المخا", MapPoint(21050f,2.65f))) +
+        DriveDestination("محطة المخا", MapPoint(21050f,2.65f)),
+        DriveDestination("سوق التربة",MapPoint(2480f,2.65f)),
+        DriveDestination("حي سيئون",MapPoint(19290f,2.65f)),
+        DriveDestination("سوق لحج",MapPoint(22500f,2.65f)),
+        DriveDestination("رأس العارة",MapPoint(23950f,2.65f)),
+        DriveDestination("كورنيش المكلا",MapPoint(25800f,2.65f))) +
         RegionalRoads.all.map { branch ->
             val station = (branch.start + branch.end)*.5f
             DriveDestination(branch.nameAr,MapPoint(station,branch.center(station)+1.65f))

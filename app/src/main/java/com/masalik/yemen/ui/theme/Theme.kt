@@ -15,17 +15,17 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
 import com.masalik.yemen.R
 
-val MasalikObsidian = Color(0xFF090D16)
-val MasalikSlate = Color(0xFF111827)
-val MasalikCard = Color(0xFF161F31)
-val MasalikBorder = Color(0xFF2B3548)
-val MasalikAmber = Color(0xFFF59E0B)
-val MasalikAmberSoft = Color(0xFFFCD34D)
-val MasalikEmerald = Color(0xFF10B981)
-val MasalikSky = Color(0xFF38BDF8)
+val MasalikObsidian = Color(0xFF0B161A)
+val MasalikSlate = Color(0xFF14262B)
+val MasalikCard = Color(0xFF1B3035)
+val MasalikBorder = Color(0xFF38525A)
+val MasalikAmber = Color(0xFFE7BD79)
+val MasalikAmberSoft = Color(0xFFF3D9A4)
+val MasalikEmerald = Color(0xFF63C6A6)
+val MasalikSky = Color(0xFF67C9E2)
 val MasalikCrimson = Color(0xFFEF4444)
-val MasalikIvory = Color(0xFFF5F2EB)
-val MasalikMuted = Color(0xFFA8A29E)
+val MasalikIvory = Color(0xFFF6F3EA)
+val MasalikMuted = Color(0xFFB8C3BE)
 
 val CairoFontFamily = FontFamily(
     Font(R.font.cairo, FontWeight.Normal),

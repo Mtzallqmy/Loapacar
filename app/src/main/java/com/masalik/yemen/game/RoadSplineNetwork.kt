@@ -10,7 +10,7 @@ import kotlin.math.sqrt
 
 object RoadSplineNetwork {
 
-    const val TOTAL_ROAD_LENGTH_M: Float = 22000f
+    const val TOTAL_ROAD_LENGTH_M: Float = 27200f
     private const val SAMPLE_STEP_M: Float = 5f
 
     val REGIONS: List<RegionMeta> = listOf(
@@ -22,7 +22,7 @@ object RoadSplineNetwork {
         RegionMeta(RegionId.MASALIK_DESERT, "صحراء مأرب التاريخية", 16200f, 18000f, 1120f, SurfaceType.SAND),
         RegionMeta(RegionId.SHIBAM_HADRAMOUT, "شبام حضرموت — ناطحات الطين", 18000f, 19600f, 720f, SurfaceType.DIRT),
         RegionMeta(RegionId.TIHAMA_PLAINS, "سهول تهامة وزبيد", 19600f, 20800f, 160f, SurfaceType.SAND),
-        RegionMeta(RegionId.COASTAL_ROAD, "طريق عدن والمخا الساحلي", 20800f, 22000f, 22f, SurfaceType.ASPHALT)
+        RegionMeta(RegionId.COASTAL_ROAD, "الطرق الساحلية الجنوبية", 20800f, TOTAL_ROAD_LENGTH_M, 22f, SurfaceType.ASPHALT)
     )
 
     private val ORIGINAL_CITY_HUBS: List<YemenCityHub> = listOf(
@@ -185,7 +185,22 @@ object RoadSplineNetwork {
             distanceM = 7050f, altitudeM = 1780, mapX = 22f, mapY = 37f,
             defaultWeather = WeatherPreset.MOUNTAIN_FOG,
             highlightsAr = listOf("قرى حجرية", "ممرات جبلية", "مزارع ومدرجات")
-        )
+        ),
+        ORIGINAL_CITY_HUBS.first { it.regionId==RegionId.TAIZ_HIGHLANDS }.copy(
+            id="city_turba",nameAr="التربة — طريق الحجرية",governorateAr="تعز",distanceM=2480f,
+            mapX=24f,mapY=77f,subtitleAr="حي جبلي تخيلي بمنازل حجرية وطرق حقول متصلة",highlightsAr=listOf("سوق الحجرية","مدرجات جبلية")),
+        ORIGINAL_CITY_HUBS.first { it.regionId==RegionId.SHIBAM_HADRAMOUT }.copy(
+            id="city_seiyun",nameAr="سيئون — حي الوادي",distanceM=19290f,mapX=75f,mapY=39f,
+            subtitleAr="مستوحى من مدن وادي حضرموت وأسواقها",highlightsAr=listOf("بيوت الوادي","أسواق محلية")),
+        ORIGINAL_CITY_HUBS.first { it.regionId==RegionId.COASTAL_ROAD }.copy(
+            id="city_lahj",nameAr="لحج — طريق البساتين",governorateAr="لحج",distanceM=22500f,mapX=38f,mapY=77f,
+            subtitleAr="حي وطرق زراعية مستوحاة من لحج على امتداد الطريق التخييلي",highlightsAr=listOf("البساتين","سوق محلي")),
+        ORIGINAL_CITY_HUBS.first { it.regionId==RegionId.COASTAL_ROAD }.copy(
+            id="city_ras_ara",nameAr="المضاربة ورأس العارة — طريق الساحل",governorateAr="لحج",distanceM=23950f,mapX=27f,mapY=85f,
+            subtitleAr="قرى ساحلية وامتداد رملي مستوحى من رأس العارة",highlightsAr=listOf("ساحل رملي","سوق السمك")),
+        ORIGINAL_CITY_HUBS.first { it.regionId==RegionId.COASTAL_ROAD }.copy(
+            id="city_mukalla",nameAr="المكلا — الواجهة البحرية",governorateAr="حضرموت",distanceM=25800f,mapX=78f,mapY=65f,
+            subtitleAr="حي ساحلي تخيلي مستوحى من المكلا، بأحياء تجارية وطرق كورنيش",highlightsAr=listOf("واجهة بحرية","أسواق","كورنيش"))
     )
 
 
@@ -201,7 +216,10 @@ object RoadSplineNetwork {
         TrafficIntersectionDef("sig_sanaa_bab", "إشارة باب اليمن — صنعاء القديمة", 15380f, 3f),
         TrafficIntersectionDef("sig_shibam", "مدخل شبام حضرموت", 18720f, 9f),
         TrafficIntersectionDef("sig_zabid", "تقاطع زبيد — تهامة", 20160f, 16f),
-        TrafficIntersectionDef("sig_aden", "إشارة كورنيش عدن", 21420f, 6f)
+        TrafficIntersectionDef("sig_aden", "إشارة كورنيش عدن", 21420f, 6f),
+        TrafficIntersectionDef("sig_lahj", "تقاطع سوق لحج", 22570f, 4f),
+        TrafficIntersectionDef("sig_ras_ara", "تقاطع محطة الساحل", 24020f, 12f),
+        TrafficIntersectionDef("sig_mukalla", "تقاطع كورنيش المكلا", 25880f, 17f)
     )
 
     val ROUNDABOUTS: List<RoundaboutDef> = listOf(
@@ -238,10 +256,13 @@ object RoadSplineNetwork {
         WorldPoi("poi_fuel_shibam", "محطة وادي حضرموت", "fuel", 19150f, 9.5f, RegionId.SHIBAM_HADRAMOUT),
         WorldPoi("poi_wash_tihama", "مغسلة زبيد", "car_wash", 20320f, 9.5f, RegionId.TIHAMA_PLAINS),
         WorldPoi("poi_fuel_aden", "محطة كورنيش عدن", "fuel", 21120f, -9.5f, RegionId.COASTAL_ROAD),
-        WorldPoi("poi_work_aden", "ورشة ميناء عدن", "workshop", 21700f, 9.5f, RegionId.COASTAL_ROAD)
+        WorldPoi("poi_work_aden", "ورشة ميناء عدن", "workshop", 21700f, 9.5f, RegionId.COASTAL_ROAD),
+        WorldPoi("poi_fuel_lahj", "محطة بساتين لحج", "fuel", 22610f, -9.5f, RegionId.COASTAL_ROAD),
+        WorldPoi("poi_work_ras_ara", "ورشة الساحل", "workshop", 24100f, -9.5f, RegionId.COASTAL_ROAD),
+        WorldPoi("poi_fuel_mukalla", "محطة المكلا", "fuel", 26080f, 9.5f, RegionId.COASTAL_ROAD)
     )
 
-    // Precomputed 4401 samples every 5m along 22,000m for ultra-fast O(1) lookup on the 60fps GL thread
+    // Precomputed samples every 5m for O(1) lookup on the GL thread.
     private val cachedSamples: Array<RoadSample> by lazy { buildSplineSamples() }
 
     fun getAllSamples(): Array<RoadSample> = cachedSamples
@@ -326,7 +347,7 @@ object RoadSplineNetwork {
     }
 
     private fun isUrbanCorridor(d: Float): Boolean {
-        return d in 0f..1850f ||
+        return d in 0f..1850f || d in 2400f..2580f ||
             d in 3050f..4850f ||
             d in 6840f..7280f ||
             d in 11100f..12050f ||
@@ -334,7 +355,8 @@ object RoadSplineNetwork {
             d in 16660f..17220f ||
             d in 18250f..19400f ||
             d in 19850f..20550f ||
-            d in 20900f..21920f
+            d in 20900f..21920f || d in 22200f..22800f ||
+            d in 23680f..24180f || d in 25300f..26350f
     }
 
     /** Modern Yemeni commercial avenues & waterfront boulevards (glass towers, palm medians, bright LED avenues). */
@@ -342,7 +364,7 @@ object RoadSplineNetwork {
         return d in 0f..820f ||           // Modern Taiz Jamal Boulevard & Al-Hawban
             d in 3050f..3950f ||          // Modern Ibb University / Green City Avenue
             d in 13400f..14700f ||        // Modern Sana'a Hadda & Zubairi Towers
-            d in 20900f..21920f           // Modern Aden Corniche & Gold Mohur Waterfront
+            d in 20900f..21920f || d in 25350f..25950f // Coastal boulevards
     }
 
     private fun buildSplineSamples(): Array<RoadSample> {
@@ -391,7 +413,8 @@ object RoadSplineNetwork {
                 d < 18000f -> 146f - ((d - 16200f) / 1800f) * 62f
                 d < 19600f -> 84f - ((d - 18000f) / 1600f) * 34f
                 d < 20800f -> 50f - ((d - 19600f) / 1200f) * 38f
-                else -> 12f - ((d - 20800f) / 1200f) * 6f
+                d <= 22000f -> 12f - ((d - 20800f) / 1200f) * 6f
+                else -> 6f + 2.3f*sin((d-22000f)*.005f) + 1.6f*(1f-cos((d-22000f)*.002f))
             }
             // The climb rises progressively from the city and blends back into the Ibb approach.
             val climb = ((d - 430f) / 1920f).coerceIn(0f, 1f)

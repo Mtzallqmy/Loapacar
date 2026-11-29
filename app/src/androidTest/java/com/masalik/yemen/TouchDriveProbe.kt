@@ -20,6 +20,8 @@ import com.masalik.yemen.game.HudVisibilityPreset
 import com.masalik.yemen.game.VehicleId
 import com.masalik.yemen.game.TimeOfDayPreset
 import com.masalik.yemen.ui.MasalikGameViewModel
+import com.masalik.yemen.ui.ActiveModal
+import com.masalik.yemen.game.RoadSplineNetwork
 import kotlin.math.abs
 
 /** Inject two touchscreen pointers into the actual driving view on Android. */
@@ -127,6 +129,36 @@ class TouchDriveProbe : Instrumentation() {
                 runOnMainSync { vm.toggleCleanHud() }
                 await { widgetRect("gas_pedal")!=null }
             }
+            stage="Living Yemen garage and coastal viewpoints"
+            runOnMainSync {
+                vm.setModal(ActiveModal.GARAGE)
+                vm.selectPreviewVehicle(VehicleId.TARHAL_300)
+                vm.zoomGarage(-.25f)
+                vm.toggleGarageInterior()
+            }
+            await { vm.uiState.value.garageInterior && vm.uiState.value.previewVehicleId==VehicleId.TARHAL_300 }
+            SystemClock.sleep(950)
+            captureDisplay().also { bitmap ->
+                java.io.File(targetContext.filesDir,"garage-interior.png").outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG,100,it)) }
+                bitmap.recycle()
+            }
+            runOnMainSync {
+                vm.toggleGarageInterior()
+                vm.setModal(ActiveModal.DRIVING)
+                vm.fastTravelToCity(RoadSplineNetwork.YEMEN_CITY_HUBS.first { it.id=="city_mukalla" })
+                vm.setTimeOfDay(TimeOfDayPreset.AFTERNOON)
+                vm.confirmSelectVehicle(VehicleId.LC79_2024)
+            }
+            await { vm.uiState.value.telemetry.distanceAlongRoadM>25000f && vm.uiState.value.telemetry.vehicleId==VehicleId.LC79_2024 }
+            for((mode,name) in listOf(CameraMode.WHEEL to "mukalla-wheel",CameraMode.SIDE to "mukalla-side",CameraMode.BUMPER to "mukalla-bumper")) {
+                runOnMainSync { vm.setCameraMode(mode) }
+                await { vm.uiState.value.cameraMode==mode }
+                SystemClock.sleep(400)
+                captureDisplay().also { bitmap ->
+                    java.io.File(targetContext.filesDir,"$name.png").outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG,100,it)) }
+                    bitmap.recycle()
+                }
+            }
             runOnMainSync {
                 vm.confirmSelectVehicle(VehicleId.MADINA)
                 vm.setCameraMode(CameraMode.COCKPIT)
@@ -139,7 +171,7 @@ class TouchDriveProbe : Instrumentation() {
             stage="clear held brake on background"
             runOnMainSync { activity.moveTaskToBack(true) }
             await { vm.inputBrake==0f && vm.inputThrottle==0f && vm.inputSteerNorm==0f }
-            result.putString("stream","PASS two pointers, independent release, selective HUD visibility, interior camera captures, focus loss. Emulator dispatch observation=${dispatchMs}ms, speed=${peak}km/h")
+            result.putString("stream","PASS two pointers, independent release, selective HUD visibility, interior camera captures, Living Yemen garage and coastal views, focus loss. Emulator dispatch observation=${dispatchMs}ms, speed=${peak}km/h")
             finish(Activity.RESULT_OK,result)
         } catch (error:Throwable) {
             result.putString("stream","FAIL during $stage: "+android.util.Log.getStackTraceString(error))

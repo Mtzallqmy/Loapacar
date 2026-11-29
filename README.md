@@ -4,6 +4,21 @@ Arabic-first, offline Android driving game set on a fictional Yemen-inspired rou
 Kotlin runs the application and simulation, C and C++ implement the four-contact tire solver,
 OpenGL ES 3.0 renders the world, and Python generates the editable fleet shell meshes.
 
+## سيارتي 6.0 — عالم اليمن النابض بالحياة (development preview)
+
+The 6.0 branch extends verified 5.2 build 67 without replacing its engine, missions or saves.
+It adds 15 original vehicle designs (34 total), the free LC79-inspired الشاص 2024 for
+new and existing profiles, 5 new destination districts (18 total), a 27.2 km main route
+and 17 scenic loops (about 9.53 km measured in local road coordinates), plus market activity,
+pedestrian schedules, selectable traffic density, updated navigation and a new visual identity.
+Inspect a vehicle's actual 3D cabin in the garage; use bumper, wheel or side cameras while driving.
+
+The Android preview pipeline requires the configured 5.2 preview signer, validates the APK's
+certificate, package and ABI, and publishes a marked prerelease only after all emulator checks.
+It uses `com.masalik.yemen.world` and can update an earlier build only if the certificate matches.
+The stable production package still requires its original private signing key. See the honest
+[6.0 scope and verification checklist](docs/living-yemen-60.md).
+
 ## سيارتي 4.0 — مدن اليمن
 
 [تنزيل APK الموقّع لأندرويد 8 والأحدث، ARM64](https://github.com/Mtzallqmy/Loapacar/releases/download/v4.0.0-cities-preview.1/MyCar-4.0.0-Cities-Preview-Android8Plus-ARM64.apk) · [صفحة المعاينة](https://github.com/Mtzallqmy/Loapacar/releases/tag/v4.0.0-cities-preview.1)

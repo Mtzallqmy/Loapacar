@@ -91,6 +91,7 @@ internal class Powertrain(
             VehicleId.SAHIL -> compactTaxi
             VehicleId.QAFILA -> minibus
             VehicleId.NIMR -> lightPickup
+            else -> LivingFleet.powertrain(id)
         }
     }
 }

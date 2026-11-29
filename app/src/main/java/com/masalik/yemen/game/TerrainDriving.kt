@@ -15,13 +15,15 @@ object TerrainDriving {
     fun isOnRoad(d: Float, lane: Float): Boolean {
         val s = RoadSplineNetwork.sampleAt(d)
         if (abs(lane) <= s.widthM*.5f || SabirRoad.overlaps(d,lane) || RegionalRoads.overlaps(d,lane)) return true
-        val district = CityStreetNetwork.districtAt(d) ?: return false
         val grid=CityStreetNetwork
         if (abs(lane)>grid.SIDE_STREET_OFFSET_M+grid.SIDE_HALF_WIDTH_M) return false
-        if (district.junctionsM.any { abs(it-d)<=grid.SIDE_HALF_WIDTH_M }) return true
-        return abs(abs(lane)-grid.SIDE_STREET_OFFSET_M)<=grid.SIDE_HALF_WIDTH_M &&
-            d >= district.junctionsM.first()-grid.SIDE_HALF_WIDTH_M &&
-            d <= district.junctionsM.last()+grid.SIDE_HALF_WIDTH_M
+        // A nearby district's road remains valid even where two city grids overlap.
+        return grid.districts.any { district ->
+            district.junctionsM.any { abs(it-d)<=grid.SIDE_HALF_WIDTH_M } ||
+                (abs(abs(lane)-grid.SIDE_STREET_OFFSET_M)<=grid.SIDE_HALF_WIDTH_M &&
+                    d>=district.junctionsM.first()-grid.SIDE_HALF_WIDTH_M &&
+                    d<=district.junctionsM.last()+grid.SIDE_HALF_WIDTH_M)
+        }
     }
 
     fun surfaceAt(d: Float, lane: Float, weather: WeatherPreset = WeatherPreset.CLEAR): SurfaceType {

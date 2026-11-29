@@ -61,7 +61,7 @@ import com.masalik.yemen.data.SaveBackupCodec
 import java.time.Instant
 
 enum class ActiveModal {
-    MENU, DRIVING, PAUSE, WORLD_MAP, GARAGE, MISSIONS, CONTROL_STUDIO, SETTINGS, PHOTO, REPLAY
+    MENU, DRIVING, PAUSE, WORLD_MAP, GARAGE, MISSIONS, CONTROL_STUDIO, SETTINGS, PHOTO, REPLAY, TRIPS
 }
 
 data class MasalikUiState(
@@ -76,6 +76,7 @@ data class MasalikUiState(
     val cameraMode: CameraMode = CameraMode.CHASE_NEAR,
     val cleanCinematicHud: Boolean = false,
     val previewVehicleId: VehicleId = VehicleId.SHAHIQ,
+    val garageInterior: Boolean = false,
     val activeMission: MissionDefinition? = null,
     val deliveryActive: Boolean = false,
     val destination: DriveDestination? = null,
@@ -127,6 +128,7 @@ class MasalikGameViewModel(application: Application) : AndroidViewModel(applicat
     @Volatile var inputClutch = 0f
     @Volatile var inputHandbrake: Boolean = false
     @Volatile var showroomOrbitRad: Float = 0.65f
+    @Volatile private var showroomZoom: Float = 1f
     @Volatile var drivingOrbitYawRad: Float = 0.42f
     @Volatile var drivingOrbitPitchRad: Float = 0.24f
     @Volatile var drivingOrbitIdleSec: Float = 0f
@@ -138,6 +140,7 @@ class MasalikGameViewModel(application: Application) : AndroidViewModel(applicat
     private val autoDriver = AutoDriver()
     private var autoDriveStatus: AutoDriveStatus? = null
     private var autoDriveHoldSec = 0f
+    private var blockedAutoDriveSec = 0f
     private var autoDriveGyroOrigin = 0f
     private var fixedRemainder = 0.0
     private var lastTelemetry = physics.telemetry()
@@ -430,7 +433,8 @@ class MasalikGameViewModel(application: Application) : AndroidViewModel(applicat
             var collision = 0f
             var radar: com.masalik.yemen.game.SpeedRadarDef? = null
             while (fixedRemainder + 1e-9 >= tick) {
-                livingWorld.update(tick.toFloat(), physics.distanceAlongRoadM, physics.lateralOffsetM, physics.forwardSpeedMs, atmo.nightFactor, physics.weather)
+                livingWorld.configureTraffic(state.saveState.hudSettings.trafficDensity, physics.distanceAlongRoadM)
+                livingWorld.update(tick.toFloat(), physics.distanceAlongRoadM, physics.lateralOffsetM, physics.forwardSpeedMs, atmo.nightFactor, physics.weather, worldTimeHours)
                 physics.jobPayloadKg = run?.payloadKg ?: 0f
                 previousTelemetry = lastTelemetry
                 val automated = when {
@@ -444,6 +448,14 @@ class MasalikGameViewModel(application: Application) : AndroidViewModel(applicat
                 if (automated != null) autoDriveStatus = automated.status
                 lastTelemetry = physics.step(tick.toFloat(), automated?.pedals ?: manualInputs, livingWorld)
                 if (automated != null) {
+                    if (automated.status == AutoDriveStatus.BLOCKED) {
+                        blockedAutoDriveSec += tick.toFloat()
+                        if (blockedAutoDriveSec >= 2.5f) {
+                            blockedAutoDriveSec = 0f
+                            autoDriver.reset()
+                            planRoute()
+                        }
+                    } else blockedAutoDriveSec = 0f
                     if (physics.fuelLiters <= .01f) {
                         stopAutoDrive()
                         _uiState.update { it.copy(toastMessageAr = "نفد الوقود · توقّف السائق الآلي") }
@@ -607,6 +619,8 @@ class MasalikGameViewModel(application: Application) : AndroidViewModel(applicat
             previewCustomization = previewCustom,
             isLobbyOrGarage = isLobbyOrGarage,
             showroomOrbitRad = showroomOrbitRad,
+            showroomZoom = if(modal==ActiveModal.GARAGE) showroomZoom else 1f,
+            garageInterior = modal==ActiveModal.GARAGE && state.garageInterior,
             cameraMode = _uiState.value.cameraMode,
             photoFovDeg = _uiState.value.photoFovDeg,
             worldTimeHours = worldTimeHours,
@@ -705,7 +719,7 @@ class MasalikGameViewModel(application: Application) : AndroidViewModel(applicat
             audioEngine.hornActive = false
             saveSnapshotNow()
         }
-        if (modal == ActiveModal.SETTINGS) {
+        if (modal == ActiveModal.SETTINGS || modal==ActiveModal.TRIPS) {
             refreshDbStats()
         }
         val old=_uiState.value
@@ -819,6 +833,9 @@ class MasalikGameViewModel(application: Application) : AndroidViewModel(applicat
 
     // Garage & Customization
     fun selectPreviewVehicle(id: VehicleId) = _uiState.update { it.copy(previewVehicleId = id) }
+
+    fun zoomGarage(delta: Float) { showroomZoom=(showroomZoom+delta).coerceIn(.55f,1.55f) }
+    fun toggleGarageInterior() = _uiState.update { it.copy(garageInterior=!it.garageInterior) }
 
     fun orbitShowroom(deltaRad: Float) {
         showroomOrbitRad = (showroomOrbitRad + deltaRad) % (2f * kotlin.math.PI.toFloat())
@@ -1064,6 +1081,7 @@ class MasalikGameViewModel(application: Application) : AndroidViewModel(applicat
         autoDriveStatus = null
         autoDriver.reset()
         autoDriveHoldSec = 0f
+        blockedAutoDriveSec = 0f
         driverRoute = null
         _uiState.update { it.copy(autoDriveStatus = null) }
     }

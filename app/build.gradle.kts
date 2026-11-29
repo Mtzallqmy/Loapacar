@@ -18,8 +18,8 @@ android {
         testInstrumentationRunner = "com.masalik.yemen.TouchDriveProbe"
         minSdk = 26
         targetSdk = 36
-        versionCode = 16
-        versionName = "5.1.0"
+        versionCode = 20
+        versionName = "6.0.0"
     }
 
     signingConfigs {
@@ -56,7 +56,7 @@ android {
         create("journeys") {
             initWith(getByName("preview"))
             applicationIdSuffix = ".world"
-            versionNameSuffix = "-open-world-preview.5"
+            versionNameSuffix = "-living-yemen-preview.1"
             ndk { abiFilters += "arm64-v8a" }
         }
         debug {

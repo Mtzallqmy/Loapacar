@@ -93,6 +93,9 @@ fun GarageShowroomScreen(
     previewVehicleId: VehicleId,
     onSelectPreview: (VehicleId) -> Unit,
     onOrbit: (Float) -> Unit,
+    interiorInspection: Boolean,
+    onToggleInterior: () -> Unit,
+    onZoom: (Float) -> Unit,
     onConfirmEquip: (VehicleId) -> Unit,
     onUnlockVehicle: (VehicleId) -> Unit,
     onUpdateCustomization: (VehicleId, VehicleCustomization) -> Unit,
@@ -145,17 +148,17 @@ fun GarageShowroomScreen(
                     }
                 }
         ) {
-            Text(
-                "اسحب لتدوير المركبة 360°",
-                color = MasalikIvory.copy(alpha = 0.72f),
-                fontSize = 11.sp,
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = 56.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(MasalikObsidian.copy(alpha = 0.65f))
-                    .padding(horizontal = 10.dp, vertical = 4.dp)
-            )
+            Column(modifier=Modifier.align(Alignment.TopCenter).padding(top=56.dp),
+                horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                Text(if(interiorInspection) "معاينة المقصورة الحقيقية 3D" else "اسحب لتدوير المركبة 360°",
+                    color=MasalikIvory,fontSize=11.sp,modifier=Modifier.clip(RoundedCornerShape(10.dp))
+                        .background(MasalikObsidian.copy(alpha=.82f)).padding(horizontal=10.dp,vertical=4.dp))
+                Row(horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+                    SmallSelectChip("+ تقريب",false) { onZoom(-.14f) }
+                    SmallSelectChip("− إبعاد",false) { onZoom(.14f) }
+                    SmallSelectChip(if(interiorInspection) "الخارج" else "المقصورة",interiorInspection,onToggleInterior)
+                }
+            }
         }
 
         // Top Bar
@@ -170,7 +173,7 @@ fun GarageShowroomScreen(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(Icons.Default.DirectionsCar, contentDescription = null, tint = MasalikAmber, modifier = Modifier.size(20.dp))
-                Text("كراج وورشة مَسَالِك ثلاثية الأبعاد (${VehicleFleetCatalog.ALL_VEHICLES.size} مركبة)", color = MasalikAmberSoft, fontWeight = FontWeight.Black, fontSize = 14.sp)
+                Text("مرآب سيارتي · ${VehicleFleetCatalog.ALL_VEHICLES.size} مركبة", color = MasalikAmberSoft, fontWeight = FontWeight.Black, fontSize = 14.sp)
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(

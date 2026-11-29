@@ -5,6 +5,7 @@ import com.masalik.yemen.game.MissionsCatalog
 import com.masalik.yemen.game.RoadSplineNetwork
 import com.masalik.yemen.game.SaveGameSchema
 import com.masalik.yemen.game.TerrainDriving
+import com.masalik.yemen.game.VehicleFleetCatalog
 import kotlinx.serialization.json.*
 
 /** The portable document is independent of the on-device Room schema. */
@@ -46,6 +47,7 @@ internal object SaveBackupCodec {
         }
         return SaveBackup(decoded.copy(
             schemaVersion = 3, missionRun = if (missing) null else progress,
+            unlockedVehicles = VehicleFleetCatalog.grantStarterVehicles(decoded.unlockedVehicles),
             playerDistanceM = decoded.playerDistanceM.coerceIn(0f, RoadSplineNetwork.TOTAL_ROAD_LENGTH_M),
             playerLateralM = decoded.playerLateralM.coerceIn(-TerrainDriving.DRIVEABLE_HALF_WIDTH_M+2f,TerrainDriving.DRIVEABLE_HALF_WIDTH_M-2f),
             playerHeadingOffsetRad = kotlin.math.atan2(kotlin.math.sin(decoded.playerHeadingOffsetRad),kotlin.math.cos(decoded.playerHeadingOffsetRad)),

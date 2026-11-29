@@ -6,6 +6,10 @@ data class YemeniPaintSwatch(
 )
 
 object VehicleFleetCatalog {
+    // Existing players retain their old fleet; this pickup is an unconditional starter.
+    val STARTER_VEHICLES = listOf(VehicleId.SHAHIQ, VehicleId.SAQR, VehicleId.MADINA, VehicleId.LC79_2024)
+
+    fun grantStarterVehicles(owned: List<VehicleId>): List<VehicleId> = (owned + STARTER_VEHICLES).distinct()
 
     val YEMENI_PAINT_SWATCHES: List<YemeniPaintSwatch> = listOf(
         YemeniPaintSwatch("نحاسي صبر", "#C87236"),
@@ -375,7 +379,7 @@ object VehicleFleetCatalog {
             bodyWidthM = 1.98f, bodyHeightM = 1.935f, defaultColorHex = "#C7BDA7"
         ),
         BASE_VEHICLES.first { it.id == VehicleId.SAQR }.copy(
-            id = VehicleId.LC79_2024, nameAr = "تويوتا شاص 2024",
+            id = VehicleId.LC79_2024, nameAr = "الشاص 2024",
             subtitleAr = "تصميم مستوحى من لاندكروزر 79 · غمارة واحدة · صندوق مفتوح",
             categoryAr = "بيك أب جبلي ثقيل", unlockPriceCoins = 0,
             maxPowerHp = 201, maxEngineTorqueNm = 500f, baseMassKg = 2230f,
@@ -436,7 +440,7 @@ object VehicleFleetCatalog {
             bodyWidthM = 1.95f, bodyHeightM = 2.28f, defaultColorHex = "#F3F3EE",
             defaultDrivetrain = DrivetrainMode.TWO_WD, supportedDrivetrains = listOf(DrivetrainMode.TWO_WD)
         )
-    )
+    ) + LivingFleet.specs
 
     private val specMap = ALL_VEHICLES.associateBy { it.id }
 
@@ -488,7 +492,8 @@ object VehicleFleetCatalog {
             tireType = when (spec.id) {
                 VehicleId.MADINA, VehicleId.BARQ -> TireCompoundType.HIGHWAY_SPORT
                 VehicleId.BADIYA -> TireCompoundType.DESERT_SAND
-                else -> TireCompoundType.ALL_TERRAIN
+                else -> if (LivingFleet.bodyOf(spec.id) in listOf(LivingFleet.Body.SEDAN,LivingFleet.Body.LUXURY,LivingFleet.Body.HATCH))
+                    TireCompoundType.HIGHWAY_SPORT else TireCompoundType.ALL_TERRAIN
             }
         )
     }

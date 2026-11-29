@@ -273,6 +273,7 @@ private fun MasalikRootScreen(
             ActiveModal.GARAGE,
             ActiveModal.MISSIONS,
             ActiveModal.CONTROL_STUDIO,
+            ActiveModal.TRIPS,
             ActiveModal.SETTINGS -> vm.setModal(ActiveModal.MENU)
             ActiveModal.MENU -> Unit
         }
@@ -327,6 +328,7 @@ private fun MasalikRootScreen(
                     onOpenGarage = { vm.setModal(ActiveModal.GARAGE) },
                     onOpenControlStudio = { vm.setModal(ActiveModal.CONTROL_STUDIO) },
                     onOpenSettings = { vm.setModal(ActiveModal.SETTINGS) },
+                    onOpenTrips = { vm.setModal(ActiveModal.TRIPS) },
                     onToggleRadio = { vm.toggleRadioOpen() }
                 )
             }
@@ -367,6 +369,9 @@ private fun MasalikRootScreen(
                     previewVehicleId = state.previewVehicleId,
                     onSelectPreview = { vm.selectPreviewVehicle(it) },
                     onOrbit = { vm.orbitShowroom(it) },
+                    interiorInspection = state.garageInterior,
+                    onToggleInterior = vm::toggleGarageInterior,
+                    onZoom = vm::zoomGarage,
                     onConfirmEquip = { vm.confirmSelectVehicle(it) },
                     onUnlockVehicle = { vm.unlockVehicle(it) },
                     onUpdateCustomization = { id, c -> vm.updateVehicleCustomization(id, c) },
@@ -394,7 +399,7 @@ private fun MasalikRootScreen(
                 )
             }
 
-            ActiveModal.SETTINGS -> {
+            ActiveModal.SETTINGS, ActiveModal.TRIPS -> {
                 SettingsAndSaveScreen(
                     saveState = state.saveState,
                     dbStats = state.dbStats,
@@ -410,6 +415,8 @@ private fun MasalikRootScreen(
                     onResetProgress = { vm.resetAllProgress() },
                     onRunDiagnostics = { vm.runDiagnostics() },
                     onClose = { vm.setModal(ActiveModal.MENU) },
+                    initialTab = if(state.activeModal==ActiveModal.TRIPS) 2 else 0,
+                    onSetTrafficDensity = { vm.updateHudSettings(state.saveState.hudSettings.copy(trafficDensity=it)) },
                     autoDriveStyle = state.autoDriveStyle,
                     onSetAutoDriveStyle = { vm.setAutoDriveStyle(it) }
                 )

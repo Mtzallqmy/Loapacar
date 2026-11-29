@@ -29,7 +29,8 @@ jobs:
           PREVIEW_KS_PASS: ${{ secrets.LOAPACAR_PREVIEW_KS_PASS }}
         run: |
           set -euo pipefail
-          if [ -n "$PREVIEW_KS_B64" ] && [ -n "$PREVIEW_KS_PASS" ] && [ "${GITHUB_REF_NAME}" = "feat/sayyarati-5.2-shaas-drive" ]; then
+          if [ "${GITHUB_REF_NAME}" = "feat/sayyarati-6-living-yemen" ]; then
+            test -n "$PREVIEW_KS_B64" && test -n "$PREVIEW_KS_PASS" || { echo "Missing stable preview signer; refusing incompatible publication"; exit 1; }
             umask 077
             printf '%s' "$PREVIEW_KS_B64" | base64 --decode > "$RUNNER_TEMP/mycar-ci.p12"
             echo "::add-mask::$PREVIEW_KS_PASS"
@@ -44,6 +45,7 @@ jobs:
         # Room exports the same database schema for every variant. Build debug
         # and journeys separately so parallel KSP writers cannot truncate it.
         run: |
+          python3 scripts/verify-fleet-assets.py
           ./gradlew :app:testDebugUnitTest
           ./gradlew :app:assembleJourneys :app:lintJourneys
       - name: Verify packaged native code and certificate
@@ -57,6 +59,13 @@ jobs:
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$apk" > app/build/outputs/apk/journeys/signing.txt
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" > app/build/outputs/apk/journeys/package.txt
           sha256sum "$apk" > app/build/outputs/apk/journeys/SHA256SUMS
+          if [ "${GITHUB_REF_NAME}" = "feat/sayyarati-6-living-yemen" ]; then
+            grep -F 'Signer #1 certificate SHA-256 digest: cc84f2843ac1de0e95db0278c2f2a54a94b0beb7d464bff563e581503b2c1aae' app/build/outputs/apk/journeys/signing.txt
+            grep -F 'Verified using v2 scheme (APK Signature Scheme v2): true' app/build/outputs/apk/journeys/signing.txt
+            grep -F "package: name='com.masalik.yemen.world' versionCode='20'" app/build/outputs/apk/journeys/package.txt
+            grep -F "sdkVersion:'26'" app/build/outputs/apk/journeys/package.txt
+            grep -F "native-code: 'arm64-v8a'" app/build/outputs/apk/journeys/package.txt
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: MyCar-5.0-Open-World-Android8Plus-ARM64
@@ -130,8 +139,8 @@ jobs:
           if-no-files-found: ignore
 
   publish-prerelease:
-    needs: test-and-build
-    if: github.ref == 'refs/heads/feat/sayyarati-5.2-shaas-drive'
+    needs: [test-and-build, play-on-android]
+    if: github.ref == 'refs/heads/feat/sayyarati-6-living-yemen'
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -146,15 +155,15 @@ jobs:
         run: |
           set -euo pipefail
           ls -l dist
-          tag="v5.2-shaas-drive.${GITHUB_RUN_NUMBER}"
+          tag="v6.0.0-living-yemen-preview.${GITHUB_RUN_NUMBER}"
           apk="$(find dist -name 'app-journeys.apk' | head -1)"
-          sums="$(find dist -name SHA256SUMS | head -1)"
           pkg="$(find dist -name package.txt | head -1)"
-          extra=""
           sig="$(find dist -name signing.txt | head -1)"
-          [ -n "$sig" ] && extra="$sig"
-          cp "$apk" "MyCar-5.2-preview-${GITHUB_RUN_NUMBER}.apk"
+          test -s "$apk" && test -s "$sig" && test -s "$pkg"
+          name="MyCar-6.0.0-Living-Yemen-Preview-${GITHUB_RUN_NUMBER}-Android8Plus-ARM64.apk"
+          cp "$apk" "$name"
+          sha256sum "$name" > SHA256SUMS
           gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
-            --title "MyCar 5.2 preview build ${GITHUB_RUN_NUMBER} (branch feat/sayyarati-5.2-shaas-drive)" \
-            --notes "Preview build from commit ${GITHUB_SHA}. Unit tests and lint passed in CI (see the Android preview run). Signed with the stable preview key, installs beside other builds as com.masalik.yemen.preview." \
-            "MyCar-5.2-preview-${GITHUB_RUN_NUMBER}.apk" "$sums" "$pkg" $extra
+            --title "سيارتي 6.0 — عالم اليمن النابض بالحياة · معاينة ${GITHUB_RUN_NUMBER}" \
+            --notes "Verified development preview from commit ${GITHUB_SHA}. Includes 34 playable vehicles, 18 destinations, 27.2 km main route, traffic density and time-dependent market activities. Unit tests, lint, Android 8 and 11 emulator checks, migration, journeys and soak completed. ARM64 · Android 8+. Same preview certificate as 5.2 and application ID com.masalik.yemen.world; not an in-place update of com.masalik.yemen or a final AAA-quality release. CI: https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}. Geography and vehicle models are original procedural approximations." \
+            "$name" SHA256SUMS "$pkg" "$sig"

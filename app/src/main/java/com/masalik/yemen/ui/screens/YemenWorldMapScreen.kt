@@ -96,7 +96,7 @@ fun YemenWorldMapScreen(
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Icon(Icons.Default.Explore, contentDescription = null, tint = MasalikEmerald, modifier = Modifier.size(22.dp))
                 Column {
-                    Text("خريطة دروب ومدن اليمن المفتوحة (22 كم · 9 مناطق)", color = MasalikAmberSoft, fontWeight = FontWeight.Black, fontSize = 15.sp)
+                    Text("دروب اليمن · ${RoadSplineNetwork.TOTAL_ROAD_LENGTH_M/1000f} كم رئيسية · ${RoadSplineNetwork.YEMEN_CITY_HUBS.size} وجهة", color = MasalikAmberSoft, fontWeight = FontWeight.Black, fontSize = 15.sp)
                     Text("اضغط على أي مدينة يمنية للانتقال السريع فورًا واستكشاف شوارعها وسكانها", color = MasalikMuted, fontSize = 11.sp)
                 }
             }

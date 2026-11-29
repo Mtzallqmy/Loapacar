@@ -8,7 +8,7 @@ case "$1" in
         adb exec-out run-as com.masalik.yemen.preview cat files/cabin-pedals.png > journey-captures/cabin-pedals.png
         test -s journey-captures/cabin-passenger.png
         test -s journey-captures/cabin-pedals.png
-        for picture in prado-night lc79-night; do
+        for picture in prado-night lc79-night garage-interior mukalla-wheel mukalla-side mukalla-bumper; do
             adb exec-out run-as com.masalik.yemen.preview cat "files/$picture.png" > "journey-captures/$picture.png"
             test -s "journey-captures/$picture.png"
         done

@@ -17,6 +17,10 @@ import com.masalik.yemen.game.LivingWorldSimulation
 import com.masalik.yemen.game.PaintFinishType
 import com.masalik.yemen.game.PedestrianAgent
 import com.masalik.yemen.game.PedestrianStyle
+import com.masalik.yemen.game.CityLife
+import com.masalik.yemen.game.CitizenActivity
+import com.masalik.yemen.game.MarketGoods
+import com.masalik.yemen.game.LivingFleet
 import com.masalik.yemen.game.PickupAccessoryType
 import com.masalik.yemen.game.RegionId
 import com.masalik.yemen.game.ReplayCameraAngle
@@ -77,7 +81,9 @@ class MasalikGLRenderer(
         val isReplayMode: Boolean = false,
         val replayCameraAngle: ReplayCameraAngle = ReplayCameraAngle.DRONE_ORBIT,
         val orbitYawRad: Float = 0.42f,
-        val orbitPitchRad: Float = 0.24f
+        val orbitPitchRad: Float = 0.24f,
+        val showroomZoom: Float = 1f,
+        val garageInterior: Boolean = false
     )
 
     private lateinit var urbanBatch: UrbanInstanceBatch
@@ -279,6 +285,7 @@ class MasalikGLRenderer(
 
         val speedFovBoost = (t.speedKmh / 140f).coerceIn(0f, 1f) * 13f
         val fov = when {
+            snap.garageInterior -> 78f
             snap.isLobbyOrGarage -> 44f
             snap.isReplayMode && snap.replayCameraAngle == ReplayCameraAngle.DRONE_ORBIT -> 52f
             snap.isReplayMode && snap.replayCameraAngle == ReplayCameraAngle.TRACKSIDE -> 46f
@@ -361,7 +368,7 @@ class MasalikGLRenderer(
         drawYemeniCityEnvironment(centerDist, snap, atmo)
         collectUrban = false
         urbanBatch.flush(cubeMesh, shaders, vpMatrix, textures.whiteTex)
-        if (!snap.isLobbyOrGarage) drawMarketStalls(centerDist, atmo)
+        if (!snap.isLobbyOrGarage) drawMarketStalls(centerDist, atmo, snap.worldTimeHours)
         if (snap.livingWorld.deliveryActive && abs(centerDist-199f)<220f) {
             val bay=com.masalik.yemen.game.MarketDelivery
             for (side in listOf(-1,1)) {
@@ -387,15 +394,16 @@ class MasalikGLRenderer(
         if (!isMirrorPass) {
             val drawVehicleId = if (snap.isLobbyOrGarage) snap.previewVehicleId else t.vehicleId
             val drawCustom = if (snap.isLobbyOrGarage) snap.previewCustomization else snap.customization
-            val showCockpit = !snap.isLobbyOrGarage &&
+            val showCockpit = snap.garageInterior || !snap.isLobbyOrGarage &&
                 ((!snap.isReplayMode && snap.cameraMode.isCabinView) ||
                     (snap.isReplayMode && snap.replayCameraAngle == ReplayCameraAngle.COCKPIT))
             if (showCockpit) {
-                drawCockpitInterior(t, drawCustom, snap.wheelStyle, snap.seatSide, atmo,
-                    snap.weather, snap.blinkerOn, !snap.isReplayMode && snap.rearMirrorEnabled &&
+                val cabinTelemetry=if(snap.garageInterior) t.copy(vehicleId=drawVehicleId,speedKmh=0f,throttle=0f,brake=0f) else t
+                drawCockpitInterior(cabinTelemetry, drawCustom, snap.wheelStyle, snap.seatSide, atmo,
+                    snap.weather, snap.blinkerOn, !snap.isLobbyOrGarage && !snap.isReplayMode && snap.rearMirrorEnabled &&
                         snap.cameraMode != CameraMode.CABIN_PEDALS &&
                         frameQuality != com.masalik.yemen.game.GraphicsQuality.LOW,
-                    if(snap.isReplayMode) CameraMode.COCKPIT else snap.cameraMode)
+                    if(snap.garageInterior) CameraMode.CABIN_PASSENGER else if(snap.isReplayMode) CameraMode.COCKPIT else snap.cameraMode)
             } else {
                 drawDetailedPlayerVehicle(t, drawVehicleId, drawCustom, snap.blinkerOn, atmo)
             }
@@ -457,8 +465,16 @@ class MasalikGLRenderer(
         var upY = 1f
         var upZ = 0f
 
-        if (snap.isLobbyOrGarage) {
-            val radius = 9.5f
+        if (snap.garageInterior) {
+            val cabin=CabinLayout.of(snap.previewVehicleId)
+            val side=if(snap.seatSide==DriverSeatSide.LEFT_HAND) -1f else 1f
+            val x=-side*cabin.driverX*.88f; val z=cabin.seatZ-.055f
+            eyeX=t.posX+rightX*x+fwdX*z; eyeZ=t.posZ+rightZ*x+fwdZ*z; eyeY=t.posY+cabin.seatY+.035f
+            targetX=t.posX+rightX*(side*cabin.driverX*.76f)+fwdX*(cabin.seatZ+.33f)
+            targetZ=t.posZ+rightZ*(side*cabin.driverX*.76f)+fwdZ*(cabin.seatZ+.33f)
+            targetY=t.posY+cabin.seatY-.25f; camInitialized=false
+        } else if (snap.isLobbyOrGarage) {
+            val radius = 9.5f*snap.showroomZoom
             val angle = t.headingRad + snap.showroomOrbitRad
             eyeX = t.posX + sin(angle) * radius
             eyeY = t.posY + 3.05f
@@ -610,6 +626,28 @@ class MasalikGLRenderer(
                     val hoodRoll = (t.rollDeg * 0.006f).coerceIn(-0.055f, 0.055f)
                     upX = rightX * hoodRoll; upZ = rightZ * hoodRoll
                     camInitialized = false
+                }
+                CameraMode.BUMPER, CameraMode.WHEEL, CameraMode.SIDE -> {
+                    val spec=VehicleFleetCatalog.specOf(t.vehicleId)
+                    when(snap.cameraMode) {
+                        CameraMode.BUMPER -> {
+                            val z=spec.bodyLengthM*.5f+.20f
+                            eyeX=t.posX+fwdX*z; eyeZ=t.posZ+fwdZ*z; eyeY=t.posY+.57f
+                            targetX=eyeX+fwdX*22f; targetZ=eyeZ+fwdZ*22f; targetY=eyeY+.15f
+                        }
+                        CameraMode.WHEEL -> {
+                            val side=spec.bodyWidthM*.5f+.47f; val fore=spec.wheelbaseM*.5f-.48f
+                            eyeX=t.posX+rightX*side+fwdX*fore; eyeZ=t.posZ+rightZ*side+fwdZ*fore
+                            eyeY=t.posY+spec.wheelRadiusM*.97f
+                            targetX=eyeX+fwdX*10f-rightX*2.2f; targetZ=eyeZ+fwdZ*10f-rightZ*2.2f; targetY=eyeY-.11f
+                        }
+                        else -> {
+                            eyeX=t.posX+rightX*(spec.bodyWidthM*.5f+5f); eyeZ=t.posZ+rightZ*(spec.bodyWidthM*.5f+5f)
+                            eyeY=t.posY+2.1f
+                            targetX=t.posX+fwdX*.9f; targetZ=t.posZ+fwdZ*.9f; targetY=t.posY+spec.bodyHeightM*.55f
+                        }
+                    }
+                    camInitialized=false
                 }
                 CameraMode.CINEMATIC_ORBIT -> {
                     // Smooth 360° Touch-Draggable & Auto-Sweeping Cinematic Third-Person Orbit View!
@@ -1407,35 +1445,59 @@ class MasalikGLRenderer(
         }
     }
 
-    private fun drawMarketStalls(centerDistM: Float, atmo: AtmosphereSnapshot) {
-        for (hub in RoadSplineNetwork.YEMEN_CITY_HUBS) {
-            if (abs(hub.distanceM - centerDistM) > 160f) continue
-            for (i in -2..2) {
-                val d = hub.distanceM + i * 16f
+    private fun drawMarketStalls(centerDistM: Float, atmo: AtmosphereSnapshot, hour: Float) {
+        for (stand in CityLife.stands) {
+                val d = stand.station
+                if (abs(d-centerDistM)>130f) continue
                 val s = RoadSplineNetwork.sampleAt(d)
-                if (!s.isUrbanStreet || com.masalik.yemen.game.CityStreetNetwork.isJunction(d, 13f)) continue
-                val lat = -(s.widthM * 0.5f + 2.8f)
+                val lat = stand.lane
                 val x = s.x + s.rightX * lat; val z = s.z + s.rightZ * lat
+                val open = stand.open(hour)
+                val (r,g,b) = when(stand.goods) {
+                    MarketGoods.PRODUCE -> Triple(.28f,.48f,.27f)
+                    MarketGoods.COFFEE_SPICES -> Triple(.62f,.29f,.13f)
+                    MarketGoods.TEXTILES -> Triple(.29f,.39f,.60f)
+                    MarketGoods.FISH -> Triple(.18f,.51f,.58f)
+                    MarketGoods.GROCERIES -> Triple(.72f,.51f,.19f)
+                }
                 drawOrientedBox(x, s.y + 0.67f, z, s.headingRad, 1.05f, 1.1f, 2.8f, 0.38f, 0.24f, 0.13f)
-                for (end in intArrayOf(-1, 1)) drawOrientedBox(x + sin(s.headingRad) * end * 1.4f,
-                    s.y + 1.35f, z + cos(s.headingRad) * end * 1.4f, s.headingRad,
-                    0.07f, 2.7f, 0.07f, 0.30f, 0.23f, 0.14f)
-                drawOrientedBox(x, s.y + 2.7f, z, s.headingRad, 1.8f, 0.12f, 3.3f,
-                    if (i % 2 == 0) 0.64f else 0.15f, 0.26f, 0.17f)
+                for (end in intArrayOf(-1, 1)) for (side in intArrayOf(-1,1)) drawOrientedBox(
+                    x + sin(s.headingRad)*end*1.4f+s.rightX*side*.62f,
+                    s.y+1.35f,z+cos(s.headingRad)*end*1.4f+s.rightZ*side*.62f,
+                    s.headingRad,.065f,2.7f,.065f,.25f,.23f,.19f)
+                drawOrientedBox(x,s.y+2.67f,z,s.headingRad,1.8f,.12f,3.3f,r,g,b)
+                // Alternating canvas panels, hanging front valance and a closed shutter at night.
+                if(frameQuality!=com.masalik.yemen.game.GraphicsQuality.LOW) for(stripe in -2..2) {
+                    val along=stripe*.60f
+                    drawOrientedBox(x+sin(s.headingRad)*along,s.y+2.735f,z+cos(s.headingRad)*along,
+                        s.headingRad,1.8f,.03f,.26f,.84f,.78f,.64f)
+                }
+                drawOrientedBox(x+s.rightX*.83f,s.y+2.50f,z+s.rightZ*.83f,s.headingRad,.07f,.24f,3.3f,r,g,b)
+                if (!open) {
+                    drawOrientedBox(x+s.rightX*.57f,s.y+1.85f,z+s.rightZ*.57f,s.headingRad,.08f,1.20f,2.8f,.38f,.39f,.37f,metallic=.28f)
+                    continue
+                }
                 for (crate in -1..1) {
                     val along = crate * 0.82f
                     drawOrientedBox(x + sin(s.headingRad) * along, s.y + 1.28f, z + cos(s.headingRad) * along, s.headingRad,
                         0.85f, 0.25f, 0.68f, 0.47f, 0.34f, 0.18f)
                     if (frameQuality != com.masalik.yemen.game.GraphicsQuality.LOW) for (fruit in -1..1) {
+                        val (pr,pg,pb)=when(stand.goods) {
+                            MarketGoods.PRODUCE -> if(crate==0) Triple(.76f,.20f,.11f) else Triple(.28f,.58f,.14f)
+                            MarketGoods.COFFEE_SPICES -> if(crate==0) Triple(.68f,.37f,.12f) else Triple(.38f,.19f,.09f)
+                            MarketGoods.TEXTILES -> Triple(.23f+crate*.06f,.29f+fruit*.08f,.47f)
+                            MarketGoods.FISH -> Triple(.65f,.71f,.73f)
+                            MarketGoods.GROCERIES -> Triple(.83f,.69f,.44f)
+                        }
+                        val width=if(stand.goods==MarketGoods.FISH) .13f else .25f
+                        val depth=if(stand.goods==MarketGoods.TEXTILES || stand.goods==MarketGoods.FISH) .36f else .25f
                         drawOrientedMesh(humanMesh, x + s.rightX * fruit * 0.20f + sin(s.headingRad) * along,
                             s.y + 1.46f, z + s.rightZ * fruit * 0.20f + cos(s.headingRad) * along,
-                            s.headingRad, 0f, 0f, 0.25f, 0.21f, 0.25f,
-                            if (crate == 0) 0.75f else 0.28f, if (crate == 0) 0.25f else 0.58f, 0.12f)
+                            s.headingRad, 0f, 0f, width, if(stand.goods==MarketGoods.TEXTILES) .095f else .21f, depth,pr,pg,pb)
                     }
                 }
                 if (atmo.nightFactor > 0.25f) drawOrientedBox(x, s.y + 2.48f, z, s.headingRad,
                     0.12f, 0.18f, 0.14f, 1f, 0.78f, 0.41f, emR = 0.9f, emG = 0.55f, emB = 0.18f)
-            }
         }
     }
 
@@ -1598,7 +1660,7 @@ class MasalikGLRenderer(
             else -> 36
         }
         for (ped in livingWorld.pedestrians.sortedBy { abs(it.distanceM - centerDistM) }) {
-            if (abs(ped.distanceM - centerDistM) > 115f || drawn >= budget) continue
+            if (!ped.visible || abs(ped.distanceM - centerDistM) > 115f || drawn >= budget) continue
             drawPedestrianCharacter(ped); drawn++
         }
     }
@@ -1646,8 +1708,19 @@ class MasalikGLRenderer(
         if (ped.style != PedestrianStyle.ABAYA_CLASSIC) {
             drawHumanPart(ped.worldX, ped.worldY + 0.82f, ped.worldZ, ped.headingRad, 0.46f, 0.11f, 0.28f, ped.accentR, ped.accentG, ped.accentB)
         }
-        drawHumanPart(ped.worldX - rightX * 0.24f - fwdX * swing * 0.8f, ped.worldY + 1.0f, ped.worldZ - rightZ * 0.24f - fwdZ * swing * 0.8f, ped.headingRad, 0.12f, 0.54f, 0.13f, robeR * 0.95f, robeG * 0.95f, robeB * 0.95f)
-        drawHumanPart(ped.worldX + rightX * 0.24f + fwdX * swing * 0.8f, ped.worldY + 1.0f, ped.worldZ + rightZ * 0.24f + fwdZ * swing * 0.8f, ped.headingRad, 0.12f, 0.54f, 0.13f, robeR * 0.95f, robeG * 0.95f, robeB * 0.95f)
+        for(side in intArrayOf(-1,1)) {
+            val working=ped.activity==CitizenActivity.SELLING || ped.activity==CitizenActivity.SHOPPING
+            val reaching=if(working) .22f+sin(ped.activityPhaseRad+side)*.08f else swing*side*.7f
+            val carrying=ped.activity==CitizenActivity.CARRYING && side>0
+            val x=ped.worldX+rightX*side*.245f; val z=ped.worldZ+rightZ*side*.245f
+            val elbowX=x+fwdX*reaching*.45f; val elbowZ=z+fwdZ*reaching*.45f
+            val handX=x+fwdX*reaching; val handZ=z+fwdZ*reaching
+            val handY=ped.worldY+if(working) 1.15f+sin(ped.activityPhaseRad)*.05f else .78f
+            drawLimbSegment(x,ped.worldY+1.29f,z,elbowX,ped.worldY+1.02f,elbowZ,.13f,robeR*.95f,robeG*.95f,robeB*.95f)
+            drawLimbSegment(elbowX,ped.worldY+1.02f,elbowZ,handX,handY,handZ,.105f,robeR*.94f,robeG*.94f,robeB*.94f)
+            drawHumanPart(handX,handY,handZ,ped.headingRad,.105f,.13f,.105f,.76f,.56f,.42f)
+            if(carrying) drawOrientedBox(handX,handY-.18f,handZ,ped.headingRad,.22f,.30f,.24f,.66f,.48f,.28f,roughness=.95f)
+        }
         drawHumanPart(ped.worldX, ped.worldY + 1.43f, ped.worldZ, ped.headingRad, 0.25f, 0.26f, 0.25f, 0.76f, 0.56f, 0.42f)
         val (hatR, hatG, hatB) = when (ped.style) {
             PedestrianStyle.ABAYA_CLASSIC -> Triple(0.10f, 0.11f, 0.14f)
@@ -2049,12 +2122,13 @@ class MasalikGLRenderer(
 
         // 2. Sculpted Aerodynamic Lower Body + Dark Metallic Lower Valance/Skirt
         val lowerH = hgt * 0.43f
+        val newBody = LivingFleet.bodyOf(vehicleId)
         val prado = vehicleId == VehicleId.PRADO_2024 || vehicleId == VehicleId.LC76_2025
         val lc79 = vehicleId == VehicleId.LC79_2024 || vehicleId == VehicleId.SHAAS_2025
         val isPickup = vehicleId in listOf(VehicleId.SAQR, VehicleId.BADIYA, VehicleId.MUNQIDH, VehicleId.NIMR, VehicleId.LC79_2024,
-            VehicleId.SHAAS_2025, VehicleId.HILUX_2025)
-        val isTruck = vehicleId == VehicleId.JABAL
-        val isBus = vehicleId in listOf(VehicleId.HAFILAT, VehicleId.QAFILA, VehicleId.HIACE_2025)
+            VehicleId.SHAAS_2025, VehicleId.HILUX_2025) || newBody==LivingFleet.Body.PICKUP || newBody==LivingFleet.Body.DOUBLE_CAB
+        val isTruck = vehicleId == VehicleId.JABAL || newBody==LivingFleet.Body.TRUCK
+        val isBus = vehicleId in listOf(VehicleId.HAFILAT, VehicleId.QAFILA, VehicleId.HIACE_2025) || newBody in listOf(LivingFleet.Body.BUS,LivingFleet.Body.VAN)
         val lowDetail = frameQuality == com.masalik.yemen.game.GraphicsQuality.LOW
         val bodyMesh = bodies.getOrPut(vehicleId to lowDetail) {
             val lod = if (lowDetail) "low" else "high"
@@ -2134,8 +2208,12 @@ class MasalikGLRenderer(
         val cabLen = when {
             isBus -> len * 0.90f
             lc79 -> len * 0.34f
+            newBody==LivingFleet.Body.PICKUP -> len*.34f
+            newBody==LivingFleet.Body.DOUBLE_CAB -> len*.48f
             isPickup -> len * 0.42f
             prado -> len * 0.64f
+            newBody==LivingFleet.Body.WAGON -> len*.68f
+            newBody in listOf(LivingFleet.Body.HATCH,LivingFleet.Body.CROSSOVER,LivingFleet.Body.MPV) -> len*.72f
             isTruck -> len * 0.34f
             else -> len * 0.58f
         }
@@ -2148,6 +2226,13 @@ class MasalikGLRenderer(
         val profile = when {
             prado -> Coachwork.Profile.PRADO
             lc79 -> Coachwork.Profile.LC79
+            newBody==LivingFleet.Body.HATCH -> Coachwork.Profile.HATCH
+            newBody==LivingFleet.Body.LUXURY -> Coachwork.Profile.LUXURY
+            newBody in listOf(LivingFleet.Body.CROSSOVER,LivingFleet.Body.MPV) -> Coachwork.Profile.CROSSOVER
+            newBody==LivingFleet.Body.WAGON -> Coachwork.Profile.WAGON
+            newBody==LivingFleet.Body.DOUBLE_CAB -> Coachwork.Profile.DOUBLE_CAB
+            newBody==LivingFleet.Body.VAN -> Coachwork.Profile.VAN
+            newBody==LivingFleet.Body.BUS -> Coachwork.Profile.BUS
             isBus || isTruck -> Coachwork.Profile.COMMERCIAL
             isPickup -> Coachwork.Profile.PICKUP
             vehicleId == VehicleId.BARQ -> Coachwork.Profile.COUPE

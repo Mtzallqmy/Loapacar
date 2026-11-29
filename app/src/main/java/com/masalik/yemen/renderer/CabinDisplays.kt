@@ -47,10 +47,11 @@ internal class CabinDisplays {
         val dim = Color.rgb(161, 175, 172)
         val accent = when (layout) {
             CabinLayout.PICKUP -> Color.rgb(250, 191, 108)
-            CabinLayout.TOURER -> Color.rgb(155, 214, 201)
-            CabinLayout.SEDAN -> Color.rgb(139, 219, 241)
+            CabinLayout.TOURER, CabinLayout.CROSSOVER -> Color.rgb(155, 214, 201)
+            CabinLayout.SEDAN, CabinLayout.COMPACT -> Color.rgb(139, 219, 241)
+            CabinLayout.LUXURY -> Color.rgb(224, 204, 160)
             CabinLayout.SPORT -> Color.rgb(248, 118, 94)
-            CabinLayout.COMMERCIAL -> Color.rgb(187, 225, 155)
+            CabinLayout.COMMERCIAL, CabinLayout.VAN, CabinLayout.BUS -> Color.rgb(187, 225, 155)
         }
         paint.style = Paint.Style.FILL
         paint.color = Color.rgb(26, 36, 39)
