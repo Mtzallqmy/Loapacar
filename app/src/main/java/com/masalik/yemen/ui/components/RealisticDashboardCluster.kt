@@ -716,6 +716,19 @@ private fun CenterTftMultiFunctionDisplay(
                     fontSize = 7.sp
                 )
             }
+            val tripStart = remember(telemetry.vehicleId) { doubleArrayOf(Double.NaN, 0.0) }
+            if (tripStart[0].isNaN() || telemetry.fuelLiters > tripStart[1].toFloat() + 0.5f) {
+                // New trip: first sample, or the tank was refuelled.
+                tripStart[0] = telemetry.totalDistanceDrivenM.toDouble(); tripStart[1] = telemetry.fuelLiters.toDouble()
+            }
+            val tripKm = ((telemetry.totalDistanceDrivenM - tripStart[0]) / 1000.0).toFloat().coerceAtLeast(0f)
+            val rangeKm = dashboardRangeKm(tripStart[1].toFloat() - telemetry.fuelLiters, tripKm, telemetry.fuelLiters)
+            Text(
+                text = "TRIP ${"%.1f".format(tripKm)} · " + (rangeKm?.let { "RANGE ${it.roundToInt()} km" } ?: "RANGE --"),
+                color = MasalikMuted,
+                fontFamily = JetBrainsMonoFontFamily,
+                fontSize = 7.sp
+            )
         }
     }
 }
@@ -1317,4 +1330,14 @@ private fun DrawScope.drawTaperedNeedle(
         center = Offset(cx, cy),
         style = Stroke(width = 1.dp.toPx())
     )
+}
+
+
+/**
+ * Remaining range from the fuel actually burned over the current trip.
+ * Returns null until the trip is long enough to give a meaningful average.
+ */
+internal fun dashboardRangeKm(fuelUsedL: Float, tripKm: Float, fuelLeftL: Float): Float? {
+    if (tripKm < 0.5f || fuelUsedL < 0.02f) return null
+    return (fuelLeftL.coerceAtLeast(0f) / (fuelUsedL / tripKm)).coerceAtMost(9999f)
 }

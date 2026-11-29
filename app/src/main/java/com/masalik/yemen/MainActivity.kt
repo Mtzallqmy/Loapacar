@@ -409,7 +409,9 @@ private fun MasalikRootScreen(
                     onImportJson = { importLauncher.launch(arrayOf("*/*")) },
                     onResetProgress = { vm.resetAllProgress() },
                     onRunDiagnostics = { vm.runDiagnostics() },
-                    onClose = { vm.setModal(ActiveModal.MENU) }
+                    onClose = { vm.setModal(ActiveModal.MENU) },
+                    autoDriveStyle = state.autoDriveStyle,
+                    onSetAutoDriveStyle = { vm.setAutoDriveStyle(it) }
                 )
             }
         }

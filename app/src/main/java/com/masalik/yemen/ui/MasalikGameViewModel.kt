@@ -1048,6 +1048,10 @@ class MasalikGameViewModel(application: Application) : AndroidViewModel(applicat
         driverRoute = goal?.let { DriverRoute(MapPoint(physics.distanceAlongRoadM,physics.lateralOffsetM),it,livingWorld.deliveryActive) }
     }
 
+    @Synchronized fun setAutoDriveStyle(style: AutoDriveStyle) {
+        _uiState.update { it.copy(autoDriveStyle = style) }
+    }
+
     @Synchronized fun cycleAutoDriveStyle() {
         _uiState.update {
             val styles = AutoDriveStyle.entries

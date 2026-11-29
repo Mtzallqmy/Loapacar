@@ -64,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.masalik.yemen.audio.YemeniRadioCatalog
 import com.masalik.yemen.game.AudioMixerSettings
+import com.masalik.yemen.game.AutoDriveStyle
 import com.masalik.yemen.game.DrivingRealismMode
 import com.masalik.yemen.game.EngineeringTestResult
 import com.masalik.yemen.game.GraphicsQuality
@@ -103,7 +104,9 @@ fun SettingsAndSaveScreen(
     onImportJson: () -> Unit,
     onResetProgress: () -> Unit,
     onRunDiagnostics: () -> Unit,
-    onClose: () -> Unit
+    onClose: () -> Unit,
+    autoDriveStyle: AutoDriveStyle = AutoDriveStyle.AUTO,
+    onSetAutoDriveStyle: (AutoDriveStyle) -> Unit = {}
 ) {
     var activeTab by remember { mutableIntStateOf(0) } // 0=World&Graphics, 1=Audio, 2=Room DB, 3=Diagnostics
     var confirmResetOpen by remember { mutableStateOf(false) }
@@ -197,6 +200,17 @@ fun SettingsAndSaveScreen(
                             OptionPill(m.labelAr, saveState.drivingRealism == m, Modifier.weight(1f)) { onSetRealism(m) }
                         }
                     }
+
+                    Text("السائق الآلي: أسلوب السرعة", color = MasalikAmberSoft, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        items(AutoDriveStyle.entries) { st ->
+                            OptionPill(st.labelAr, autoDriveStyle == st, Modifier) { onSetAutoDriveStyle(st) }
+                        }
+                    }
+                    Text(
+                        "سرعة الهدف: أحياء ${autoDriveStyle.townKmh.roundToInt()} · شوارع واسعة ${autoDriveStyle.boulevardKmh.roundToInt()} · جبل ${autoDriveStyle.mountainKmh.roundToInt()} · طريق مفتوح ${autoDriveStyle.openKmh.roundToInt()} كم/س (حد أقصى، وتنخفض عند المنعطفات والمركبات أمامه)",
+                        color = MasalikMuted, fontSize = 10.sp, lineHeight = 15.sp
+                    )
 
                     Text("جودة الرسوميات OpenGL ES 3.0", color = MasalikAmberSoft, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
