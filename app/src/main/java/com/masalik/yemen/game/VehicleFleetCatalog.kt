@@ -361,6 +361,30 @@ object VehicleFleetCatalog {
             maxEngineTorqueNm = 390f, baseMassKg = 1750f, maxCargoKg = 700f,
             bodyLengthM = 4.85f, bodyWidthM = 1.82f, bodyHeightM = 1.78f,
             wheelbaseM = 2.9f, defaultColorHex = "#497357"
+        ),
+        BASE_VEHICLES.first { it.id == VehicleId.SHAHIQ }.copy(
+            id = VehicleId.PRADO_2024, nameAr = "تويوتا برادو 2024",
+            subtitleAr = "تصميم مستوحى من الجيل 250 · ديزل 2.8 · دفع رباعي",
+            categoryAr = "دفع رباعي عائلي", unlockPriceCoins = 0,
+            maxPowerHp = 201, maxEngineTorqueNm = 500f, baseMassKg = 2500f,
+            maxCargoKg = 600f, fuelTankLiters = 110f, baseFuelBurnLPerMin = .48f,
+            idleRpm = 750f, redlineRpm = 4500f, engineBaseFreqHz = 38f,
+            forwardGearsCount = 8, maxBrakeForceN = 22000f, dragCoefficient = .40f,
+            rollingResistance = 350f, maxSteerAngleDeg = 35f, wheelbaseM = 2.85f,
+            trackWidthM = 1.666f, wheelRadiusM = .406f, bodyLengthM = 4.99f,
+            bodyWidthM = 1.98f, bodyHeightM = 1.935f, defaultColorHex = "#C7BDA7"
+        ),
+        BASE_VEHICLES.first { it.id == VehicleId.SAQR }.copy(
+            id = VehicleId.LC79_2024, nameAr = "تويوتا شاص 2024",
+            subtitleAr = "تصميم مستوحى من لاندكروزر 79 · غمارة واحدة · صندوق مفتوح",
+            categoryAr = "بيك أب جبلي ثقيل", unlockPriceCoins = 0,
+            maxPowerHp = 201, maxEngineTorqueNm = 500f, baseMassKg = 2230f,
+            maxCargoKg = 1250f, fuelTankLiters = 130f, baseFuelBurnLPerMin = .56f,
+            idleRpm = 750f, redlineRpm = 4500f, engineBaseFreqHz = 36f,
+            forwardGearsCount = 6, maxBrakeForceN = 20500f, dragCoefficient = .48f,
+            rollingResistance = 390f, maxSteerAngleDeg = 35f, wheelbaseM = 3.18f,
+            trackWidthM = 1.56f, wheelRadiusM = .40f, bodyLengthM = 5.245f,
+            bodyWidthM = 1.87f, bodyHeightM = 1.955f, defaultColorHex = "#E1D6B8"
         )
     )
 

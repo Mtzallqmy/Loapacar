@@ -6,7 +6,8 @@ import kotlin.math.*
 internal object Coachwork {
     enum class Profile(val frontRake: Float, val rearRake: Float, val taper: Float) {
         SALOON(.25f,.22f,.17f), COUPE(.31f,.31f,.20f), WAGON(.19f,.09f,.11f),
-        PICKUP(.24f,.075f,.12f), COMMERCIAL(.105f,.045f,.075f)
+        PICKUP(.24f,.075f,.12f), COMMERCIAL(.105f,.045f,.075f),
+        PRADO(.12f,.055f,.075f), LC79(.13f,.025f,.045f)
     }
     enum class Material { PAINT, GLAZING, RUBBER, BRIGHTWORK }
     private data class Point(val x: Float,val y: Float,val z: Float)
@@ -18,7 +19,8 @@ internal object Coachwork {
         fun point(a: Double, h: Float): Point {
             val sx=sin(a); val cz=cos(a)
             // Rounded plan form; extra tumblehome near the roof rounds the cant rails.
-            val norm=(abs(sx).pow(5.0)+abs(cz).pow(5.0)).pow(.2)
+            val exponent = if (profile==Profile.PRADO || profile==Profile.LC79) 8.0 else 5.0
+            val norm=(abs(sx).pow(exponent)+abs(cz).pow(exponent)).pow(1.0/exponent)
             val top=h*h
             val x=(sx/norm).toFloat() * .5f * (1f-profile.taper*h-.04f*top*top)
             val front=.5f-profile.frontRake*h
@@ -41,7 +43,8 @@ internal object Coachwork {
             val a=2*PI*i/steps; val b=2*PI*(i+1)/steps; val mid=(a+b)/2
             val sx=abs(sin(mid));val cz=cos(mid)
             val side=sx>.77; val end=sx<.63
-            val post=side && (abs(cz-.09)<.068 || (profile==Profile.COMMERCIAL && abs(cz+.41)<.07))
+            val post=side && profile!=Profile.LC79 && (abs(cz-.09)<.068 ||
+                ((profile==Profile.COMMERCIAL || profile==Profile.PRADO) && abs(cz+.41)<.07))
             for(j in 0 until heights.lastIndex) {
                 val h=heights[j];val next=heights[j+1]
                 val material=when {

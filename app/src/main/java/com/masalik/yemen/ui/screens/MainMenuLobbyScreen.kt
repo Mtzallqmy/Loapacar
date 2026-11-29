@@ -266,7 +266,7 @@ fun MainMenuLobbyScreen(
                 }
                 Column(horizontalAlignment = Alignment.End) {
                     Text("${vehicle.maxPowerHp} HP", color = MasalikAmber, fontFamily = JetBrainsMonoFontFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                    Text("${saveState.unlockedVehicles.size}/13 مركبة", color = MasalikMuted, fontSize = 10.sp)
+                    Text("${saveState.unlockedVehicles.size}/${VehicleFleetCatalog.ALL_VEHICLES.size} مركبة", color = MasalikMuted, fontSize = 10.sp)
                 }
             }
 
@@ -325,7 +325,7 @@ fun MainMenuLobbyScreen(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 LobbyNavCard(
                     title = "الكراج والورشة 3D",
-                    subtitle = "13 مركبة وتعديلات كاملة",
+                    subtitle = "${VehicleFleetCatalog.ALL_VEHICLES.size} مركبة وتعديلات كاملة",
                     icon = Icons.Default.DirectionsCar,
                     accent = MasalikSky,
                     tag = "lobby_garage_button",

@@ -32,8 +32,8 @@ internal enum class CabinLayout(
 
     companion object {
         fun of(vehicleId: VehicleId) = when (vehicleId) {
-            VehicleId.SAQR, VehicleId.BADIYA, VehicleId.MUNQIDH, VehicleId.NIMR -> PICKUP
-            VehicleId.SHAHIQ, VehicleId.RAHHAL -> TOURER
+            VehicleId.SAQR, VehicleId.BADIYA, VehicleId.MUNQIDH, VehicleId.NIMR, VehicleId.LC79_2024 -> PICKUP
+            VehicleId.SHAHIQ, VehicleId.RAHHAL, VehicleId.PRADO_2024 -> TOURER
             VehicleId.MADINA, VehicleId.ASIL, VehicleId.SAHIL -> SEDAN
             VehicleId.BARQ -> SPORT
             VehicleId.HAFILAT, VehicleId.QAFILA, VehicleId.JABAL -> COMMERCIAL

@@ -169,7 +169,7 @@ fun GarageShowroomScreen(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(Icons.Default.DirectionsCar, contentDescription = null, tint = MasalikAmber, modifier = Modifier.size(20.dp))
-                Text("كراج وورشة مَسَالِك ثلاثية الأبعاد (13 مركبة)", color = MasalikAmberSoft, fontWeight = FontWeight.Black, fontSize = 14.sp)
+                Text("كراج وورشة مَسَالِك ثلاثية الأبعاد (${VehicleFleetCatalog.ALL_VEHICLES.size} مركبة)", color = MasalikAmberSoft, fontWeight = FontWeight.Black, fontSize = 14.sp)
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(

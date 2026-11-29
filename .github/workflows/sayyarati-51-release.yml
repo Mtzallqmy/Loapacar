@@ -96,7 +96,7 @@ jobs:
           fi
           "$tools/zipalign" -c -P 16 4 "$apk"
           "$tools/aapt" dump badging "$apk" > dist/package.txt
-          grep -F "package: name='com.masalik.yemen' versionCode='14' versionName='5.1.0'" dist/package.txt
+          grep -F "package: name='com.masalik.yemen' versionCode='15' versionName='5.1.0'" dist/package.txt
           grep -Fx "sdkVersion:'26'" dist/package.txt
           grep -Fx "native-code: 'arm64-v8a'" dist/package.txt
           unzip -t "$apk" lib/arm64-v8a/libmycar_contacts.so

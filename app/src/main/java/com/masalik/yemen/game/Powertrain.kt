@@ -59,7 +59,13 @@ internal class Powertrain(
         private val sport = Powertrain(3.20f,.48f,.44f,false,.66f,70f,floatArrayOf(3.87f,2.59f,1.92f,1.47f,1.19f,.97f,.77f))
         private val minibus = Powertrain(4.34f,.57f,.93f,false,.42f,137f,floatArrayOf(4.25f,2.57f,1.58f,1.15f,.87f,.74f))
         private val lightPickup = Powertrain(4.10f,.58f,.71f,false,.44f,98f,floatArrayOf(4.00f,2.34f,1.47f,1f,.81f))
+        private val prado = Powertrain(3.583f,.54f,.75f,false,.48f,96f,
+            floatArrayOf(4.413f,2.808f,1.95f,1.511f,1.274f,1f,.793f,.651f))
+        private val lc79 = Powertrain(4.10f,.55f,.85f,false,.46f,118f,
+            floatArrayOf(3.60f,2.09f,1.49f,1f,.687f,.58f))
         fun forVehicle(id: VehicleId) = when(id) {
+            VehicleId.PRADO_2024 -> prado
+            VehicleId.LC79_2024 -> lc79
             VehicleId.SHAHIQ -> suv
             VehicleId.SAQR -> pickup
             VehicleId.MADINA -> sedan

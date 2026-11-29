@@ -989,7 +989,7 @@ class MasalikGLRenderer(
                         else -> if (bHash % 3 == 0) textures.sanaaFacadeTex else textures.taizStoneTex
                     }
                     val isGlassTower = facadeTex == textures.modernTowerTex || facadeTex == textures.adenCoastalTowerTex
-                    val winGlow = nightGlow * (if (authored) .022f else if (isGlassTower) 0.42f else if (isMosqueLandmark) 0.38f else 0.28f)
+                    val winGlow = nightGlow * (if (isGlassTower) .045f else if (isMosqueLandmark) .04f else .008f)
                     val tintR = if (isGlassTower) 0.98f else if (bHash % 4 == 0) 0.99f else 0.94f
                     val tintG = if (isGlassTower) 0.98f else if (bHash % 4 == 1) 0.95f else 0.92f
                     val tintB = if (isGlassTower) 1.00f else if (bHash % 4 == 2) 0.90f else 0.88f
@@ -1007,6 +1007,10 @@ class MasalikGLRenderer(
                         metallic = if (isGlassTower) 0.62f else 0.06f,
                         roughness = if (isGlassTower) 0.16f else 0.74f
                     )
+                    if (!isMosqueLandmark) {
+                        drawResidentialWindows(sample, bx, bz, buildingW, buildingD, floors,
+                            bHash, side, nightGlow, abs(d-centerDistM)<100f)
+                    }
 
                     if (!authored && abs(d - centerDistM) < 82f && snap.graphicsQuality != com.masalik.yemen.game.GraphicsQuality.LOW) {
                         val frontLat = side * (sample.widthM * 0.5f + 3.65f)
@@ -1162,25 +1166,6 @@ class MasalikGLRenderer(
                             emR=nightGlow*.15f,emG=nightGlow*.14f,emB=nightGlow*.09f)
                     }
 
-                    // Sleek Curved-Arm Modern Boulevard Streetlamps on BOTH sides every 44m
-                    if (dInt % 44 == 0 && (isModern || side == 1)) {
-                        val poleLat = side * (sample.widthM * 0.5f + 0.85f)
-                        val px = sample.x + sample.rightX * poleLat
-                        val pz = sample.z + sample.rightZ * poleLat
-                        drawOrientedBox(px, sample.y + 3.6f, pz, sample.headingRad, 0.18f, 7.2f, 0.18f, 0.26f, 0.30f, 0.35f, metallic = 0.55f, roughness = 0.32f)
-                        drawOrientedBox(
-                            px - sample.rightX * (side * 0.95f), sample.y + 7.15f, pz - sample.rightZ * (side * 0.95f),
-                            sample.headingRad, 1.9f, 0.14f, 0.22f, 0.32f, 0.36f, 0.42f, metallic = 0.55f, roughness = 0.32f
-                        )
-                        val lampEm = 0.25f + nightGlow * 1.45f
-                        drawOrientedBox(
-                            px - sample.rightX * (side * 1.65f), sample.y + 6.95f, pz - sample.rightZ * (side * 1.65f),
-                            sample.headingRad, 0.55f, 0.20f, 0.48f,
-                            if (isModern) 0.95f else 1.0f, if (isModern) 0.96f else 0.88f, if (isModern) 1.0f else 0.58f,
-                            emR = lampEm, emG = lampEm * (if (isModern) 0.92f else 0.78f), emB = lampEm * (if (isModern) 0.78f else 0.38f)
-                        )
-                    }
-
                     // Multi-Frond Ornamental Boulevard Palm Trees + Stone Planter Box lining Modern Yemeni Sidewalks
                     if (isModern && dInt % 44 == 22) {
                         val palmLat = side * (sample.widthM * 0.5f + 2.25f)
@@ -1264,6 +1249,9 @@ class MasalikGLRenderer(
                 )
                 GLES30.glUniform1f(shaders.uWaterTime, -1f)
             }
+            for (side in intArrayOf(-1,1)) {
+                if (StreetLighting.hasFixture(sample,dInt,side)) drawStreetFixture(sample,side,nightGlow)
+            }
             dInt += 22
         }
 
@@ -1336,6 +1324,61 @@ class MasalikGLRenderer(
     }
 
     /** Iconic Yemeni Roundabouts (جولة القصر، العدين، المصباحي، كالتكس) with Central Monuments & Branching 4-Way Cross-Streets! */
+    private fun drawStreetFixture(s: RoadSample, side: Int, night: Float) {
+        val pole = StreetLighting.poleLane(s,side)
+        fun box(lane: Float, y: Float, w: Float, h: Float, d: Float,
+                r: Float, g: Float, b: Float, er: Float=0f, eg: Float=0f, eb: Float=0f) {
+            drawOrientedBox(s.x+s.rightX*lane,s.y+y,s.z+s.rightZ*lane,s.headingRad,
+                w,h,d,r,g,b,emR=er,emG=eg,emB=eb)
+        }
+        box(pole,3.6f,.16f,7.2f,.16f,.30f,.32f,.34f)
+        box(pole,.27f,.30f,.54f,.30f,.32f,.32f,.31f)
+        box(pole-side*.85f,7.15f,1.78f,.12f,.16f,.32f,.35f,.39f)
+        val lamp = pole-side*StreetLighting.ARM_REACH
+        box(lamp,7.09f,.68f,.20f,.48f,.22f,.25f,.28f)
+        val glow = StreetLighting.dusk(night)*2.5f
+        val cool = s.isModernBoulevard
+        box(lamp,StreetLighting.LAMP_HEIGHT,.56f,.075f,.39f,
+            .76f,.77f,.69f,glow*(if(cool) .80f else 1f),glow*(if(cool) .93f else .73f),
+            glow*(if(cool) 1f else .35f))
+    }
+
+    private fun drawResidentialWindows(s: RoadSample, x: Float, z: Float, width: Float,
+                                       depth: Float, floors: Int, hash: Int, side: Int,
+                                       night: Float, close: Boolean) {
+        val glow = StreetLighting.dusk(night)
+        if (!close && glow < .05f) return
+        val fx = sin(s.headingRad)
+        val fz = cos(s.headingRad)
+        val paneWidth = (depth*.115f).coerceIn(.9f,1.35f)
+        val streetFace = -side * (width*.5f+.04f)
+        for (floor in 0 until floors) for (room in 0..2) {
+            if (floor==0 && room==1) continue
+            val lit = StreetLighting.occupied(hash,floor,room)
+            if (!close && !lit) continue
+            val along = (room-1)*depth*.27f
+            val px = x+s.rightX*streetFace+fx*along
+            val pz = z+s.rightZ*streetFace+fz*along
+            val y = s.y+floor*3.5f+2.05f
+            val color = StreetLighting.windowColor(hash,floor,room)
+            val light = if(lit) glow*(if(color==0) .84f else 1.12f) else 0f
+            val warm = color!=2
+            if(close) drawOrientedBox(px,y,pz,s.headingRad,.11f,1.38f,paneWidth+.16f,
+                .28f,.23f,.19f,roughness=.87f)
+            val glassX=px-s.rightX*side*.071f
+            val glassZ=pz-s.rightZ*side*.071f
+            drawOrientedBox(glassX,y,glassZ,s.headingRad,.046f,1.14f,paneWidth,
+                .12f,.15f,.17f,emR=light*(if(warm) 1f else .72f),
+                emG=light*(if(warm) .72f else .88f),emB=light*(if(warm) .38f else 1f),
+                metallic=.26f,roughness=.42f)
+            if(close) {
+                // Dark mullions are in front of the illuminated rooms.
+                drawOrientedBox(glassX-s.rightX*side*.034f,y,glassZ-s.rightZ*side*.034f,
+                    s.headingRad,.025f,1.18f,.053f,.19f,.16f,.13f)
+            }
+        }
+    }
+
     private fun drawMarketStalls(centerDistM: Float, atmo: AtmosphereSnapshot) {
         for (hub in RoadSplineNetwork.YEMEN_CITY_HUBS) {
             if (abs(hub.distanceM - centerDistM) > 160f) continue
@@ -1978,7 +2021,9 @@ class MasalikGLRenderer(
 
         // 2. Sculpted Aerodynamic Lower Body + Dark Metallic Lower Valance/Skirt
         val lowerH = hgt * 0.43f
-        val isPickup = vehicleId in listOf(VehicleId.SAQR, VehicleId.BADIYA, VehicleId.MUNQIDH, VehicleId.NIMR)
+        val prado = vehicleId == VehicleId.PRADO_2024
+        val lc79 = vehicleId == VehicleId.LC79_2024
+        val isPickup = vehicleId in listOf(VehicleId.SAQR, VehicleId.BADIYA, VehicleId.MUNQIDH, VehicleId.NIMR, VehicleId.LC79_2024)
         val isTruck = vehicleId == VehicleId.JABAL
         val isBus = vehicleId in listOf(VehicleId.HAFILAT, VehicleId.QAFILA)
         val lowDetail = frameQuality == com.masalik.yemen.game.GraphicsQuality.LOW
@@ -2026,24 +2071,47 @@ class MasalikGLRenderer(
             roundedMesh,
             t.posX + fwdX * (len * 0.512f), baseY + lowerH * 0.50f, t.posZ + fwdZ * (len * 0.512f),
             visualHeading, pitchDeg, rollDeg,
-            0.22f, 0.16f, 0.06f, 0.96f, 0.72f, 0.16f,
+            0.22f, 0.16f, 0.06f, if(prado || lc79) .65f else .96f, if(prado || lc79) .67f else .72f, if(prado || lc79) .68f else .16f,
             metallic = 0.90f, roughness = 0.12f
         )
+        if (prado || lc79) {
+            fun fascia(x:Float,y:Float,d:Float,w:Float,h:Float,depth:Float,r:Float,g:Float,b:Float) {
+                drawOrientedMesh(roundedMesh,t.posX+rightX*x+fwdX*d,baseY+y,
+                    t.posZ+rightZ*x+fwdZ*d,visualHeading,pitchDeg,rollDeg,w,h,depth,r,g,b,
+                    metallic=.22f,roughness=.64f)
+            }
+            fascia(0f,lowerH*.45f,len*.519f,wid*.53f,lowerH*.36f,.07f,.06f,.07f,.08f)
+            for (slat in -2..2)
+                fascia(0f,lowerH*(.45f+slat*.067f),len*.528f,wid*.47f,.025f,.035f,.25f,.27f,.28f)
+            fascia(0f,lowerH*.15f,len*.503f,wid*.97f,.19f,.26f,.13f,.14f,.15f)
+            if(prado) fascia(0f,lowerH*.09f,len*.537f,wid*.54f,.08f,.10f,.55f,.56f,.57f)
+            for(side in intArrayOf(-1,1)) {
+                // Contrasting sill covers and wheel-arch flares on both utility vehicles.
+                fascia(side*wid*.49f,lowerH*.17f,0f,.16f,.13f,len*.43f,.12f,.13f,.14f)
+                fascia(side*wid*.48f,lowerH*.80f,spec.wheelbaseM*.5f,.15f,.17f,.88f,.12f,.13f,.14f)
+                fascia(side*wid*.48f,lowerH*.80f,-spec.wheelbaseM*.5f,.15f,.17f,.88f,.12f,.13f,.14f)
+            }
+        }
 
         // 4. Sculpted Sloped Panoramic Cabin Greenhouse + Roof Cap + Side Wing Mirrors
         val cabH = hgt * 0.43f
         val cabLen = when {
             isBus -> len * 0.90f
+            lc79 -> len * 0.34f
             isPickup -> len * 0.42f
+            prado -> len * 0.64f
             isTruck -> len * 0.34f
             else -> len * 0.58f
         }
         val cabOffset = when {
+            lc79 -> len * 0.18f
             isPickup -> len * 0.12f
             isTruck -> len * 0.26f
             else -> -len * 0.07f
         }
         val profile = when {
+            prado -> Coachwork.Profile.PRADO
+            lc79 -> Coachwork.Profile.LC79
             isBus || isTruck -> Coachwork.Profile.COMMERCIAL
             isPickup -> Coachwork.Profile.PICKUP
             vehicleId == VehicleId.BARQ -> Coachwork.Profile.COUPE
@@ -2100,7 +2168,7 @@ class MasalikGLRenderer(
         }
         // Door pulls follow the belt line, including the rear door on longer cabs.
         for (side in intArrayOf(-1, 1)) {
-            val doors = if (isTruck || vehicleId == VehicleId.BARQ) 1 else 2
+            val doors = if (isTruck || lc79 || vehicleId == VehicleId.BARQ) 1 else 2
             for (i in 0 until doors) {
                 val along = cabOffset + cabLen*(.12f-.37f*i)
                 drawOrientedMesh(roundedMesh,t.posX+rightX*side*wid*.492f+fwdX*along,
@@ -2239,16 +2307,17 @@ class MasalikGLRenderer(
 
         for (sx in intArrayOf(-1, 1)) {
             drawOrientedMesh(
-                cubeMesh,
+                if(lc79) humanMesh else cubeMesh,
                 t.posX + fwdX * (len * 0.505f) + rightX * (sx * wid * 0.36f),
                 baseY + lowerH * 0.54f,
                 t.posZ + fwdZ * (len * 0.505f) + rightZ * (sx * wid * 0.36f),
                 visualHeading, pitchDeg, rollDeg,
-                0.42f, 0.16f, 0.09f, 0.96f, 0.98f, 1.0f,
+                if(lc79) .31f else .42f, if(lc79) .31f else if(prado) .115f else .16f,
+                if(lc79) .14f else .09f, 0.96f, 0.98f, 1.0f,
                 emR = hlEm, emG = hlEm * 0.96f, emB = hlEm * 0.88f
             )
             val isBlinkerLit = blinkerOn && ((sx < 0 && t.leftIndicatorOn) || (sx > 0 && t.rightIndicatorOn))
-            val vertical = isPickup || isTruck || isBus
+            val vertical = isPickup || isTruck || isBus || prado
             val lampX = sx*wid*(if (vertical) .398f else .355f)
             val lampWidth = wid*(if (vertical) .105f else .205f)
             val lampHeight = if (vertical) .27f else .12f

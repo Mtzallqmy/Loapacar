@@ -16,7 +16,9 @@ enum class VehicleId {
     BARQ,
     SAHIL,
     QAFILA,
-    NIMR
+    NIMR,
+    PRADO_2024,
+    LC79_2024
 }
 
 @Serializable

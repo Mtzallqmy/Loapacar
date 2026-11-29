@@ -17,6 +17,8 @@ import com.masalik.yemen.game.TouchControlMode
 import com.masalik.yemen.game.HudElementId
 import com.masalik.yemen.game.CameraMode
 import com.masalik.yemen.game.HudVisibilityPreset
+import com.masalik.yemen.game.VehicleId
+import com.masalik.yemen.game.TimeOfDayPreset
 import com.masalik.yemen.ui.MasalikGameViewModel
 import kotlin.math.abs
 
@@ -105,7 +107,30 @@ class TouchDriveProbe : Instrumentation() {
                 runOnMainSync { vm.toggleCleanHud() }
                 await { widgetRect("gas_pedal")!=null }
             }
-            runOnMainSync { vm.setCameraMode(CameraMode.COCKPIT) }
+            stage="night street lighting and new fleet"
+            for ((id,name) in listOf(VehicleId.PRADO_2024 to "prado-night",
+                VehicleId.LC79_2024 to "lc79-night")) {
+                runOnMainSync {
+                    vm.unlockVehicle(id)
+                    vm.confirmSelectVehicle(id)
+                    vm.setTimeOfDay(TimeOfDayPreset.NIGHT)
+                    vm.setCameraMode(CameraMode.CINEMATIC_FRONT)
+                    vm.toggleCleanHud()
+                }
+                await { vm.uiState.value.telemetry.vehicleId==id && widgetRect("restore_hud_button")!=null }
+                SystemClock.sleep(1200)
+                val bitmap=captureDisplay()
+                java.io.File(targetContext.filesDir,"$name.png").outputStream().use {
+                    check(bitmap.compress(Bitmap.CompressFormat.PNG,100,it))
+                }
+                bitmap.recycle()
+                runOnMainSync { vm.toggleCleanHud() }
+                await { widgetRect("gas_pedal")!=null }
+            }
+            runOnMainSync {
+                vm.confirmSelectVehicle(VehicleId.MADINA)
+                vm.setCameraMode(CameraMode.COCKPIT)
+            }
             stage="brake"
             start=SystemClock.uptimeMillis()
             val brake=widget("brake_pedal")

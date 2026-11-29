@@ -8,6 +8,10 @@ case "$1" in
         adb exec-out run-as com.masalik.yemen.preview cat files/cabin-pedals.png > journey-captures/cabin-pedals.png
         test -s journey-captures/cabin-passenger.png
         test -s journey-captures/cabin-pedals.png
+        for picture in prado-night lc79-night; do
+            adb exec-out run-as com.masalik.yemen.preview cat "files/$picture.png" > "journey-captures/$picture.png"
+            test -s "journey-captures/$picture.png"
+        done
         ;;
     migration)
         adb install emulator-apks/touch.apk

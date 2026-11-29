@@ -186,7 +186,7 @@ class ShaderLibrary {
             uniform vec3 uHeadlightPos;
             uniform vec3 uHeadlightDir;
             uniform float uHeadlightStrength;
-            uniform vec4 uStreetLamps[4];
+            uniform vec4 uStreetLamps[6];
             uniform int uStreetLampCount;
 
             out vec4 fragColor;
@@ -271,21 +271,22 @@ class ShaderLibrary {
                 // Local light pools from the visible, physically placed street fixtures.
                 vec3 nightWarmLift = vec3(0.0);
                 if (uNightFactor > .1) {
-                    for (int i = 0; i < 4; ++i) {
+                    float dusk = smoothstep(.12, .66, uNightFactor);
+                    for (int i = 0; i < 6; ++i) {
                         if (i >= uStreetLampCount) break;
                         vec4 lamp = uStreetLamps[i];
                         vec3 toLamp = lamp.xyz - vWorldPos;
                         float dist = length(toLamp);
-                        if (dist > .4 && dist < 28.0 && toLamp.y > -.3) {
+                        if (dist > .4 && dist < 34.0 && toLamp.y > -.3) {
                             vec3 dir = toLamp / dist;
                             vec3 lampColor = mix(vec3(1.0,.67,.32), vec3(.77,.90,1.0),lamp.w);
-                            float cone = smoothstep(.22,.57,dir.y);
-                            float attenuation = (1.0-smoothstep(17.0,28.0,dist))/(1.0+.045*dist*dist);
+                            float cone = smoothstep(.13,.46,dir.y);
+                            float attenuation = (1.0-smoothstep(21.0,34.0,dist))/(1.0+.028*dist*dist);
                             float facing = max(.10,dot(N,dir));
                             vec3 halfDir = normalize(dir + V);
                             float highlight = pow(max(dot(N,halfDir),0.0), mix(85.0,12.0,effRough));
-                            nightWarmLift += lampColor * cone * attenuation * uNightFactor *
-                                (albedo*facing*2.8 + highlight*(.16+surfaceWetness)*1.1);
+                            nightWarmLift += lampColor * cone * attenuation * dusk *
+                                (albedo*facing*4.5 + highlight*(.12+surfaceWetness*1.55)*1.4);
                         }
                     }
                 }

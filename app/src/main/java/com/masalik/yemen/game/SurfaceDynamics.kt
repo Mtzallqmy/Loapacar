@@ -23,7 +23,8 @@ data class EngineVoice(val fundamental: Float, val second: Float, val third: Flo
 object EngineVoiceCatalog {
     fun voice(id: VehicleId): EngineVoice = when (id) {
         VehicleId.JABAL, VehicleId.HAFILAT, VehicleId.QAFILA -> EngineVoice(.55f,.16f,.13f,.08f,.08f)
-        VehicleId.SAQR, VehicleId.NIMR, VehicleId.BADIYA -> EngineVoice(.46f,.22f,.17f,.09f,.06f)
+        VehicleId.SAQR, VehicleId.NIMR, VehicleId.BADIYA, VehicleId.LC79_2024 -> EngineVoice(.46f,.22f,.17f,.09f,.06f)
+        VehicleId.PRADO_2024 -> EngineVoice(.43f,.29f,.18f,.07f,.03f)
         VehicleId.BARQ -> EngineVoice(.27f,.31f,.25f,.15f,.02f)
         VehicleId.MADINA, VehicleId.SAHIL -> EngineVoice(.40f,.35f,.18f,.05f,.02f)
         else -> EngineVoice(.51f,.25f,.15f,.06f,.03f)
