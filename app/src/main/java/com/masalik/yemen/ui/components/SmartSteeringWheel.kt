@@ -80,7 +80,8 @@ fun SteeringControlWidget(
     onCalibrateGyro: () -> Unit,
     onShiftUp: () -> Unit = {},
     onShiftDown: () -> Unit = {},
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    showPaddles: Boolean = true
 ) {
     when (controlMode) {
         TouchControlMode.WHEEL -> SmartSteeringWheel(
@@ -92,7 +93,8 @@ fun SteeringControlWidget(
             onSteerChanged = onSteerChanged,
             onShiftUp = onShiftUp,
             onShiftDown = onShiftDown,
-            modifier = modifier
+            modifier = modifier,
+            showPaddles = showPaddles
         )
         TouchControlMode.BUTTONS -> DirectionalSteerButtons(
             scale = scale,
@@ -144,7 +146,8 @@ fun SmartSteeringWheel(
     onSteerChanged: (Float) -> Unit,
     onShiftUp: () -> Unit,
     onShiftDown: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    showPaddles: Boolean = true
 ) {
     val sizeDp = (152f * scale.coerceIn(0.75f, 1.38f)).dp
     var localAngleDeg by remember { mutableFloatStateOf(0f) }
@@ -154,7 +157,7 @@ fun SmartSteeringWheel(
     val haptics = LocalHapticFeedback.current
     val halfLock = (settings.rotationRangeDeg * 0.5f).coerceAtLeast(90f)
     val style = settings.wheelStyle
-    val hasPaddles = style == SteeringWheelStyle.EUROPEAN_LUXURY || style == SteeringWheelStyle.JAPANESE_SPORT
+    val hasPaddles = showPaddles && (style == SteeringWheelStyle.EUROPEAN_LUXURY || style == SteeringWheelStyle.JAPANESE_SPORT)
 
     // Realistic speed-proportional spring auto-centering when the driver releases the wheel
     LaunchedEffect(isGrabbed, settings.autoCenterEnabled, settings.returnRate, style, halfLock) {

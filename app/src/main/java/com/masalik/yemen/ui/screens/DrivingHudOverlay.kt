@@ -57,6 +57,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -87,6 +88,7 @@ import com.masalik.yemen.game.AutomaticShifterState
 import com.masalik.yemen.game.CameraMode
 import com.masalik.yemen.game.HeadlightBeamMode
 import com.masalik.yemen.game.HudWidgetId
+import com.masalik.yemen.game.HudElementId
 import com.masalik.yemen.game.PhotoColorFilter
 import com.masalik.yemen.game.StreetNavigation
 import com.masalik.yemen.game.MapPoint
@@ -126,7 +128,9 @@ fun DrivingHudOverlay(
 ) {
     val t = state.telemetry
     val hud = state.saveState.hudSettings
+    fun show(id: HudElementId) = hud.shows(id)
     val haptics = LocalHapticFeedback.current
+    var visibilityEditorOpen by remember { mutableStateOf(false) }
     var fullDashboard by remember { mutableStateOf(false) }
     var toolsDrawerOpen by remember { mutableStateOf(false) }
     var cameraPickerOpen by remember { mutableStateOf(false) }
@@ -135,6 +139,21 @@ fun DrivingHudOverlay(
     var clutchLevel by remember { mutableFloatStateOf(0f) }
     var brakeLevel by remember { mutableFloatStateOf(0f) }
     var handbrakeOn by remember { mutableStateOf(false) }
+
+    LaunchedEffect(hud.hiddenHudElements,state.cleanCinematicHud,visibilityEditorOpen) {
+        if (visibilityEditorOpen || state.cleanCinematicHud || !show(HudElementId.GAS)) gasLevel=0f
+        if (visibilityEditorOpen || state.cleanCinematicHud || !show(HudElementId.BRAKE)) brakeLevel=0f
+        if (visibilityEditorOpen || state.cleanCinematicHud || !show(HudElementId.CLUTCH)) clutchLevel=0f
+        if (!show(HudElementId.CAMERA)) cameraPickerOpen=false
+        if (!show(HudElementId.TOOLS)) toolsDrawerOpen=false
+        if (!show(HudElementId.DASHBOARD)) fullDashboard=false
+    }
+    LaunchedEffect(t.handbrake) { handbrakeOn=t.handbrake }
+    if(visibilityEditorOpen) {
+        HudVisibilityDialog(hud= hud,onUpdate={ vm.updateHudSettings(it) },
+            onClose={ visibilityEditorOpen=false },
+            onHideAllTemporarily={ visibilityEditorOpen=false; vm.toggleCleanHud() })
+    }
 
     val filterOverlayColor = when (state.photoFilter) {
         PhotoColorFilter.NATURAL -> Color.Transparent
@@ -180,7 +199,7 @@ fun DrivingHudOverlay(
         }
 
         // Speed Radar (ساهر) Strobe White Camera Flash Overlay
-        if (state.radarFlashAlpha > 0.01f) {
+        if (!state.cleanCinematicHud && show(HudElementId.SPEED_RADAR) && state.radarFlashAlpha > 0.01f) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -241,7 +260,7 @@ fun DrivingHudOverlay(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     HudIconPill(Icons.Default.Pause, "إيقاف مؤقت", "hud_pause_button") { vm.setModal(ActiveModal.PAUSE) }
-                    HudTextPill(state.cameraMode.labelAr, Icons.Default.CameraAlt, "hud_camera_button") { cameraPickerOpen = !cameraPickerOpen }
+                    if (show(HudElementId.CAMERA)) HudTextPill(state.cameraMode.labelAr, Icons.Default.CameraAlt, "hud_camera_button") { cameraPickerOpen = !cameraPickerOpen }
 
                     // Optional shortcuts live in the drawer so the road stays visible.
                     val timeIcon = when (state.activeTimePhase) {
@@ -249,7 +268,7 @@ fun DrivingHudOverlay(
                         TimeOfDayPreset.SUNSET, TimeOfDayPreset.DAWN, TimeOfDayPreset.SUNRISE -> Icons.Default.WbTwilight
                         else -> Icons.Default.WbSunny
                     }
-                    if (toolsDrawerOpen) HudTextPill(
+                    if (toolsDrawerOpen && show(HudElementId.CLOCK)) HudTextPill(
                         label = state.activeTimePhase.labelAr,
                         icon = timeIcon,
                         tag = "hud_day_night_button",
@@ -262,7 +281,7 @@ fun DrivingHudOverlay(
                         HeadlightBeamMode.LOW_BEAM -> MasalikAmber
                         HeadlightBeamMode.OFF -> MasalikMuted
                     }
-                    HudIconPill(
+                    if (show(HudElementId.HEADLIGHTS)) HudIconPill(
                         icon = Icons.Default.Highlight,
                         desc = "المصابيح الأمامية: ${t.headlightBeamMode.labelAr}",
                         tag = "hud_headlights_button",
@@ -277,17 +296,20 @@ fun DrivingHudOverlay(
                         tag = "hud_wheel_style_button"
                     ) { vm.cycleSteeringWheelStyle() }
 
-                    HudIconPill(Icons.Default.Autorenew, if (state.autoDriveStatus != null) "إيقاف السائق الآلي" else "تشغيل السائق الآلي",
+                    if (show(HudElementId.AUTO_DRIVE)) HudIconPill(Icons.Default.Autorenew, if (state.autoDriveStatus != null) "إيقاف السائق الآلي" else "تشغيل السائق الآلي",
                         "hud_autodrive_button", active = state.autoDriveStatus != null, activeColor = MasalikEmerald) {
                         vm.toggleAutoDrive()
                     }
-                    HudIconPill(Icons.Default.Map, "خريطة اليمن", "hud_map_button") { vm.setModal(ActiveModal.WORLD_MAP) }
-                    HudIconPill(Icons.Default.Tune, "أدوات المركبة", "hud_tools_button", active = toolsDrawerOpen) { toolsDrawerOpen = !toolsDrawerOpen }
-                    HudIconPill(Icons.Default.VisibilityOff, "إخفاء الواجهة", "hud_clean_button") { vm.toggleCleanHud() }
+                    if (show(HudElementId.WORLD_MAP)) HudIconPill(Icons.Default.Map, "خريطة اليمن", "hud_map_button") { vm.setModal(ActiveModal.WORLD_MAP) }
+                    if (show(HudElementId.TOOLS)) HudIconPill(Icons.Default.Tune, "أدوات المركبة", "hud_tools_button", active = toolsDrawerOpen) { toolsDrawerOpen = !toolsDrawerOpen }
+                    HudIconPill(Icons.Default.Visibility, "تخصيص شاشة القيادة", "hud_visibility_button") {
+                        vm.clearHudMomentaryInputs()
+                        visibilityEditorOpen=true
+                    }
                 }
 
                 // Active Mission Progress Card
-                state.activeMission?.let { mission ->
+                if (show(HudElementId.MISSION_INFO)) state.activeMission?.let { mission ->
                     val progress = state.missionFraction
                     val remainingM = kotlin.math.hypot(state.objectiveM - t.distanceAlongRoadM, state.objectiveLane - t.lateralOffsetM).roundToInt()
                     Column(
@@ -302,7 +324,7 @@ fun DrivingHudOverlay(
                             Text(mission.titleAr, color = MasalikAmberSoft, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                             Text(if (mission.hasAiRival) "${state.missionTimeRemainingSec}ث" else "${(state.missionFraction * 100).toInt()}%", color = MasalikSky, fontFamily = JetBrainsMonoFontFamily, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
-                        state.missionAction?.let { ToolChip(it, true) { vm.operateMissionEquipment() } }
+                        if (show(HudElementId.MISSION_ACTION)) state.missionAction?.let { ToolChip(it, true) { vm.operateMissionEquipment() } }
                         Text(state.objectiveAr, color = MasalikIvory, fontSize = 11.sp)
                         LinearProgressIndicator(
                             progress = { progress },
@@ -320,11 +342,14 @@ fun DrivingHudOverlay(
                         }
                     }
                 }
+                if (!show(HudElementId.MISSION_INFO) && show(HudElementId.MISSION_ACTION)) {
+                    state.missionAction?.let { ToolChip(it,true) { vm.operateMissionEquipment() } }
+                }
             }
 
             // Top Center: Region, Live 24h Clock, Altitude, Traffic Signal & Service Prompts
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Row(
+                if (listOf(HudElementId.REGION,HudElementId.CLOCK,HudElementId.ALTITUDE,HudElementId.FPS).any { show(it) }) Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(14.dp))
                         .background(MasalikObsidian.copy(alpha = 0.84f))
@@ -333,25 +358,22 @@ fun DrivingHudOverlay(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
-                    Text(t.regionNameAr, color = MasalikIvory, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    Text("·", color = MasalikMuted)
-                    Text(state.displayClockStr, color = MasalikAmberSoft, fontFamily = JetBrainsMonoFontFamily, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    Text("·", color = MasalikMuted)
-                    Text("${t.altitudeM.roundToInt()}م", color = MasalikSky, fontFamily = JetBrainsMonoFontFamily, fontSize = 10.sp)
-                    Text("·", color = MasalikMuted)
-                    Text("${state.fps} FPS", color = MasalikEmerald, fontFamily = JetBrainsMonoFontFamily, fontSize = 10.sp)
+                    if (show(HudElementId.REGION)) Text(t.regionNameAr, color = MasalikIvory, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    if (show(HudElementId.CLOCK)) Text(state.displayClockStr, color = MasalikAmberSoft, fontFamily = JetBrainsMonoFontFamily, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    if (show(HudElementId.ALTITUDE)) Text("${t.altitudeM.roundToInt()}م", color = MasalikSky, fontFamily = JetBrainsMonoFontFamily, fontSize = 10.sp)
+                    if (show(HudElementId.FPS)) Text("${state.fps} FPS", color = MasalikEmerald, fontFamily = JetBrainsMonoFontFamily, fontSize = 10.sp)
                 }
 
-                state.autoDriveStatus?.let { driver ->
+                if (show(HudElementId.AUTO_STATUS)) state.autoDriveStatus?.let { driver ->
                     ToolChip("السائق الآلي · ${driver.labelAr}", true) { vm.toggleAutoDrive() }
                 }
-                if (!com.masalik.yemen.game.TerrainDriving.isOnRoad(t.distanceAlongRoadM,t.lateralOffsetM)) {
+                if (show(HudElementId.TERRAIN) && !com.masalik.yemen.game.TerrainDriving.isOnRoad(t.distanceAlongRoadM,t.lateralOffsetM)) {
                     Text("قيادة حرة خارج الطريق · ${t.surface.labelAr}", color=MasalikAmberSoft,
                         fontSize=11.sp, fontWeight=FontWeight.Bold)
                 }
 
                 // Live Traffic Signal & Pedestrian Crosswalk Alert
-                state.nearbySignal?.let { sig ->
+                if (show(HudElementId.TRAFFIC_SIGNAL)) state.nearbySignal?.let { sig ->
                     val sigColor = when (sig.phase) {
                         TrafficSignalPhase.RED -> MasalikCrimson
                         TrafficSignalPhase.YELLOW -> MasalikAmber
@@ -380,7 +402,7 @@ fun DrivingHudOverlay(
                 }
 
                 // Speed Radar (رادار ساهر) Upcoming Speed Limit Sign Alert
-                state.nearbyRadar?.let { rad ->
+                if (show(HudElementId.SPEED_RADAR)) state.nearbyRadar?.let { rad ->
                     val overspeed = t.speedKmh > rad.speedLimitKmh + 4f
                     Row(
                         modifier = Modifier
@@ -417,7 +439,7 @@ fun DrivingHudOverlay(
                 }
 
                 // Red-light traffic violation warning
-                t.trafficViolationWarningAr?.let { warn ->
+                if (show(HudElementId.WARNINGS)) t.trafficViolationWarningAr?.let { warn ->
                     Row(
                         modifier = Modifier
                             .clip(RoundedCornerShape(10.dp))
@@ -432,7 +454,7 @@ fun DrivingHudOverlay(
                 }
 
                 // Service Station Nearby Action Prompt
-                if (t.nearServiceStation != null) {
+                if (show(HudElementId.SERVICE) && t.nearServiceStation != null) {
                     val actionLabel = when (t.nearServiceStation) {
                         "fuel" -> "تعبئة وقود مجانية — ${t.nearServiceStationNameAr}"
                         "workshop" -> "إصلاح وصيانة فورية — ${t.nearServiceStationNameAr}"
@@ -456,7 +478,7 @@ fun DrivingHudOverlay(
             }
 
             // Top Left (RTL End): Expandable GPS Minimap
-            if (hud.showMinimap) {
+            if (show(HudElementId.MINIMAP)) {
                 GpsMinimapCard(
                     distanceM = t.distanceAlongRoadM, lateral = t.lateralOffsetM, heading = t.headingRad,
                     loading = state.deliveryActive,
@@ -468,7 +490,7 @@ fun DrivingHudOverlay(
         }
 
         // ==================== EXPANDABLE VEHICLE & COCKPIT TOOLS DRAWER ====================
-        if (toolsDrawerOpen) {
+        if (toolsDrawerOpen && show(HudElementId.TOOLS)) {
             Column(
                 modifier = Modifier
                     .align(Alignment.CenterStart)
@@ -538,7 +560,7 @@ fun DrivingHudOverlay(
         }
 
         // ==================== DEDICATED CAMERA TOGGLE & VIEW SWITCHER ====================
-        if (cameraPickerOpen) CameraViewSwitcherPanel(
+        if (cameraPickerOpen && show(HudElementId.CAMERA)) CameraViewSwitcherPanel(
             currentMode = state.cameraMode,
             expanded = cameraPickerOpen,
             onQuickToggle = {
@@ -574,7 +596,7 @@ fun DrivingHudOverlay(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             // Tactile Horn Button
-            Box(
+            if (show(HudElementId.HORN)) Box(
                 modifier = Modifier
                     .size(48.dp)
                     .clip(CircleShape)
@@ -598,7 +620,7 @@ fun DrivingHudOverlay(
                 Icon(Icons.Default.Campaign, contentDescription = "البوق", tint = MasalikAmber, modifier = Modifier.size(22.dp))
             }
 
-            SteeringControlWidget(
+            if (show(HudElementId.STEERING)) SteeringControlWidget(
                 controlMode = hud.controlMode,
                 settings = hud.smartWheel,
                 currentWheelDeg = t.steeringWheelAngleDeg,
@@ -608,11 +630,13 @@ fun DrivingHudOverlay(
                 onSteerChanged = { vm.inputSteerNorm = it },
                 onCalibrateGyro = { vm.gyroController.calibrateCenter() },
                 onShiftUp = { vm.manualGearUp() },
-                onShiftDown = { vm.manualGearDown() }
+                onShiftDown = { vm.manualGearDown() },
+                showPaddles = show(HudElementId.SHIFTER)
             )
         }
 
         // Compact by default so the road remains visible on short landscape screens.
+        if (show(HudElementId.DASHBOARD)) {
         if (fullDashboard && state.cameraMode != CameraMode.COCKPIT) {
             RealisticDashboardCluster(telemetry = t,
                 modifier = Modifier.align(Alignment.BottomCenter).clickable { fullDashboard = false })
@@ -631,6 +655,7 @@ fun DrivingHudOverlay(
                 if (state.cameraMode != CameraMode.COCKPIT) Text("اضغط للعدادات", color = MasalikAmber, fontSize = 9.sp)
             }
         }
+        }
 
         // Pedals & Shifter Group (Physically Right by default; swaps when mirrored)
         Row(
@@ -642,8 +667,8 @@ fun DrivingHudOverlay(
         ) {
             val pedalScale = (pedalWidget?.scale ?: hud.buttonScale).coerceIn(0.85f, 1.3f)
 
-            // Progressive Analog Gas Pedal (Vertical slide modulates 28%..100% throttle!)
-            AnalogAluminumPedal(
+            // Progressive Analog Gas Pedal
+            if (show(HudElementId.GAS)) AnalogAluminumPedal(
                 titleAr = "بنزين",
                 codeEn = "GAS",
                 level = gasLevel,
@@ -662,7 +687,7 @@ fun DrivingHudOverlay(
                 }
             )
 
-            if (t.transmissionMode == "manual") {
+            if (show(HudElementId.CLUTCH) && t.transmissionMode == "manual") {
                 AnalogAluminumPedal("كلتش", "CLUTCH", clutchLevel, MasalikSky,
                     (46f * pedalScale).dp, (88f * pedalScale).dp, "clutch_pedal", hud.smartWheel.hapticFeedback) {
                     clutchLevel = it
@@ -670,8 +695,8 @@ fun DrivingHudOverlay(
                 }
             }
 
-            // Progressive Analog Brake Pedal (Vertical slide modulates 30%..100% braking!)
-            AnalogAluminumPedal(
+            // Progressive Analog Brake Pedal
+            if (show(HudElementId.BRAKE)) AnalogAluminumPedal(
                 titleAr = "فرامل",
                 codeEn = "BRAKE",
                 level = brakeLevel,
@@ -691,7 +716,8 @@ fun DrivingHudOverlay(
             )
 
             // P/R/N/D Shifter + Handbrake column
-            Column(verticalArrangement = Arrangement.spacedBy(5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (show(HudElementId.SHIFTER) || show(HudElementId.HANDBRAKE)) Column(verticalArrangement = Arrangement.spacedBy(5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                if (show(HudElementId.SHIFTER)) {
                 if (t.transmissionMode == "auto") {
                     Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                         AutomaticShifterState.entries.forEach { st ->
@@ -719,8 +745,9 @@ fun DrivingHudOverlay(
                         ToolChip("غيار −", false) { vm.manualGearDown() }
                     }
                 }
+                }
 
-                Box(
+                if (show(HudElementId.HANDBRAKE)) Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(10.dp))
                         .background(if (handbrakeOn) MasalikCrimson else MasalikObsidian.copy(alpha = 0.86f))
@@ -740,7 +767,7 @@ fun DrivingHudOverlay(
         }
 
         // Mission Completion / Dialogue Banner
-        state.missionBannerAr?.let { msg ->
+        if (show(HudElementId.MISSION_BANNER)) state.missionBannerAr?.let { msg ->
             Row(
                 modifier = Modifier
                     .align(Alignment.TopCenter)

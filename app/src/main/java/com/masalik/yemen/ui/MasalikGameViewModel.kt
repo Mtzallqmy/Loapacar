@@ -22,6 +22,7 @@ import com.masalik.yemen.game.DrivingTripLog
 import com.masalik.yemen.game.EngineeringTestResult
 import com.masalik.yemen.game.GraphicsQuality
 import com.masalik.yemen.game.HudCustomizationSettings
+import com.masalik.yemen.game.HudElementId
 import com.masalik.yemen.game.LivingWorldSimulation
 import com.masalik.yemen.game.MissionRun
 import com.masalik.yemen.game.MissionDefinition
@@ -960,7 +961,18 @@ class MasalikGameViewModel(application: Application) : AndroidViewModel(applicat
         drivingOrbitYawRad = 0.0f
         drivingOrbitPitchRad = 0.24f
     }
-    fun toggleCleanHud() = _uiState.update { it.copy(cleanCinematicHud = !it.cleanCinematicHud) }
+    @Synchronized fun clearHudMomentaryInputs() {
+        inputThrottle=0f
+        inputBrake=0f
+        inputSteerNorm=0f
+        inputClutch=0f
+        audioEngine.hornActive=false
+    }
+
+    @Synchronized fun toggleCleanHud() {
+        clearHudMomentaryInputs()
+        _uiState.update { it.copy(cleanCinematicHud = !it.cleanCinematicHud) }
+    }
     fun setPhotoFilter(filter: PhotoColorFilter) = _uiState.update { it.copy(photoFilter = filter) }
     fun setPhotoFov(fov: Float) = _uiState.update { it.copy(photoFovDeg = fov.coerceIn(32f, 82f)) }
 
@@ -1249,7 +1261,14 @@ class MasalikGameViewModel(application: Application) : AndroidViewModel(applicat
         commitSave(_uiState.value.saveState.copy(radioSettings = next))
     }
 
-    fun updateHudSettings(hud: HudCustomizationSettings) {
+    @Synchronized fun updateHudSettings(hud: HudCustomizationSettings) {
+        val previous=_uiState.value.saveState.hudSettings
+        if (previous.shows(HudElementId.GAS) && !hud.shows(HudElementId.GAS)) inputThrottle=0f
+        if (previous.shows(HudElementId.BRAKE) && !hud.shows(HudElementId.BRAKE)) inputBrake=0f
+        if (previous.shows(HudElementId.CLUTCH) && !hud.shows(HudElementId.CLUTCH)) inputClutch=0f
+        if (previous.shows(HudElementId.STEERING) && !hud.shows(HudElementId.STEERING)) inputSteerNorm=0f
+        if (previous.shows(HudElementId.HORN) && !hud.shows(HudElementId.HORN)) audioEngine.hornActive=false
+        // A hidden handbrake retains its parked state; restoring its visibility permits release.
         gyroController.sensitivity = hud.tiltSensitivity
         gyroController.inverted = hud.invertTilt
         physics.wheelRotationRangeDeg = hud.smartWheel.rotationRangeDeg

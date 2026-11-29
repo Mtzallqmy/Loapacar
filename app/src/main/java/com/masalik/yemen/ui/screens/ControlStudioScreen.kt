@@ -288,6 +288,7 @@ fun ControlStudioScreen(
                             onUpdateHud(hudSettings.copy(mirrorControls = it))
                         }
                     }
+                    HudVisibilityEditor(hudSettings,onUpdateHud)
                 }
 
                 1 -> {

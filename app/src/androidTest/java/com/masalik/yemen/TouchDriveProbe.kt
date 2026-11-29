@@ -11,6 +11,8 @@ import android.view.MotionEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.lifecycle.ViewModelProvider
 import com.masalik.yemen.game.TouchControlMode
+import com.masalik.yemen.game.HudElementId
+import com.masalik.yemen.game.HudVisibilityPreset
 import com.masalik.yemen.ui.MasalikGameViewModel
 import kotlin.math.abs
 
@@ -35,7 +37,7 @@ class TouchDriveProbe : Instrumentation() {
             lateinit var vm: MasalikGameViewModel
             runOnMainSync { vm=ViewModelProvider(activity)[MasalikGameViewModel::class.java] }
             await { vm.uiState.value.profileReady }
-            runOnMainSync { vm.updateHudSettings(vm.uiState.value.saveState.hudSettings.copy(controlMode=TouchControlMode.BUTTONS)) }
+            runOnMainSync { vm.updateHudSettings(vm.uiState.value.saveState.hudSettings.copy(controlMode=TouchControlMode.BUTTONS).withVisibilityPreset(HudVisibilityPreset.ALL)) }
             await { activity.hasWindowFocus() }
             SystemClock.sleep(850)
             val gas=widget("gas_pedal")
@@ -65,6 +67,20 @@ class TouchDriveProbe : Instrumentation() {
             await { abs(vm.inputSteerNorm)<.01f && vm.inputThrottle>.06f }
             touch(MotionEvent.ACTION_UP,listOf(gas))
             await { vm.inputThrottle==0f }
+            stage="HUD selective visibility"
+            runOnMainSync {
+                vm.updateHudSettings(vm.uiState.value.saveState.hudSettings
+                    .withElement(HudElementId.BRAKE,false).withElement(HudElementId.HORN,false)
+                    .withElement(HudElementId.WORLD_MAP,false))
+            }
+            await { widgetRect("brake_pedal")==null && widgetRect("horn_button")==null &&
+                widgetRect("hud_map_button")==null && widgetRect("gas_pedal")!=null &&
+                widgetRect("steer_right_button")!=null && widgetRect("hud_visibility_button")!=null }
+            runOnMainSync {
+                vm.updateHudSettings(vm.uiState.value.saveState.hudSettings
+                    .withVisibilityPreset(HudVisibilityPreset.ESSENTIAL))
+            }
+            await { widgetRect("brake_pedal")!=null && widgetRect("gas_pedal")!=null }
             stage="brake"
             start=SystemClock.uptimeMillis()
             val brake=widget("brake_pedal")
@@ -73,7 +89,7 @@ class TouchDriveProbe : Instrumentation() {
             stage="clear held brake on background"
             runOnMainSync { activity.moveTaskToBack(true) }
             await { vm.inputBrake==0f && vm.inputThrottle==0f && vm.inputSteerNorm==0f }
-            result.putString("stream","PASS two pointers, independent release, focus loss. Emulator dispatch observation=${dispatchMs}ms, speed=${peak}km/h")
+            result.putString("stream","PASS two pointers, independent release, selective HUD visibility, focus loss. Emulator dispatch observation=${dispatchMs}ms, speed=${peak}km/h")
             finish(Activity.RESULT_OK,result)
         } catch (error:Throwable) {
             result.putString("stream","FAIL during $stage: "+android.util.Log.getStackTraceString(error))
@@ -138,8 +154,7 @@ class TouchDriveProbe : Instrumentation() {
         while (!condition()) { check(SystemClock.uptimeMillis()<end) { "Timed out waiting for driving state" }; SystemClock.sleep(30) }
     }
 
-    private fun widget(id:String): Rect {
-        var rect: Rect?=null
+    private fun widgetRect(id:String): Rect? {
         fun visit(n:AccessibilityNodeInfo?): Rect? {
             if (n==null) return null
             if(n.isVisibleToUser && n.viewIdResourceName?.substringAfterLast('/')==id) {
@@ -149,7 +164,12 @@ class TouchDriveProbe : Instrumentation() {
             for (i in 0 until n.childCount) visit(n.getChild(i))?.let { return it }
             return null
         }
-        await { rect=visit(uiAutomation.rootInActiveWindow); rect!=null }
+        return visit(uiAutomation.rootInActiveWindow)
+    }
+
+    private fun widget(id:String): Rect {
+        var rect: Rect?=null
+        await { rect=widgetRect(id); rect!=null }
         return requireNotNull(rect)
     }
 }

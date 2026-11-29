@@ -275,6 +275,45 @@ data class HudWidgetLayout(
     val visible: Boolean = true
 )
 
+/** Independent visibility preferences; old saves default to showing their original layout. */
+@Serializable
+enum class HudElementId(val labelAr: String, val group: Int) {
+    STEERING("المقود / التوجيه",0),
+    GAS("دواسة البنزين",0),
+    BRAKE("دواسة الفرامل",0),
+    CLUTCH("دواسة الكلتش",0),
+    SHIFTER("ناقل الحركة",0),
+    HANDBRAKE("جلنط اليد",0),
+    HORN("البوق",0),
+    DASHBOARD("العدادات والسرعة",0),
+    CAMERA("اختيار الكاميرا",1),
+    HEADLIGHTS("المصابيح الأمامية",1),
+    AUTO_DRIVE("زر السائق الآلي",1),
+    WORLD_MAP("خريطة اليمن",1),
+    TOOLS("أدوات المركبة",1),
+    MINIMAP("الخريطة المصغرة GPS",1),
+    REAR_MIRROR("المرآة الخلفية الحية",1),
+    REGION("اسم المنطقة",2),
+    CLOCK("الوقت",2),
+    ALTITUDE("الارتفاع",2),
+    FPS("عداد الإطارات FPS",2),
+    AUTO_STATUS("حالة السائق الآلي",2),
+    TERRAIN("حالة الطريق والتضاريس",2),
+    TRAFFIC_SIGNAL("إشارات المرور",2),
+    SPEED_RADAR("تنبيهات الرادار",2),
+    WARNINGS("تحذيرات القيادة",2),
+    SERVICE("أزرار محطات الخدمة",3),
+    MISSION_INFO("تفاصيل المهمة",3),
+    MISSION_ACTION("زر تنفيذ المهمة",3),
+    MISSION_BANNER("رسائل المهمة",3)
+}
+
+enum class HudVisibilityPreset(val labelAr: String, val descriptionAr: String) {
+    ALL("إظهار الكل","كل العدادات والأدوات والتنبيهات"),
+    ESSENTIAL("القيادة الأساسية","الدواسات والمقود والعدادات والمهمات"),
+    CINEMATIC("قيادة سينمائية","أقل عناصر ممكنة مع أدوات القيادة الأساسية")
+}
+
 @Serializable
 data class HudCustomizationSettings(
     val controlMode: TouchControlMode = TouchControlMode.WHEEL,
@@ -293,8 +332,40 @@ data class HudCustomizationSettings(
     val tiltSensitivity: Float = 1.0f,
     val invertTilt: Boolean = false,
     val smartWheel: SmartWheelSettings = SmartWheelSettings(),
-    val widgets: Map<HudWidgetId, HudWidgetLayout> = HudWidgetId.entries.associateWith { HudWidgetLayout() }
-)
+    val widgets: Map<HudWidgetId, HudWidgetLayout> = HudWidgetId.entries.associateWith { HudWidgetLayout() },
+    val hiddenHudElements: Set<HudElementId> = emptySet()
+) {
+    fun shows(id: HudElementId): Boolean = when (id) {
+        HudElementId.MINIMAP -> showMinimap
+        HudElementId.REAR_MIRROR -> rearMirrorEnabled
+        else -> id !in hiddenHudElements
+    }
+
+    fun withElement(id: HudElementId, visible: Boolean): HudCustomizationSettings {
+        val hidden = if (visible) hiddenHudElements - id else hiddenHudElements + id
+        return when (id) {
+            HudElementId.MINIMAP -> copy(showMinimap=visible,hiddenHudElements=hidden-id)
+            HudElementId.REAR_MIRROR -> copy(rearMirrorEnabled=visible,hiddenHudElements=hidden-id)
+            else -> copy(hiddenHudElements=hidden)
+        }
+    }
+
+    fun withVisibilityPreset(preset: HudVisibilityPreset): HudCustomizationSettings {
+        val core = setOf(HudElementId.STEERING,HudElementId.GAS,HudElementId.BRAKE,
+            HudElementId.CLUTCH,HudElementId.SHIFTER,HudElementId.HANDBRAKE,
+            HudElementId.AUTO_DRIVE,HudElementId.MISSION_ACTION)
+        val visible = when (preset) {
+            HudVisibilityPreset.ALL -> HudElementId.entries.toSet()
+            HudVisibilityPreset.ESSENTIAL -> core + setOf(HudElementId.HORN,HudElementId.DASHBOARD,
+                HudElementId.HEADLIGHTS,HudElementId.AUTO_STATUS,HudElementId.WARNINGS,
+                HudElementId.TRAFFIC_SIGNAL,HudElementId.MISSION_INFO,HudElementId.SERVICE,
+                HudElementId.TOOLS,HudElementId.SPEED_RADAR)
+            HudVisibilityPreset.CINEMATIC -> core + HudElementId.DASHBOARD
+        }
+        return copy(hiddenHudElements=HudElementId.entries.toSet()-visible-HudElementId.MINIMAP-HudElementId.REAR_MIRROR,
+            showMinimap=HudElementId.MINIMAP in visible,rearMirrorEnabled=HudElementId.REAR_MIRROR in visible)
+    }
+}
 
 @Serializable
 data class AudioMixerSettings(
