@@ -6,10 +6,25 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-enum class AutoDriveStyle(val labelAr: String, val townKmh: Float, val openKmh: Float) {
+enum class AutoDriveStyle(
+    val labelAr: String,
+    val townKmh: Float,
+    val openKmh: Float,
+    /** Wide modern boulevards inside cities. */
+    val boulevardKmh: Float = townKmh * 1.4f,
+    /** Highland and escarpment roads. */
+    val mountainKmh: Float = openKmh * .6f,
+    /** Comfortable cornering acceleration, m/s^2 (higher = faster through bends). */
+    val lateralAccel: Float = 1.8f,
+    /** Throttle cap, so spirited styles can accelerate with purpose. */
+    val throttleCap: Float = .62f
+) {
     SCENIC("جولة هادئة", 24f, 40f),
     TOURING("سفر", 34f, 58f),
-    MOUNTAIN("طريق جبلي", 20f, 32f)
+    MOUNTAIN("طريق جبلي", 20f, 32f),
+    /** Picks the speed from the street type: slow in lanes, brisk on boulevards, fast on open roads. */
+    AUTO("تلقائي حسب الشارع", 42f, 92f, boulevardKmh = 62f, mountainKmh = 54f, lateralAccel = 2.7f, throttleCap = .85f),
+    FAST("سريع", 52f, 112f, boulevardKmh = 76f, mountainKmh = 66f, lateralAccel = 3.2f, throttleCap = .95f)
 }
 
 enum class AutoDriveStatus(val labelAr: String) {
@@ -81,7 +96,7 @@ internal class AutoDriver {
         val distance = car.distanceAlongRoadM
         val sample = RoadSplineNetwork.sampleAt(distance)
         val speed = car.forwardSpeedMs.coerceAtLeast(0f)
-        val lookAhead = (6f + speed * .66f).coerceIn(6f, 18f)
+        val lookAhead = (6f + speed * .66f).coerceIn(6f, 30f)
         val here = MapPoint(distance,car.lateralOffsetM)
         val guide = route?.guide(here,lookAhead)
         // Aim further along the lane when approaching from the shoulder. A target
@@ -160,10 +175,24 @@ internal class AutoDriver {
             else -> 1f
         }
         val turn = maxOf(abs(sample.curvatureRadPerM), abs(lead.curvatureRadPerM), .001f)
-        var target = minOf(
-            (if (sample.isUrbanStreet) style.townKmh else style.openKmh) / 3.6f * sqrt(grip),
-            sqrt(1.8f * grip / turn)
+        fun roadKmh(road: RoadSample): Float = when {
+            road.isModernBoulevard -> style.boulevardKmh
+            road.isUrbanStreet -> style.townKmh
+            road.regionId == RegionId.TAIZ_HIGHLANDS || road.regionId == RegionId.IBB_GREEN_PEAKS ||
+                road.regionId == RegionId.WADI_RAYHAN || road.regionId == RegionId.NAQIL_SAHAB ||
+                road.regionId == RegionId.SANAA_HIGHLANDS -> style.mountainKmh
+            else -> style.openKmh
+        } * when (road.surface) {
+            SurfaceType.ASPHALT -> 1f
+            SurfaceType.DIRT, SurfaceType.GRAVEL -> .88f
+            SurfaceType.ROCK -> .8f
+            SurfaceType.SAND, SurfaceType.MUD -> .78f
+        }
+        fun roadTargetMs(road: RoadSample, curvature: Float): Float = minOf(
+            roadKmh(road) / 3.6f * sqrt(grip),
+            sqrt(style.lateralAccel * grip / maxOf(abs(curvature), .001f))
         )
+        var target = roadTargetMs(sample, turn).let { minOf(it, roadTargetMs(lead, turn)) }
         if (needsRecovery || guide?.tight == true || abs(turnError) > .45f) target=minOf(target,if (offRoad) 3.4f else 2.6f)
         if (sample.gradePct*direction < -3.5f) target *= .78f
         val brakeRate = (1.6f + grip) * car.brakeEffectiveness
@@ -182,6 +211,21 @@ internal class AutoDriver {
             }
         }
 
+        // Look down the road for slower sections (bends, town entrances, rough surface)
+        // and start easing off early enough to arrive at their speed.
+        if (!needsRecovery && direction > 0f && speed > 4f) {
+            val comfortDecel = minOf(brakeRate, 3.2f) * .8f
+            val horizon = (speed * speed / (2f * comfortDecel) + 20f).coerceAtMost(220f)
+            var ahead = 12f
+            while (ahead <= horizon) {
+                val d = (distance + ahead).coerceAtMost(RoadSplineNetwork.TOTAL_ROAD_LENGTH_M - 5f)
+                val road = RoadSplineNetwork.sampleAt(d)
+                val vAhead = roadTargetMs(road, road.curvatureRadPerM)
+                val allowed = sqrt(vAhead * vAhead + 2f * comfortDecel * ahead)
+                if (allowed < target) target = allowed
+                ahead += 12f
+            }
+        }
         if (guide != null && stopAtGoal) {
             limit(guide.remaining-.55f,0f,AutoDriveStatus.ARRIVING)
             if (route!!.goal.distance(MapPoint(distance,car.lateralOffsetM)) < 1.1f)
@@ -220,7 +264,7 @@ internal class AutoDriver {
             ControlInputs(
                 throttle = if (needsRecovery && target > .5f && speed < 1f)
                     (error * .30f + .15f).coerceIn(0f,.85f)
-                    else (error * .24f).coerceIn(0f,.62f),
+                    else (error * .24f).coerceIn(0f,style.throttleCap),
                 brake = ((-error - .18f) * .33f).coerceIn(0f, .90f),
                 steer = steering
             )

@@ -72,4 +72,25 @@ class AutoDriverTest {
         assertEquals(0f,command.pedals.throttle,0f)
         assertTrue(command.pedals.brake > .5f)
     }
+
+    private fun topSpeedKmh(style: AutoDriveStyle, startM: Float, seconds: Int): Float {
+        val c = VehiclePhysicsEngine()
+        val w = LivingWorldSimulation().apply { trafficVehicles.clear(); pedestrians.clear() }
+        val d = AutoDriver()
+        c.resetToRoad(startM, 2.65f)
+        var top = 0f
+        repeat(seconds * 60) {
+            val cmd = d.step(c, w, style)
+            c.step(1f / 60f, cmd.pedals, null)
+            top = maxOf(top, c.forwardSpeedMs * 3.6f)
+        }
+        return top
+    }
+
+    @Test fun autoStyleDrivesFasterThanTheCalmStyleOnOpenRoad() {
+        val calm = topSpeedKmh(AutoDriveStyle.SCENIC, 20500f, 45)
+        val auto = topSpeedKmh(AutoDriveStyle.AUTO, 20500f, 45)
+        assertTrue("auto $auto vs calm $calm", auto > calm + 8f)
+        assertTrue("auto must stay finite and sane: $auto", auto in 5f..140f)
+    }
 }

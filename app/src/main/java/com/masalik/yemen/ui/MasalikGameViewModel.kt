@@ -79,7 +79,7 @@ data class MasalikUiState(
     val activeMission: MissionDefinition? = null,
     val deliveryActive: Boolean = false,
     val destination: DriveDestination? = null,
-    val autoDriveStyle: AutoDriveStyle = AutoDriveStyle.SCENIC,
+    val autoDriveStyle: AutoDriveStyle = AutoDriveStyle.AUTO,
     val autoDriveStatus: AutoDriveStatus? = null,
     val missionTimeRemainingSec: Int = 0,
     val missionAction: String? = null,
