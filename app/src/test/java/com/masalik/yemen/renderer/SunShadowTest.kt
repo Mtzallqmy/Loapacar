@@ -22,3 +22,17 @@ class SunShadowTest {
         assertEquals(0f to 0f, sunShadowShift(Float.NaN, .5f, 0f))
     }
 }
+
+class VignetteStrengthTest {
+    @Test fun growsWithSpeedAndNightAndIsBounded() {
+        val slow = vignetteStrength(0f, 0f, true)
+        val fast = vignetteStrength(160f, 0f, true)
+        val night = vignetteStrength(160f, 1f, true)
+        assertTrue(slow in .1f..fast); assertTrue(fast < night); assertTrue(night <= .5f)
+    }
+
+    @Test fun offOnLowQualityOrBadInput() {
+        assertEquals(0f, vignetteStrength(100f, 0f, false), 0f)
+        assertEquals(0f, vignetteStrength(Float.NaN, 0f, true), 0f)
+    }
+}

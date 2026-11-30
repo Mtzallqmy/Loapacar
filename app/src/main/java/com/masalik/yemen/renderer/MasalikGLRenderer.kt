@@ -318,6 +318,7 @@ class MasalikGLRenderer(
         Matrix.multiplyMM(vpMatrix, 0, projMatrix, 0, viewMatrix, 0)
 
         renderWorldScenePass(snap, atmo, centerDist, isMirrorPass = false)
+        if (!snap.isLobbyOrGarage && !snap.garageInterior) drawVignette(vignetteStrength(t.speedKmh, atmo.nightFactor, snap.graphicsQuality != com.masalik.yemen.game.GraphicsQuality.LOW))
 
         // Composite Live Chrome-Framed Rear-View Mirror HUD directly on top of the 3D scene
         if (showLiveMirror && !snap.cameraMode.isCabinView) {
@@ -464,6 +465,24 @@ class MasalikGLRenderer(
         GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 6)
         GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, 0)
         GLES30.glDepthMask(true)
+    }
+
+    private fun drawVignette(strength: Float) {
+        if (strength <= .005f) return
+        GLES30.glDisable(GLES30.GL_DEPTH_TEST)
+        GLES30.glDepthMask(false)
+        GLES30.glEnable(GLES30.GL_BLEND)
+        GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA)
+        GLES30.glUseProgram(shaders.vignetteProgram)
+        GLES30.glUniform1f(shaders.uVignetteStrength, strength)
+        GLES30.glUniform1f(shaders.uVignetteAspect, aspectRatio)
+        GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, skyVboId)
+        GLES30.glEnableVertexAttribArray(0)
+        GLES30.glVertexAttribPointer(0, 2, GLES30.GL_FLOAT, false, 0, 0)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 6)
+        GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, 0)
+        GLES30.glDepthMask(true)
+        GLES30.glEnable(GLES30.GL_DEPTH_TEST)
     }
 
     private fun updateCameraMatrix(snap: RenderFrameSnapshot, dt: Float) {
@@ -2955,4 +2974,11 @@ internal fun sunShadowShift(sunX: Float, sunY: Float, sunZ: Float): Pair<Float, 
     val up = sunY.coerceAtLeast(.18f)
     val k = .75f / up
     return (-sunX * k).coerceIn(-1.6f, 1.6f) to (-sunZ * k).coerceIn(-1.6f, 1.6f)
+}
+
+/** Vignette opacity: a light baseline, deeper with speed (focus narrows) and at night. Zero when effects are off. */
+internal fun vignetteStrength(speedKmh: Float, nightFactor: Float, enabled: Boolean): Float {
+    if (!enabled || !speedKmh.isFinite() || !nightFactor.isFinite()) return 0f
+    val speed = (speedKmh / 160f).coerceIn(0f, 1f)
+    return (.16f + .24f * speed + .08f * nightFactor.coerceIn(0f, 1f)).coerceIn(0f, .5f)
 }

@@ -63,6 +63,8 @@ class VehiclePhysicsEngine {
     var wheelRotationRad: Float = 0f
         private set
 
+    private val pitchSpring = ChassisAttitude()
+    private val rollSpring = ChassisAttitude()
     var chassisPitchRad: Float = 0f
         private set
     var chassisRollRad: Float = 0f
@@ -180,6 +182,7 @@ class VehiclePhysicsEngine {
         currentFrontSteerRad = 0f
         chassisPitchRad = 0f
         chassisRollRad = 0f
+        pitchSpring.reset(); rollSpring.reset()
         autoShifter = AutomaticShifterState.D
         manualGearIndex = 1
         syncWorldPosition()
@@ -619,8 +622,8 @@ class VehiclePhysicsEngine {
         val contact = suspension.contacts
         val targetPitch = (-kotlin.math.atan(contact.along / spec.wheelbaseM) - accelMs2 * 0.0095f / suspMult).coerceIn(-0.095f, 0.095f)
         val targetRoll = (kotlin.math.atan(contact.across / spec.trackWidthM) - cornerLatG * 0.0135f / suspMult + sample.bankAngleRad * 0.45f).coerceIn(-0.135f, 0.135f)
-        chassisPitchRad += (targetPitch - chassisPitchRad) * (dt * 7.5f).coerceAtMost(1f)
-        chassisRollRad += (targetRoll - chassisRollRad) * (dt * 7.5f).coerceAtMost(1f)
+        chassisPitchRad = pitchSpring.step(dt, targetPitch, .105f)
+        chassisRollRad = rollSpring.step(dt, targetRoll, .145f)
 
         suspensionBounceM = suspension.heave
 

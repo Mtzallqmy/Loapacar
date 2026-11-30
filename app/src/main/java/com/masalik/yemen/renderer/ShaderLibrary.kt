@@ -8,6 +8,9 @@ class ShaderLibrary {
     val worldProgram: Int
     val skyProgram: Int
     val mirrorProgram: Int
+    val vignetteProgram: Int
+    val uVignetteStrength: Int
+    val uVignetteAspect: Int
 
     // World shader uniform locations
     val uMvpMatrix: Int
@@ -57,6 +60,9 @@ class ShaderLibrary {
         worldProgram = buildProgram(WORLD_VERT, WORLD_FRAG)
         skyProgram = buildProgram(SKY_VERT, SKY_FRAG)
         mirrorProgram = buildProgram(MIRROR_VERT, MIRROR_FRAG)
+        vignetteProgram = buildProgram(VIGNETTE_VERT, VIGNETTE_FRAG)
+        uVignetteStrength = GLES30.glGetUniformLocation(vignetteProgram, "uStrength")
+        uVignetteAspect = GLES30.glGetUniformLocation(vignetteProgram, "uAspect")
 
         uMvpMatrix = GLES30.glGetUniformLocation(worldProgram, "uMvpMatrix")
         uModelMatrix = GLES30.glGetUniformLocation(worldProgram, "uModelMatrix")
@@ -376,6 +382,27 @@ class ShaderLibrary {
                 vec3 rock = mix(uHorizonColor,vec3(.16,.16,.18)*(1.0-.64*uNightFactor),.59);
                 col = mix(col,rock,1.0-smoothstep(nearRidge-.001,nearRidge+.001,elevation));
                 fragColor = vec4(col, 1.0);
+            }
+        """
+
+        private const val VIGNETTE_VERT = """#version 300 es
+            layout(location = 0) in vec2 aPos;
+            out vec2 vP;
+            void main() { vP = aPos; gl_Position = vec4(aPos, 0.0, 1.0); }
+        """
+
+        /** Soft lens vignette: darkens only the far corners, strength driven by speed and night. */
+        private const val VIGNETTE_FRAG = """#version 300 es
+            precision mediump float;
+            in vec2 vP;
+            uniform float uStrength;
+            uniform float uAspect;
+            out vec4 fragColor;
+            void main() {
+                vec2 q = vec2(vP.x * min(uAspect, 1.8) / 1.8, vP.y);
+                float r = dot(q, q);
+                float v = smoothstep(0.55, 1.55, r);
+                fragColor = vec4(0.0, 0.0, 0.0, v * uStrength);
             }
         """
 
