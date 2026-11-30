@@ -29,7 +29,7 @@ jobs:
           PREVIEW_KS_PASS: ${{ secrets.LOAPACAR_PREVIEW_KS_PASS }}
         run: |
           set -euo pipefail
-          if [ "${GITHUB_REF_NAME}" = "feat/sayyarati-6-living-yemen" ]; then
+          if [ "${GITHUB_REF_NAME}" = "feat/sayyarati-6-living-yemen" ] || [ "${GITHUB_REF_NAME}" = "feat/sayyarati-6.1-leap" ]; then
             test -n "$PREVIEW_KS_B64" && test -n "$PREVIEW_KS_PASS" || { echo "Missing stable preview signer; refusing incompatible publication"; exit 1; }
             umask 077
             printf '%s' "$PREVIEW_KS_B64" | base64 --decode > "$RUNNER_TEMP/mycar-ci.p12"
@@ -68,7 +68,7 @@ jobs:
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$apk" > app/build/outputs/apk/journeys/signing.txt
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" > app/build/outputs/apk/journeys/package.txt
           sha256sum "$apk" > app/build/outputs/apk/journeys/SHA256SUMS
-          if [ "${GITHUB_REF_NAME}" = "feat/sayyarati-6-living-yemen" ]; then
+          if [ "${GITHUB_REF_NAME}" = "feat/sayyarati-6-living-yemen" ] || [ "${GITHUB_REF_NAME}" = "feat/sayyarati-6.1-leap" ]; then
             grep -F 'Signer #1 certificate SHA-256 digest: cc84f2843ac1de0e95db0278c2f2a54a94b0beb7d464bff563e581503b2c1aae' app/build/outputs/apk/journeys/signing.txt
             grep -F 'Verified using v2 scheme (APK Signature Scheme v2): true' app/build/outputs/apk/journeys/signing.txt
             grep -F "package: name='com.masalik.yemen.world' versionCode='22'" app/build/outputs/apk/journeys/package.txt

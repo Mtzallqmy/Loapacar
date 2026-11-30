@@ -41,9 +41,9 @@ class LivingYemenTest {
     }
 
     @Test fun newStarterAndExpandedFleetHaveUniqueCalibration() {
-        assertEquals(15,LivingFleet.specs.size)
-        assertEquals(15,LivingFleet.specs.map { listOf(it.bodyLengthM,it.bodyWidthM,it.bodyHeightM,it.wheelbaseM) }.toSet().size)
-        assertEquals(15,LivingFleet.specs.map { Powertrain.forVehicle(it.id) }.toSet().size)
+        assertEquals(18,LivingFleet.specs.size)
+        assertEquals(18,LivingFleet.specs.map { listOf(it.bodyLengthM,it.bodyWidthM,it.bodyHeightM,it.wheelbaseM) }.toSet().size)
+        assertEquals(18,LivingFleet.specs.map { Powertrain.forVehicle(it.id) }.toSet().size)
     }
 
     @Test fun trafficPlacementHasNoEndpointPileups() {
