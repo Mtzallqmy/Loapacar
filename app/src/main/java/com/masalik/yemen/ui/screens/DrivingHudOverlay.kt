@@ -70,6 +70,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -1030,7 +1031,8 @@ private fun GpsMinimapCard(distanceM: Float, lateral: Float, heading: Float, tar
             fontSize = 9.sp,
             fontWeight = FontWeight.Bold
         )
-        Canvas(modifier = Modifier.fillMaxSize()) {
+        // Fill only the space under the GPS label (weight), so the route no longer draws over the text.
+        Canvas(modifier = Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
             val w = size.width
             val h = size.height
             val centerSample = RoadSplineNetwork.sampleAt(distanceM)

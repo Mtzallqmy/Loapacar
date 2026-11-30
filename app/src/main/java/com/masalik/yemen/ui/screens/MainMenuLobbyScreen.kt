@@ -236,33 +236,42 @@ fun MainMenuLobbyScreen(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.Top
         ) {
-            Text(
-                "SAYYARATI 6.0   /   LIVING YEMEN",
-                color = MasalikAmber,
-                fontFamily = JetBrainsMonoFontFamily,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                "سيارتي",
-                fontSize = 38.sp,
-                lineHeight = 44.sp,
-                fontWeight = FontWeight.Black,
-                color = MasalikIvory
-            )
-            Text(
-                "عالم اليمن النابض بالحياة",
-                color = MasalikAmberSoft,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold
-            )
-            Spacer(Modifier.height(5.dp))
-            Text(
-                "مدن وأسواق متغيرة مع ساعات اليوم، ومقصورة قيادة ثلاثية الأبعاد. استكشف اليمن المستوحى من الواقع.",
-                color = MasalikMuted,
-                fontSize = 11.sp,
-                lineHeight = 16.sp
-            )
+            // Dark scrim so the title block stays readable over bright city scenes.
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(MasalikObsidian.copy(alpha = 0.58f))
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+            ) {
+                Text(
+                    "SAYYARATI 6.0   /   LIVING YEMEN",
+                    color = MasalikAmber,
+                    fontFamily = JetBrainsMonoFontFamily,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    "سيارتي",
+                    fontSize = 38.sp,
+                    lineHeight = 44.sp,
+                    fontWeight = FontWeight.Black,
+                    color = MasalikIvory
+                )
+                Text(
+                    "عالم اليمن النابض بالحياة",
+                    color = MasalikAmberSoft,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(5.dp))
+                Text(
+                    "مدن وأسواق متغيرة مع ساعات اليوم، ومقصورة قيادة ثلاثية الأبعاد. استكشف اليمن المستوحى من الواقع.",
+                    color = MasalikIvory.copy(alpha = .86f),
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp
+                )
+            }
 
             Spacer(Modifier.height(9.dp))
 
