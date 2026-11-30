@@ -303,7 +303,10 @@ class ShaderLibrary {
                 // Exponential squared atmospheric fog (cleaner near-field visibility)
                 float dist = length(uCameraPos - vWorldPos);
                 float fogFactor = clamp(exp(-pow(max(dist - 18.0, 0.0) * uFogDensity, 1.55)), 0.0, 1.0);
-                vec3 finalCol = mix(uFogColor, vibrant, fogFactor);
+                // Sun in-scattering: distant haze glows warmly toward the sun, like dusty desert air.
+                float toSun = pow(max(dot(-V, L), 0.0), 7.0);
+                vec3 hazeCol = uFogColor + uSunColor * toSun * 0.26 * (1.0 - uNightFactor);
+                vec3 finalCol = mix(hazeCol, vibrant, fogFactor);
 
                 fragColor = vec4(finalCol, alpha);
             }
