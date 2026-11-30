@@ -37,12 +37,13 @@ def find_label(label, click=False):
 def capture(name):
     (out / f"{name}.png").write_bytes(adb("exec-out","screencap","-p"))
 
-def cockpit(slug, vehicle, weather, city, night=False, quality="LOW"):
+def cockpit(slug, vehicle, weather, city, night=False, quality="LOW", camera=None):
     adb("shell","pm","clear",package)
     adb("shell","am","start","-W","-n",package+"/com.masalik.yemen.MainActivity",
         "--ez","masalik_test_cockpit","true","--es","masalik_test_vehicle",vehicle,
         "--es","masalik_test_city",city,"--es","masalik_test_weather",weather,
-        "--ez","masalik_test_night",str(night).lower(),"--es","masalik_test_graphics",quality)
+        "--ez","masalik_test_night",str(night).lower(),"--es","masalik_test_graphics",quality,
+        *(["--es","masalik_test_camera",camera] if camera else []))
     find_label("أدوات المركبة")
     if weather == "HEAVY_RAIN":
         find_label("أدوات المركبة",click=True)
@@ -77,6 +78,7 @@ try:
     print("Activated and released the automatic driver from the driving HUD",flush=True)
     cockpit("cockpit-tourer-night","SHAHIQ","CLEAR","city_taiz_sabir",night=True,quality="MEDIUM")
     cockpit("cockpit-taiz-day","SHAHIQ","CLEAR","city_taiz_sabir",quality="MEDIUM")
+    cockpit("taiz-park-chase-far","SHAHIQ","CLEAR","city_taiz_sabir",quality="MEDIUM",camera="CHASE_FAR")
     cockpit("cockpit-pickup-rain","SAQR","HEAVY_RAIN","city_ibb_green")
     cockpit("cockpit-sedan","MADINA","CLEAR","city_sanaa_old")
     for slug, place, objective in [
