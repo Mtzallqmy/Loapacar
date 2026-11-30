@@ -8,7 +8,7 @@ import org.junit.Test
 class ExpansionIntegrityTest {
     @Test fun everyVehicleHasUniqueSpecAndDefaults() {
         val fleet = VehicleFleetCatalog.ALL_VEHICLES
-        assertEquals(34, fleet.size)
+        assertEquals(37, fleet.size)
         assertEquals(VehicleId.entries.toSet(), fleet.map { it.id }.toSet())
         assertEquals(fleet.size, fleet.map { it.id }.distinct().size)
         fleet.forEach {

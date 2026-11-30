@@ -77,7 +77,16 @@ internal object LivingFleet {
             Tune(34500f,.61f,598f,33f,4.72f,.49f,1.09f,.37f,177f),DrivetrainMode.TWO_WD,"#7C8C9B",16800,5.24f,3.29f,2.19f,1.55f,1.16f,.88f),
         make(VehicleId.AMANA_BUS,"حافلة الأمانة","حافلة مدينة لنقل الركاب على الخطوط المحلية",Body.BUS,
             Size(7.12f,2.33f,2.89f,4.05f,2.03f,.46f),Motor(235,690f,5410f,2350f,170f,.79f,680f,4100f,32f),
-            Tune(36600f,.57f,620f,32f,4.62f,.52f,1.12f,.40f,164f),DrivetrainMode.TWO_WD,"#DAE0D3",18400,5.08f,3.09f,2.04f,1.48f,1.10f,.84f)
+            Tune(36600f,.57f,620f,32f,4.62f,.52f,1.12f,.40f,164f),DrivetrainMode.TWO_WD,"#DAE0D3",18400,5.08f,3.09f,2.04f,1.48f,1.10f,.84f),
+        make(VehicleId.RIM_COUPE,"الريم كوبيه","سيدان رياضية منخفضة بثماني سرعات وانطلاقة قوية",Body.SEDAN,
+            Size(4.72f,1.87f,1.36f,2.78f,1.60f,.335f),Motor(285,380f,1585f,300f,58f,.44f,780f,7000f,56f),
+            Tune(19800f,.27f,246f,36f,3.58f,.56f,.44f,.66f,66f),DrivetrainMode.TWO_WD,"#B3262F",11800,4.71f,3.14f,2.11f,1.67f,1.29f,1f,.84f,.69f),
+        make(VehicleId.AFAQ_CROSS,"الأفق كروس","كروس أوفر حديثة فاخرة بدفع كلي دائم وتسع سرعات",Body.CROSSOVER,
+            Size(4.76f,1.92f,1.68f,2.85f,1.64f,.365f),Motor(248,370f,1920f,500f,68f,.42f,760f,6300f,52f),
+            Tune(20400f,.31f,300f,37f,3.64f,.55f,.66f,.55f,88f),DrivetrainMode.AWD,"#E6E4DF",9800,4.69f,3.04f,2.07f,1.59f,1.21f,1f,.82f,.70f,.58f),
+        make(VehicleId.RIDGE_DESERT,"ريدج الصحراء","بيك أب غمارتين مجهز للكثبان بقفل تفاضلي ومسار عريض",Body.DOUBLE_CAB,
+            Size(5.33f,2.02f,1.92f,3.22f,1.72f,.42f),Motor(272,600f,2410f,980f,90f,.55f,735f,4700f,38f),
+            Tune(21800f,.46f,372f,35f,3.73f,.54f,.84f,.45f,126f),DrivetrainMode.FOUR_H,"#C9A56A",10400,4.45f,2.74f,1.80f,1.26f,.95f,.76f,.62f)
     )
     private val byId = entries.associateBy { it.spec.id }
     val specs get() = entries.map { it.spec }
