@@ -76,6 +76,7 @@ try:
     find_label("تشغيل السائق الآلي")
     print("Activated and released the automatic driver from the driving HUD",flush=True)
     cockpit("cockpit-tourer-night","SHAHIQ","CLEAR","city_taiz_sabir",night=True,quality="MEDIUM")
+    cockpit("cockpit-taiz-day","SHAHIQ","CLEAR","city_taiz_sabir",quality="MEDIUM")
     cockpit("cockpit-pickup-rain","SAQR","HEAVY_RAIN","city_ibb_green")
     cockpit("cockpit-sedan","MADINA","CLEAR","city_sanaa_old")
     for slug, place, objective in [
