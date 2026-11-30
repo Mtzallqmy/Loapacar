@@ -59,6 +59,7 @@ object TerrainDriving {
         val hash = (baseHash xor (dInt * if (side > 0) 257 else 149)) and 0x7fffffff
         val width = CityArchitectureCatalog.profile(s.regionId).buildingWidthM + hash % 4
         val lane = side * (s.widthM * .5f + 3.9f + width * .52f)
+        if (TaizBoulevard.parkClearsBuilding(d,side)) return null
         if (SabirRoad.overlaps(d,lane,width*.5f+3f) || RegionalRoads.overlaps(d,lane,width*.5f+3f)) return null
         return Building(d,lane,width,12f+hash%6,hash)
     }
@@ -77,6 +78,7 @@ object TerrainDriving {
         val s = RoadSplineNetwork.sampleAt(d)
         if (s.hasTunnel && abs(lane) > s.widthM*.5f - radius) return true
         if (!s.isUrbanStreet && abs(lane) < 35f) return false
+        if (s.isUrbanStreet && TaizBoulevard.blocks(d,lane,radius,s.widthM)) return true
         val start = (floor((d-22f)/22f).toInt()*22).coerceAtLeast(22)
         for (di in start..(start+66) step 22) for (b in buildings[di].orEmpty()) {
             val side = if (b.lane>0f) 1 else -1

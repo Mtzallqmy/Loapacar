@@ -291,6 +291,25 @@ class LivingWorldSimulation {
             }
         }
 
+        // 1b. Zebra-crossing walkers on the Taiz main street (no signal: they wait for a gap in traffic).
+        for ((zi, zebra) in TaizBoulevard.zebras.withIndex()) for (k in 0..1) {
+            val side = if (k == 0) -1 else 1
+            val sample = RoadSplineNetwork.sampleAt(zebra.d)
+            val acc = accents[(zi * 2 + k) % accents.size]
+            pedestrians.add(
+                PedestrianAgent(
+                    id = nextId++, anchorDistanceM = zebra.d,
+                    distanceM = zebra.d + (if (k == 0) -0.7f else 0.7f),
+                    lateralOffsetM = side * (sample.widthM * 0.5f + 1.35f),
+                    isCrosswalkPedestrian = true, intersectionId = "zebra_taiz_$zi",
+                    sideSign = side, walkDir = -side, walkSpeedMs = 1.35f,
+                    style = styles[(zi + k + 1) % styles.size],
+                    accentR = acc.first, accentG = acc.second, accentB = acc.third,
+                    walkPhaseRad = zi * 1.7f + k
+                )
+            )
+        }
+
         // 2. Sidewalk residents strolling through every Yemeni city hub & village market
         for ((hubIdx, hub) in RoadSplineNetwork.YEMEN_CITY_HUBS.withIndex()) {
             val countForHub = if (hub.id in listOf("city_taiz_sabir", "city_sanaa_old", "city_shibam_hadramout", "city_aden_mokha_coast")) 22 else 14
@@ -468,11 +487,13 @@ class LivingWorldSimulation {
                 val sig = trafficSignals.firstOrNull { it.def.id == ped.intersectionId }
                 val playerVeryClose = abs(ped.distanceM - playerDistanceM) < 9f && abs(playerSpeedMs) > 4f
                 val onRoad = abs(ped.lateralOffsetM) < halfRoad + 1.40f && ped.crossingCycle>=0
-                val cycle = ((elapsedSec+(sig?.def?.cycleOffsetSec ?: 0f))/26f).toInt()
+                val zebra = ped.intersectionId?.startsWith("zebra_") == true
+                val cycle = if (zebra) ((elapsedSec + ped.id * 5f) / 22f).toInt()
+                    else ((elapsedSec+(sig?.def?.cycleOffsetSec ?: 0f))/26f).toInt()
                 val trafficTooClose = trafficVehicles.any { abs(it.distanceM-ped.distanceM)<10f && it.speedMs>2f }
                 // Complete a crossing even if the light changes. Start only once
                 // per red phase, so pedestrians cannot reverse endlessly on the road.
-                val canCross = sig?.pedestriansCrossing == true && cycle!=ped.crossingCycle && !playerVeryClose && !trafficTooClose
+                val canCross = (zebra || sig?.pedestriansCrossing == true) && cycle!=ped.crossingCycle && !playerVeryClose && !trafficTooClose
                 ped.visible = true
                 if (canCross && !onRoad) ped.crossingCycle=cycle
 
