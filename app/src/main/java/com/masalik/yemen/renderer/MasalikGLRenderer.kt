@@ -67,6 +67,9 @@ class MasalikGLRenderer(
     }
     private var firstFrameReported = false
     private var frameQuality = com.masalik.yemen.game.GraphicsQuality.HIGH
+    /** Ground-plane offset (metres) of a car's shadow centre, away from the sun. Updated each scene pass. */
+    private var sunShadowShiftX = 0f
+    private var sunShadowShiftZ = 0f
 
     data class RenderFrameSnapshot(
         val graphicsQuality: com.masalik.yemen.game.GraphicsQuality = com.masalik.yemen.game.GraphicsQuality.HIGH,
@@ -336,6 +339,7 @@ class MasalikGLRenderer(
         drawSkyBackdrop(atmo, t.regionId)
         GLES30.glUseProgram(shaders.worldProgram)
         GLES30.glUniform3f(shaders.uSunDir, atmo.sunDirX, atmo.sunDirY, atmo.sunDirZ)
+        sunShadowShift(atmo.sunDirX, atmo.sunDirY, atmo.sunDirZ).let { sunShadowShiftX = it.first; sunShadowShiftZ = it.second }
         GLES30.glUniform3f(shaders.uSunColor, atmo.sunR, atmo.sunG, atmo.sunB)
         GLES30.glUniform1f(shaders.uSunIntensity, atmo.sunIntensity)
         GLES30.glUniform1f(shaders.uAmbientIntensity, atmo.ambientIntensity)
@@ -2823,7 +2827,8 @@ class MasalikGLRenderer(
     private fun drawContactShadow(x: Float, y: Float, z: Float, headingRad: Float, sx: Float, sz: Float) {
         GLES30.glDepthMask(false)
         Matrix.setIdentityM(modelMatrix, 0)
-        Matrix.translateM(modelMatrix, 0, x, y, z)
+        // The shadow slides away from the sun, so cars read as lit from the actual sun direction.
+        Matrix.translateM(modelMatrix, 0, x + sunShadowShiftX, y, z + sunShadowShiftZ)
         Matrix.rotateM(modelMatrix, 0, headingRad * 180f / PI.toFloat(), 0f, 1f, 0f)
         Matrix.scaleM(modelMatrix, 0, sx, 1f, sz)
         drawMeshWithCurrentMatrix(quadMesh, 1f, 1f, 1f, textures.contactShadowTex, 1f, 1f, 1f, 0f, 0f, 0f, 0f, 1f, alpha = 0.85f)
@@ -2942,4 +2947,12 @@ class MasalikGLRenderer(
     }
 
     private data class Quad4(val a: Float, val b: Float, val c: Float, val d: Float)
+}
+
+/** Where the middle of a ~1.5 m tall body's shadow lands relative to the body, in metres (x, z). Low sun gives a longer shift. */
+internal fun sunShadowShift(sunX: Float, sunY: Float, sunZ: Float): Pair<Float, Float> {
+    if (!sunX.isFinite() || !sunY.isFinite() || !sunZ.isFinite()) return 0f to 0f
+    val up = sunY.coerceAtLeast(.18f)
+    val k = .75f / up
+    return (-sunX * k).coerceIn(-1.6f, 1.6f) to (-sunZ * k).coerceIn(-1.6f, 1.6f)
 }
