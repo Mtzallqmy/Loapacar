@@ -65,6 +65,15 @@ try:
     adb("shell","pm","clear",package)
     adb("shell","am","start","-W","-n",package+"/com.masalik.yemen.MainActivity")
     find_label("قيادة حرة",click=True)
+    # Free roam starts with the 1.8 s boarding intro (driver walks in beside the
+    # door); straddle it with three timed shots before enabling the auto-driver.
+    capture("freeroam-boarding-0")
+    find_label("تشغيل السائق الآلي")
+    capture("freeroam-boarding-1")
+    time.sleep(0.7)
+    capture("freeroam-boarding-2")
+    time.sleep(0.7)
+    capture("freeroam-boarding-3")
     find_label("تشغيل السائق الآلي",click=True)
     try:
         find_label("إيقاف السائق الآلي")
@@ -89,6 +98,8 @@ try:
     cockpit("sanaa-stalls-chase-far","SHAHIQ","CLEAR","city_sanaa_old",quality="MEDIUM",camera="CHASE_FAR")
     cockpit("taiz-side","SHAHIQ","CLEAR","city_taiz_sabir",quality="MEDIUM",camera="SIDE")
     cockpit("ibb-stalls-reverse","SHAHIQ","CLEAR","city_ibb_green",quality="MEDIUM",camera="REVERSE")
+    # A parked pickup (Hilux scan) sits ~10 m behind the Shibam spawn on road-left.
+    cockpit("shibam-hilux-reverse","SHAHIQ","CLEAR","city_shibam_hadramout",quality="MEDIUM",camera="REVERSE")
     cockpit("cockpit-taiz-night-shops","SHAHIQ","CLEAR","city_taiz_sabir",night=True,quality="MEDIUM")
     cockpit("cockpit-pickup-rain","SAQR","HEAVY_RAIN","city_ibb_green")
     cockpit("cockpit-sedan","MADINA","CLEAR","city_sanaa_old")
@@ -111,14 +122,6 @@ try:
         find_label("انطلق في الرحلة")
         capture("menu-"+slug)
         find_label("انطلق في الرحلة",click=True)
-        if slug == "taiz-main":
-            # The boarding intro lasts 1.8 s from scene load; straddle it with three timed shots.
-            time.sleep(1.0)
-            capture(slug+"-boarding-1")
-            time.sleep(1.0)
-            capture(slug+"-boarding-2")
-            time.sleep(1.0)
-            capture(slug+"-boarding-3")
         find_label(objective)
         capture(slug)
         print(f"Opened {slug} from lobby and observed its first objective",flush=True)
