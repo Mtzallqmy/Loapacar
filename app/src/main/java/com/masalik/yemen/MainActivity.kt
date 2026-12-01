@@ -112,6 +112,10 @@ class MainActivity : ComponentActivity() {
             testSettingsTab = intent.getIntExtra("masalik_test_settings_tab", 0)
             Handler(Looper.getMainLooper()).postDelayed({ viewModel.setModal(ActiveModal.SETTINGS) }, 3000L)
         }
+        // Test-only: hold the free-roam boarding intro mid-step for smoke captures. Release builds ignore it.
+        if (BuildConfig.DEBUG && intent.getBooleanExtra("masalik_test_boarding_hold", false)) {
+            viewModel.physics.boardingIntroHoldForTest = true
+        }
         // Test-only entry point for a repeatable emulator smoke check. Release builds ignore it.
         if (BuildConfig.DEBUG && intent.getBooleanExtra("masalik_test_cockpit", false)) {
             viewModel.setCameraMode(com.masalik.yemen.game.CameraMode.COCKPIT)

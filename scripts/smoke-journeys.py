@@ -65,11 +65,6 @@ try:
     adb("shell","pm","clear",package)
     adb("shell","am","start","-W","-n",package+"/com.masalik.yemen.MainActivity")
     find_label("قيادة حرة",click=True)
-    # Free roam starts with the 1.8 s boarding intro (driver walks in beside the
-    # door) once the scene first renders; rapid shots right after the tap
-    # straddle scene load plus the intro, which a HUD wait would outlast.
-    for i in range(6):
-        capture(f"freeroam-boarding-{i}")
     find_label("تشغيل السائق الآلي",click=True)
     try:
         find_label("إيقاف السائق الآلي")
@@ -81,6 +76,15 @@ try:
     find_label("إيقاف السائق الآلي",click=True)
     find_label("تشغيل السائق الآلي")
     print("Activated and released the automatic driver from the driving HUD",flush=True)
+    # Deterministic boarding-intro shot: a debug extra freezes the 1.8 s
+    # getting-in timer mid-step, so the capture never races the intro window.
+    adb("shell","pm","clear",package)
+    adb("shell","am","start","-W","-n",package+"/com.masalik.yemen.MainActivity","--ez","masalik_test_boarding_hold","true")
+    find_label("قيادة حرة",click=True)
+    find_label("تشغيل السائق الآلي")
+    time.sleep(1)
+    capture("freeroam-boarding")
+    print("Captured the frozen boarding intro in free roam",flush=True)
     adb("shell","pm","clear",package)
     adb("shell","am","start","-W","-n",package+"/com.masalik.yemen.MainActivity","--ei","masalik_test_settings_tab","4")
     find_label("حول التطبيق: المصادر والمراجع")

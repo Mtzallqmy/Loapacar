@@ -95,6 +95,8 @@ class VehiclePhysicsEngine {
     val engineCranking: Boolean get() = crankRemainingSec > 0f
     /** Seconds left of the "climbing into the seat" intro that plays on a cold session start. */
     var boardingRemainingSec: Float = 0f
+    /** Test hook (debug builds): freeze the boarding intro mid-step so smoke captures can verify it. */
+    var boardingIntroHoldForTest: Boolean = false
     /** Turn the key: engine off to cranking to running. Does nothing if already running or out of fuel. */
     fun startEngine() {
         if (engineRunning || engineCranking || fuelLiters <= .01f) return
@@ -266,7 +268,7 @@ class VehiclePhysicsEngine {
         lastCollisionImpulse = 0f
         lastTriggeredRadar = null
 
-        if (boardingRemainingSec > 0f) boardingRemainingSec = (boardingRemainingSec - dt).coerceAtLeast(0f)
+        if (boardingRemainingSec > 0f) boardingRemainingSec = (boardingRemainingSec - dt).coerceAtLeast(if (boardingIntroHoldForTest) BOARDING_SEC * .5f else 0f)
         if (crankRemainingSec > 0f) {
             crankRemainingSec -= dt
             engineRunning = false
