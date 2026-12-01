@@ -136,11 +136,13 @@ class MainActivity : ComponentActivity() {
                         runCatching { com.masalik.yemen.game.GraphicsQuality.valueOf(name) }.getOrNull()?.let { viewModel.setGraphicsQuality(it) }
                     }
                     val dump: () -> Unit = {
+                        val playerM = viewModel.physics.distanceAlongRoadM
                         val cars = viewModel.livingWorld.trafficVehicles
                         val census = cars.joinToString("; ") { car ->
-                            car.type.toString() + "@" + car.distanceM.toInt() + "m d=" + car.direction
+                            val rel = (car.distanceM - playerM).toInt()
+                            car.type.toString() + "@" + (if (rel >= 0) "+" else "") + rel + "m d=" + car.direction
                         }
-                        android.util.Log.i("MasalikTrafficDump", "count=" + cars.size + " :: " + census)
+                        android.util.Log.i("MasalikTrafficDump", "player=" + playerM.toInt() + "m count=" + cars.size + " :: " + census)
                     }
                     // Early census right after spawn, late census after ~100 s: by then the
                     // cruising player has outrun the initial bubble, so every nearby car in
