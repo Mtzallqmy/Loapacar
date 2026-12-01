@@ -384,7 +384,7 @@ private fun MasalikRootScreen(
                 MainMenuLobbyScreen(
                     saveState = state.saveState,
                     activeTimePhase = state.activeTimePhase,
-                    onStartDriving = { vm.setModal(ActiveModal.DRIVING) },
+                    onStartDriving = { vm.startFreeRoam() },
                     onJourney = vm::startMission,
                     onParkingLesson = {
                         val catalog = com.masalik.yemen.game.MissionsCatalog
