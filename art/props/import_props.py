@@ -1,7 +1,7 @@
 """Import CC0 glTF props (Poly Haven) into the game's mesh format.
 
 Usage: python3 import_props.py SRC_DIR OUT_DIR name:tri_budget ...
-SRC_DIR/<name>/<name>.gltf with its .bin and textures (Poly Haven 1k glTF download).
+SRC_DIR/<name>/<name>.gltf (with .bin and textures) or SRC_DIR/<name>/<name>.glb (embedded textures, e.g. image-to-3D output).
 For each opaque material the script writes OUT_DIR/<name>_<k>.mesh (little-endian
 float32 triangles, 8 floats per vertex: position, normal, uv; origin at the centre of
 the base, Y up, metres), OUT_DIR/<name>_<k>.jpg (512 px diffuse) and OUT_DIR/<name>.txt
@@ -45,12 +45,39 @@ def walk(g, idx, parent, out):
     if 'mesh' in nd: out.append((nd['mesh'], M))
     for c in nd.get('children', []): walk(g, c, M, out)
 
+def read_glb(path):
+    """Split a binary glTF into its JSON document and BIN chunk."""
+    raw = path.read_bytes()
+    magic, version, length = struct.unpack_from('<III', raw, 0)
+    if magic != 0x46546C67: raise ValueError('not a GLB file')
+    off, doc, binchunk = 12, None, b''
+    while off < length:
+        n, kind = struct.unpack_from('<II', raw, off); chunk = raw[off + 8: off + 8 + n]; off += 8 + n
+        if kind == 0x4E4F534A: doc = json.loads(chunk)
+        elif kind == 0x004E4942: binchunk = chunk
+    return doc, binchunk
+
+IMAGES = {}  # filled by load(): image index -> PIL image (embedded GLB images or files)
+
 def load(src):
-    g = json.loads(src.read_text())
+    glb_bin = None
+    if src.suffix.lower() == '.glb': g, glb_bin = read_glb(src)
+    else: g = json.loads(src.read_text())
     bufs = []
     for b in g['buffers']:
-        u = b['uri']
-        bufs.append(base64.b64decode(u.split(',', 1)[1]) if u.startswith('data:') else (src.parent / u).read_bytes())
+        u = b.get('uri')
+        if u is None: bufs.append(glb_bin)
+        else: bufs.append(base64.b64decode(u.split(',', 1)[1]) if u.startswith('data:') else (src.parent / u).read_bytes())
+    IMAGES.clear()
+    for i, im in enumerate(g.get('images', [])):
+        if 'bufferView' in im:
+            import io
+            bv = g['bufferViews'][im['bufferView']]
+            IMAGES[i] = Image.open(io.BytesIO(bufs[bv['buffer']][bv.get('byteOffset', 0): bv.get('byteOffset', 0) + bv['byteLength']])).convert('RGB')
+        elif im['uri'].startswith('data:'):
+            import io
+            IMAGES[i] = Image.open(io.BytesIO(base64.b64decode(im['uri'].split(',', 1)[1]))).convert('RGB')
+        else: IMAGES[i] = Image.open(src.parent / im['uri']).convert('RGB')
     inst = []
     for r in g['scenes'][g.get('scene', 0)]['nodes']: walk(g, r, np.eye(4), inst)
     groups = {}
@@ -65,7 +92,12 @@ def load(src):
             pos = (np.c_[pos, np.ones(len(pos))] @ M.T)[:, :3]
             nor = nor @ np.linalg.inv(M[:3, :3]).T
             nor /= np.maximum(np.linalg.norm(nor, axis=1, keepdims=True), 1e-9)
-            tex = g['images'][g['textures'][mat['pbrMetallicRoughness']['baseColorTexture']['index']]['source']]['uri']
+            pbr = mat.get('pbrMetallicRoughness', {})
+            bct = pbr.get('baseColorTexture')
+            tex = g['textures'][bct['index']]['source'] if bct else None
+            if tex is None:
+                col = [int(255 * c) for c in pbr.get('baseColorFactor', [.8, .8, .8, 1])[:3]]
+                IMAGES[-1 - p['material']] = Image.new('RGB', (4, 4), tuple(col)); tex = -1 - p['material']
             G = groups.setdefault(p['material'], dict(pos=[], nor=[], uv=[], ind=[], n=0, tex=tex, name=mat.get('name', '')))
             G['ind'].append(ind + G['n']); G['pos'].append(pos); G['nor'].append(nor); G['uv'].append(uv); G['n'] += len(pos)
     for G in groups.values():
@@ -100,7 +132,8 @@ def main():
     src, dst = Path(sys.argv[1]), Path(sys.argv[2]); dst.mkdir(parents=True, exist_ok=True)
     for spec in sys.argv[3:]:
         name, budget = spec.split(':'); budget = int(budget)
-        groups = load(src / name / f'{name}.gltf')
+        gl = src / name / f'{name}.glb'
+        groups = load(gl if gl.exists() else src / name / f'{name}.gltf')
         allp = np.vstack([G['pos'] for G in groups.values()])
         lo, hi = allp.min(0), allp.max(0)
         total = sum(len(G['ind']) // 3 for G in groups.values())
@@ -111,7 +144,7 @@ def main():
             pos, nor, uv, ind = decimate(G, share)
             uv = uv.copy(); uv[:, 1] = uv[:, 1]  # glTF v is top-down, same as Android bitmaps
             n = write(pos, nor, uv, ind, dst / f'{name}_{k}.mesh')
-            Image.open(src / name / G['tex']).convert('RGB').resize((512, 512), Image.LANCZOS).save(dst / f'{name}_{k}.jpg', quality=80)
+            IMAGES[G['tex']].resize((512, 512), Image.LANCZOS).save(dst / f'{name}_{k}.jpg', quality=80)
             lines.append(f'{k} {n} {G["name"]}'); k += 1
         (dst / f'{name}.txt').write_text('\n'.join(lines) + f'\nheight {hi[1]-lo[1]:.3f} width {hi[0]-lo[0]:.3f} depth {hi[2]-lo[2]:.3f}\n')
         print(name, 'parts', k, 'tris', sum(int(l.split()[1]) for l in lines), 'size m', (hi - lo).round(3))
