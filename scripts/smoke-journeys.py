@@ -88,6 +88,7 @@ try:
     cockpit("ibb-stalls-chase-far","SHAHIQ","CLEAR","city_ibb_green",quality="MEDIUM",camera="CHASE_FAR")
     cockpit("sanaa-stalls-chase-far","SHAHIQ","CLEAR","city_sanaa_old",quality="MEDIUM",camera="CHASE_FAR")
     cockpit("taiz-side","SHAHIQ","CLEAR","city_taiz_sabir",quality="MEDIUM",camera="SIDE")
+    cockpit("ibb-stalls-reverse","SHAHIQ","CLEAR","city_ibb_green",quality="MEDIUM",camera="REVERSE")
     cockpit("cockpit-taiz-night-shops","SHAHIQ","CLEAR","city_taiz_sabir",night=True,quality="MEDIUM")
     cockpit("cockpit-pickup-rain","SAQR","HEAVY_RAIN","city_ibb_green")
     cockpit("cockpit-sedan","MADINA","CLEAR","city_sanaa_old")
