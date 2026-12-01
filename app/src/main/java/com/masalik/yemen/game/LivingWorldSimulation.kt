@@ -730,6 +730,22 @@ class LivingWorldSimulation {
             car.worldY = updatedSample.y + car.suspensionBobM
             car.worldZ = updatedSample.z + updatedSample.rightZ * car.laneOffsetM
             car.headingRad = (if (car.direction > 0) updatedSample.headingRad else updatedSample.headingRad + PI.toFloat()) + laneYawRad
+
+            // Recycle cars that drifted out of the living bubble so the streets
+            // around the player stay populated instead of emptying after a
+            // minute. The fresh station sits beyond the 210 m draw cull
+            // (spawnStation's 235 m minimum), so nothing pops into view;
+            // same-direction cars re-enter behind the player, oncoming cars
+            // ahead of them, which keeps a steady flow past the camera.
+            if (abs(car.distanceM - playerDistanceM) > 480f) {
+                val occupied = trafficVehicles.filter { it.id != car.id && it.direction == car.direction }.map { it.distanceM }
+                val fresh = TrafficFlow.spawnStation(playerDistanceM, if (car.direction > 0) -1 else 1, occupied)
+                if (fresh != null) {
+                    car.distanceM = fresh
+                    car.speedMs = 0f
+                    car.braking = false
+                }
+            }
         }
         emergencySirenProximity = maxSirenProx
     }
