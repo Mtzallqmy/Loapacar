@@ -69,9 +69,10 @@ import com.masalik.yemen.ui.theme.MasalikObsidian
 import com.masalik.yemen.ui.theme.MasalikTheme
 import kotlinx.coroutines.delay
 
+/** Debug-only: lets the emulator smoke run open a given Settings tab. Always 0 in normal use. */
+@Volatile internal var testSettingsTab = 0
+
 class MainActivity : ComponentActivity() {
-    /** Debug-only: lets the emulator smoke run open a given Settings tab. Always 0 in normal use. */
-    private var testSettingsTab = 0
 
 
     private val viewModel: MasalikGameViewModel by viewModels()
