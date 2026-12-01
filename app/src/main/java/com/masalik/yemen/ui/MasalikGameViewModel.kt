@@ -800,6 +800,7 @@ class MasalikGameViewModel(application: Application) : AndroidViewModel(applicat
         run = MissionRun(mission, quoteCoins = RegionalEconomy.quote(mission, current))
         physics.weather = mission.weatherPreset
         physics.resetToRoad(mission.startDistanceM, if (mission.id == MissionsCatalog.PARKING_LESSON_ID) 34f else 2.55f)
+        physics.beginColdStart()
         livingWorld.recenterTraffic(mission.startDistanceM,current.hudSettings.trafficDensity)
         snapToCurrentPose()
         physics.configureAiRival(mission.hasAiRival, mission.startDistanceM, mission.aiRivalSpeedMs)
