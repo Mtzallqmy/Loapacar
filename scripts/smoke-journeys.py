@@ -101,7 +101,9 @@ try:
     adb("shell","pm","clear",package)
     adb("shell","am","start","-W","-n",package+"/com.masalik.yemen.MainActivity","--ez","masalik_test_traffic_dump","true","--es","masalik_test_graphics","MEDIUM")
     find_label("قيادة حرة",click=True)
-    find_label("تشغيل السائق الآلي")
+    # Cruise with the automatic driver: a parked player lets traffic queue right
+    # behind it, which collapses the chase camera into its above-roof fallback.
+    find_label("تشغيل السائق الآلي",click=True)
     time.sleep(10)
     print(adb("shell","logcat","-d","-s","MasalikTrafficDump:I").decode(),flush=True)
     capture("traffic-watch-1")
@@ -109,7 +111,7 @@ try:
     capture("traffic-watch-2")
     time.sleep(12)
     capture("traffic-watch-3")
-    print("Captured the traffic census and three watch frames 12 s apart",flush=True)
+    print("Captured the traffic census and three cruising watch frames 12 s apart",flush=True)
     adb("shell","pm","clear",package)
     adb("shell","am","start","-W","-n",package+"/com.masalik.yemen.MainActivity","--ei","masalik_test_settings_tab","4")
     find_label("حول التطبيق: المصادر والمراجع")

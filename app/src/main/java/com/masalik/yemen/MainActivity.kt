@@ -132,6 +132,9 @@ class MainActivity : ComponentActivity() {
             dumpHandler.post(object : Runnable {
                 override fun run() {
                     if (!viewModel.uiState.value.profileReady) { dumpHandler.postDelayed(this, 500L); return }
+                    intent.getStringExtra("masalik_test_graphics")?.let { name ->
+                        runCatching { com.masalik.yemen.game.GraphicsQuality.valueOf(name) }.getOrNull()?.let { viewModel.setGraphicsQuality(it) }
+                    }
                     dumpHandler.postDelayed({
                         val cars = viewModel.livingWorld.trafficVehicles
                         val census = cars.joinToString("; ") { car ->
