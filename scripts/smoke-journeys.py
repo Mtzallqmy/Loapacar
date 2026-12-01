@@ -95,6 +95,21 @@ try:
     time.sleep(1)
     capture("mission-boarding")
     print("Captured the frozen boarding intro at a mission start",flush=True)
+    # Traffic census + watch: dump the spawned traffic mix to logcat, then capture
+    # three stationary frames 12 s apart so moving pickups/minibuses flow past the
+    # parked player (a third of the mix renders as the scanned Hilux/minibus).
+    adb("shell","pm","clear",package)
+    adb("shell","am","start","-W","-n",package+"/com.masalik.yemen.MainActivity","--ez","masalik_test_traffic_dump","true","--es","masalik_test_graphics","MEDIUM")
+    find_label("قيادة حرة",click=True)
+    find_label("تشغيل السائق الآلي")
+    time.sleep(10)
+    print(adb("shell","logcat","-d","-s","MasalikTrafficDump:I").decode(),flush=True)
+    capture("traffic-watch-1")
+    time.sleep(12)
+    capture("traffic-watch-2")
+    time.sleep(12)
+    capture("traffic-watch-3")
+    print("Captured the traffic census and three watch frames 12 s apart",flush=True)
     adb("shell","pm","clear",package)
     adb("shell","am","start","-W","-n",package+"/com.masalik.yemen.MainActivity","--ei","masalik_test_settings_tab","4")
     find_label("حول التطبيق: المصادر والمراجع")

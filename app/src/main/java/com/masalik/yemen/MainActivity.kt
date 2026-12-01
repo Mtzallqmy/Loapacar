@@ -125,6 +125,23 @@ class MainActivity : ComponentActivity() {
                 }
             })
         }
+        // Test-only traffic census: logs every spawned traffic vehicle so the smoke
+        // run can verify the pickup/minibus mix from logcat instead of pixels.
+        if (BuildConfig.DEBUG && intent.getBooleanExtra("masalik_test_traffic_dump", false)) {
+            val dumpHandler = Handler(Looper.getMainLooper())
+            dumpHandler.post(object : Runnable {
+                override fun run() {
+                    if (!viewModel.uiState.value.profileReady) { dumpHandler.postDelayed(this, 500L); return }
+                    dumpHandler.postDelayed({
+                        val cars = viewModel.livingWorld.trafficVehicles
+                        val census = cars.joinToString("; ") { car ->
+                            car.type.toString() + "@" + car.distanceM.toInt() + "m d=" + car.direction
+                        }
+                        android.util.Log.i("MasalikTrafficDump", "count=" + cars.size + " :: " + census)
+                    }, 9000L)
+                }
+            })
+        }
         // Test-only entry point for a repeatable emulator smoke check. Release builds ignore it.
         if (BuildConfig.DEBUG && intent.getBooleanExtra("masalik_test_cockpit", false)) {
             viewModel.setCameraMode(com.masalik.yemen.game.CameraMode.COCKPIT)
