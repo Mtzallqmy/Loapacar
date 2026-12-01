@@ -86,9 +86,14 @@ def load(src):
             mat = g['materials'][p['material']]
             if mat.get('alphaMode', 'OPAQUE') == 'BLEND': continue
             pos = accessor(g, bufs, p['attributes']['POSITION']).astype(np.float64)
-            nor = accessor(g, bufs, p['attributes']['NORMAL']).astype(np.float64)
-            uv = accessor(g, bufs, p['attributes']['TEXCOORD_0']).astype(np.float64)
             ind = accessor(g, bufs, p['indices']).reshape(-1).astype(np.int64)
+            if 'NORMAL' in p['attributes']:
+                nor = accessor(g, bufs, p['attributes']['NORMAL']).astype(np.float64)
+            else:  # smooth normals from the faces (image-to-3D output often has none)
+                f = ind.reshape(-1, 3); fn = np.cross(pos[f[:, 1]] - pos[f[:, 0]], pos[f[:, 2]] - pos[f[:, 0]])
+                nor = np.zeros_like(pos)
+                for k in range(3): np.add.at(nor, f[:, k], fn)
+            uv = accessor(g, bufs, p['attributes']['TEXCOORD_0']).astype(np.float64)
             pos = (np.c_[pos, np.ones(len(pos))] @ M.T)[:, :3]
             nor = nor @ np.linalg.inv(M[:3, :3]).T
             nor /= np.maximum(np.linalg.norm(nor, axis=1, keepdims=True), 1e-9)

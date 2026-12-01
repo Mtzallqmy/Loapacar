@@ -1295,7 +1295,7 @@ class MasalikGLRenderer(
                         val faceX=sample.x+sample.rightX*shop;val faceZ=sample.z+sample.rightZ*shop
                         drawOrientedBox(faceX,sample.y+1.48f,faceZ,sample.headingRad,.18f,2.56f,buildingD*.74f,
                             if(open) .64f else .42f,if(open) .66f else .43f,if(open) .62f else .41f,
-                            texId=if(open) textures.soukShopTex else textures.sidewalkStoneTex,
+                            texId=if(open) textures.soukShopTex else textures.shutterShopTex,
                             emR=if(open)nightGlow*.21f else 0f,emG=if(open)nightGlow*.14f else 0f,emB=if(open)nightGlow*.08f else 0f)
                         drawOrientedBox(sample.x+sample.rightX*shop,sample.y+3.22f,
                             sample.z+sample.rightZ*shop,sample.headingRad,.28f,.68f,3.65f,
@@ -1931,7 +1931,13 @@ class MasalikGLRenderer(
         }
         for (ped in livingWorld.pedestrians.sortedBy { abs(it.distanceM - centerDistM) }) {
             if (!ped.visible || abs(ped.distanceM - centerDistM) > 115f || drawn >= budget) continue
-            drawPedestrianCharacter(ped); drawn++
+            val nearVendor = ped.activity == com.masalik.yemen.game.CitizenActivity.SELLING &&
+                frameQuality != com.masalik.yemen.game.GraphicsQuality.LOW &&
+                (ped.worldX - currentCamX) * (ped.worldX - currentCamX) + (ped.worldZ - currentCamZ) * (ped.worldZ - currentCamZ) < 70f * 70f
+            // Stall keepers use the image-to-3D vendor scan (about 1.72 m tall); everyone else keeps the procedural figure.
+            if (nearVendor) drawProp("vendor_trellis", ped.worldX, ped.worldY, ped.worldZ, ped.headingRad, 1.72f)
+            else drawPedestrianCharacter(ped)
+            drawn++
         }
     }
 
