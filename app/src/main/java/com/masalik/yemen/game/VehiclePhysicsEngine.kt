@@ -268,7 +268,7 @@ class VehiclePhysicsEngine {
         lastCollisionImpulse = 0f
         lastTriggeredRadar = null
 
-        if (boardingRemainingSec > 0f) boardingRemainingSec = (boardingRemainingSec - dt).coerceAtLeast(if (boardingIntroHoldForTest) BOARDING_SEC * .5f else 0f)
+        if (boardingRemainingSec > 0f) boardingRemainingSec = (boardingRemainingSec - dt).coerceAtLeast(if (boardingIntroHoldForTest) BOARDING_SEC * .9f else 0f)
         if (crankRemainingSec > 0f) {
             crankRemainingSec -= dt
             engineRunning = false

@@ -115,6 +115,9 @@ class MainActivity : ComponentActivity() {
         // Test-only: hold the free-roam boarding intro mid-step for smoke captures. Release builds ignore it.
         if (BuildConfig.DEBUG && intent.getBooleanExtra("masalik_test_boarding_hold", false)) {
             viewModel.physics.boardingIntroHoldForTest = true
+            intent.getStringExtra("masalik_test_graphics")?.let { name ->
+                runCatching { com.masalik.yemen.game.GraphicsQuality.valueOf(name) }.getOrNull()?.let { viewModel.setGraphicsQuality(it) }
+            }
         }
         // Test-only entry point for a repeatable emulator smoke check. Release builds ignore it.
         if (BuildConfig.DEBUG && intent.getBooleanExtra("masalik_test_cockpit", false)) {

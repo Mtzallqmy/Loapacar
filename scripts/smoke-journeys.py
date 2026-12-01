@@ -79,7 +79,7 @@ try:
     # Deterministic boarding-intro shot: a debug extra freezes the 1.8 s
     # getting-in timer mid-step, so the capture never races the intro window.
     adb("shell","pm","clear",package)
-    adb("shell","am","start","-W","-n",package+"/com.masalik.yemen.MainActivity","--ez","masalik_test_boarding_hold","true")
+    adb("shell","am","start","-W","-n",package+"/com.masalik.yemen.MainActivity","--ez","masalik_test_boarding_hold","true","--es","masalik_test_graphics","MEDIUM")
     find_label("قيادة حرة",click=True)
     find_label("تشغيل السائق الآلي")
     time.sleep(1)
