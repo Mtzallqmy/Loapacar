@@ -2098,6 +2098,15 @@ class MasalikGLRenderer(
     ) {
         for (car in snap.livingWorld.trafficVehicles) {
             if (abs(car.distanceM - centerDistM) > (if (frameQuality == com.masalik.yemen.game.GraphicsQuality.LOW) 95f else 210f)) continue
+            // Moving pickups and minibuses use the image-to-3D scans too, like the parked ones.
+            if (car.type == TrafficVehicleType.PICKUP && frameQuality != com.masalik.yemen.game.GraphicsQuality.LOW) {
+                drawProp("hilux_trellis", car.worldX, car.worldY, car.worldZ, car.headingRad, 4.06f, 4.92f, 5.26f)
+                continue
+            }
+            if (car.type == TrafficVehicleType.MINIBUS && frameQuality != com.masalik.yemen.game.GraphicsQuality.LOW) {
+                drawProp("minibus_trellis", car.worldX, car.worldY, car.worldZ, car.headingRad + PI.toFloat(), 3.72f, 4.96f, 4.70f)
+                continue
+            }
             drawTrafficVehicleBody(
                 x = car.worldX,
                 y = car.worldY,
