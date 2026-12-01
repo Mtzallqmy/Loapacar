@@ -82,7 +82,7 @@ class ProceduralTextures(private val assets: android.content.res.AssetManager) {
         crosswalkTex = uploadBitmap(createCrosswalkBitmap(), repeat = false)
         sidewalkStoneTex = uploadBitmap(photo("brick_pavement_02"), repeat = true)
         parkStoneTex = uploadBitmap(photo("cobblestone_floor_001"), repeat = true)
-        sanaaFacadeTex = uploadBitmap(createSanaaQamariyaBitmap(), repeat = true)
+        sanaaFacadeTex = uploadBitmap(photo("ai_sanaa_qamariya"), repeat = true)
         taizStoneTex = uploadBitmap(photo("rock_wall_08"), repeat = true)
         shibamMudTex = uploadBitmap(createShibamMudBitmap(), repeat = true)
         soukShopTex = uploadBitmap(createSoukShopBitmap(), repeat = true)
@@ -188,6 +188,7 @@ class ProceduralTextures(private val assets: android.content.res.AssetManager) {
         val rng = Random(if (coastal) 67 else 89)
         // Inland (Zabid-style) walls use a real CC0 brick photograph (Poly Haven brown_brick_02); coastal keeps the drawn brick.
         if (!coastal) c.drawBitmap(photo("brown_brick_02"), null, android.graphics.Rect(0, 0, 512, 512), null)
+        else if (true) c.drawBitmap(photo("ai_tihama_coral"), null, android.graphics.Rect(0, 0, 512, 512), null)
         else for (row in 0 until 32) for (col in -1..16) {
             val x = col * 34f + (row % 2) * 17f; val y = row * 16f
             val shade = rng.nextInt(-12, 13)
@@ -721,8 +722,8 @@ class ProceduralTextures(private val assets: android.content.res.AssetManager) {
         val h = 512
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
-        // Real CC0 clay plaster photograph (Poly Haven clay_plaster) as the wall; windows and whitewash are drawn over it.
-        c.drawBitmap(photo("clay_plaster"), null, android.graphics.Rect(0, 0, w, h), null)
+        // AI-generated Hadrami mud-brick texture (Nano Banana Pro) as the wall; windows and whitewash are drawn over it.
+        c.drawBitmap(photo("ai_hadrami_mudbrick"), null, android.graphics.Rect(0, 0, w, h), null)
         val p = Paint().apply { isAntiAlias = true }
         val rng = Random(444)
         // Iconic lime-whitewashed upper defensive crown
