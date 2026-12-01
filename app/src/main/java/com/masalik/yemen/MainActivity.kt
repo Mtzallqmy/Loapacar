@@ -162,9 +162,16 @@ class MainActivity : ComponentActivity() {
                     intent.getStringExtra("masalik_test_graphics")?.let { name ->
                         runCatching { com.masalik.yemen.game.GraphicsQuality.valueOf(name) }.getOrNull()?.let { viewModel.setGraphicsQuality(it) }
                     }
-                    // Re-stage a few times: entering free roam recenters traffic, which
-                    // would wipe the staged scene if it happens after the first pass.
-                    for (i in 1..4) stopHandler.postDelayed({ viewModel.debugStageMinibusStopScene() }, i * 2500L)
+                    // Stage only after the smoke run actually enters free roam: entering
+                    // DRIVING resets the player and recenters traffic, wiping any earlier
+                    // staging. A few idempotent repeats survive any late recenter.
+                    stopHandler.postDelayed(object : Runnable {
+                        override fun run() {
+                            if (viewModel.uiState.value.activeModal != ActiveModal.DRIVING) { stopHandler.postDelayed(this, 500L); return }
+                            viewModel.debugStageMinibusStopScene()
+                            for (i in 1..4) stopHandler.postDelayed({ viewModel.debugStageMinibusStopScene() }, i * 2000L)
+                        }
+                    }, 1500L)
                 }
             })
         }
