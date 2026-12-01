@@ -1889,6 +1889,16 @@ class MasalikGLRenderer(
                 drawProp("minibus_trellis", car.worldX, car.worldY, car.worldZ, car.headingRad + PI.toFloat(), 3.72f, 4.96f, 4.70f)
                 continue
             }
+            // Yellow city taxi scan (1.69 x 1.38 x 4.40 m once scaled).
+            if (car.type == TrafficVehicleType.TAXI_YEMEN && frameQuality != com.masalik.yemen.game.GraphicsQuality.LOW) {
+                drawProp("taxi_trellis", car.worldX, car.worldY, car.worldZ, car.headingRad, 3.48f, 3.29f, 4.40f)
+                continue
+            }
+            // Weathered beige family-sedan scan (1.68 x 1.37 x 4.30 m once scaled).
+            if (car.type == TrafficVehicleType.SEDAN && frameQuality != com.masalik.yemen.game.GraphicsQuality.LOW) {
+                drawProp("sedan_trellis", car.worldX, car.worldY, car.worldZ, car.headingRad, 3.41f, 4.02f, 4.30f)
+                continue
+            }
             drawTrafficVehicleBody(
                 car.worldX, car.worldY, car.worldZ, car.headingRad,
                 car.type, car.colorR, car.colorG, car.colorB,
@@ -2105,6 +2115,14 @@ class MasalikGLRenderer(
             }
             if (car.type == TrafficVehicleType.MINIBUS && frameQuality != com.masalik.yemen.game.GraphicsQuality.LOW) {
                 drawProp("minibus_trellis", car.worldX, car.worldY, car.worldZ, car.headingRad + PI.toFloat(), 3.72f, 4.96f, 4.70f)
+                continue
+            }
+            if (car.type == TrafficVehicleType.TAXI_YEMEN && frameQuality != com.masalik.yemen.game.GraphicsQuality.LOW) {
+                drawProp("taxi_trellis", car.worldX, car.worldY, car.worldZ, car.headingRad, 3.48f, 3.29f, 4.40f)
+                continue
+            }
+            if (car.type == TrafficVehicleType.SEDAN && frameQuality != com.masalik.yemen.game.GraphicsQuality.LOW) {
+                drawProp("sedan_trellis", car.worldX, car.worldY, car.worldZ, car.headingRad, 3.41f, 4.02f, 4.30f)
                 continue
             }
             drawTrafficVehicleBody(
