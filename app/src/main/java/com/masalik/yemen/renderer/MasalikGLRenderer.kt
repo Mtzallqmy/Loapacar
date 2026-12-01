@@ -1306,7 +1306,7 @@ class MasalikGLRenderer(
                             val awn = awningColors[use.ordinal % awningColors.size]
                             val ax = sample.x + sample.rightX * (shop - side * .62f)
                             val az = sample.z + sample.rightZ * (shop - side * .62f)
-                            drawOrientedBox(ax, sample.y + 2.62f, az, sample.headingRad, 1.25f, .07f, buildingD * .74f, awn.first, awn.second, awn.third, roughness = .95f)
+                            drawOrientedBox(ax, sample.y + 2.62f, az, sample.headingRad, 1.25f, .07f, buildingD * .74f, 1f, 1f, 1f, texId = awningClothTex(use.ordinal), roughness = .95f)
                             val fx = sample.x + sample.rightX * (shop - side * 1.22f)
                             val fz = sample.z + sample.rightZ * (shop - side * 1.22f)
                             drawOrientedBox(fx, sample.y + 2.5f, fz, sample.headingRad, .05f, .22f, buildingD * .74f, awn.first * .85f, awn.second * .85f, awn.third * .85f, roughness = .95f)
@@ -1636,13 +1636,11 @@ class MasalikGLRenderer(
                     x + sin(s.headingRad)*end*1.4f+s.rightX*side*.62f,
                     s.y+1.35f,z+cos(s.headingRad)*end*1.4f+s.rightZ*side*.62f,
                     s.headingRad,.065f,2.7f,.065f,.25f,.23f,.19f)
-                drawOrientedBox(x,s.y+2.67f,z,s.headingRad,1.8f,.12f,3.3f,r,g,b)
-                // Alternating canvas panels, hanging front valance and a closed shutter at night.
-                if(frameQuality!=com.masalik.yemen.game.GraphicsQuality.LOW) for(stripe in -2..2) {
-                    val along=stripe*.60f
-                    drawOrientedBox(x+sin(s.headingRad)*along,s.y+2.735f,z+cos(s.headingRad)*along,
-                        s.headingRad,1.8f,.03f,.26f,.84f,.78f,.64f)
-                }
+                val canopyTex = if (stand.goods==MarketGoods.TEXTILES) textures.saduWeaveTex else awningClothTex(stand.seed)
+                if (frameQuality!=com.masalik.yemen.game.GraphicsQuality.LOW)
+                    drawOrientedBox(x,s.y+2.67f,z,s.headingRad,1.8f,.12f,3.3f,1f,1f,1f,texId=canopyTex,roughness=.9f)
+                else drawOrientedBox(x,s.y+2.67f,z,s.headingRad,1.8f,.12f,3.3f,r,g,b)
+                // Hanging front valance and a closed shutter at night.
                 drawOrientedBox(x+s.rightX*.83f,s.y+2.50f,z+s.rightZ*.83f,s.headingRad,.07f,.24f,3.3f,r,g,b)
                 if (!open) {
                     drawOrientedBox(x+s.rightX*.57f,s.y+1.85f,z+s.rightZ*.57f,s.headingRad,.08f,1.20f,2.8f,.38f,.39f,.37f,metallic=.28f)
@@ -1847,6 +1845,12 @@ class MasalikGLRenderer(
 
     private var seatedPassengers = 0
     private val awningColors = listOf(Triple(.70f,.16f,.14f), Triple(.14f,.40f,.56f), Triple(.86f,.66f,.20f), Triple(.18f,.50f,.30f), Triple(.80f,.42f,.14f), Triple(.52f,.24f,.50f))
+    /** AI cloth (Nano Banana Pro): striped awning canvas red/green/blue, credited in About. */
+    private fun awningClothTex(i: Int): Int = when ((i % 3 + 3) % 3) {
+        0 -> textures.awningRedTex
+        1 -> textures.awningGreenTex
+        else -> textures.awningBlueTex
+    }
     /** A scanned CC0 prop: one GPU mesh and diffuse texture per material (see art/props/import_props.py). */
     private class PropModel(val parts: List<Pair<GpuMesh, Int>>)
     private val propModels = HashMap<String, PropModel>()

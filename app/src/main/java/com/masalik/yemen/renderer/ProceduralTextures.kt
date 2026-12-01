@@ -47,6 +47,10 @@ class ProceduralTextures(private val assets: android.content.res.AssetManager) {
     val zabidBrickTex: Int
     val tihamaCoralTex: Int
     val shutterShopTex: Int
+    val awningRedTex: Int
+    val awningGreenTex: Int
+    val awningBlueTex: Int
+    val saduWeaveTex: Int
     val heritageMosqueTex: Int
     val curveChevronTex: Int
     val alloyRimTex: Int
@@ -93,6 +97,10 @@ class ProceduralTextures(private val assets: android.content.res.AssetManager) {
         adenCoastalTowerTex = uploadBitmap(createAdenCoastalTowerBitmap(), repeat = true)
         adenHeritageTex = uploadBitmap(createRegionalHeritageBitmap(coastal = true, coastalBackdrop = "ai_aden_colonial"), repeat = true)
         shutterShopTex = uploadBitmap(photo("ai_shopfront_shutter"), repeat = true)
+        awningRedTex = uploadBitmap(photo("ai_awning_red"), repeat = true)
+        awningGreenTex = uploadBitmap(photo("ai_awning_green"), repeat = true)
+        awningBlueTex = uploadBitmap(photo("ai_awning_blue"), repeat = true)
+        saduWeaveTex = uploadBitmap(photo("ai_sadu_weave"), repeat = true)
         tihamaCoralTex = uploadBitmap(createRegionalHeritageBitmap(coastal = true, coastalBackdrop = "ai_tihama_coral"), repeat = true)
         zabidBrickTex = uploadBitmap(createRegionalHeritageBitmap(coastal = false), repeat = true)
         heritageMosqueTex = uploadBitmap(createHeritageMosqueBitmap(), repeat = true)
