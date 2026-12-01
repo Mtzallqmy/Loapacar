@@ -66,14 +66,10 @@ try:
     adb("shell","am","start","-W","-n",package+"/com.masalik.yemen.MainActivity")
     find_label("قيادة حرة",click=True)
     # Free roam starts with the 1.8 s boarding intro (driver walks in beside the
-    # door); straddle it with three timed shots before enabling the auto-driver.
-    capture("freeroam-boarding-0")
-    find_label("تشغيل السائق الآلي")
-    capture("freeroam-boarding-1")
-    time.sleep(0.7)
-    capture("freeroam-boarding-2")
-    time.sleep(0.7)
-    capture("freeroam-boarding-3")
+    # door) once the scene first renders; rapid shots right after the tap
+    # straddle scene load plus the intro, which a HUD wait would outlast.
+    for i in range(6):
+        capture(f"freeroam-boarding-{i}")
     find_label("تشغيل السائق الآلي",click=True)
     try:
         find_label("إيقاف السائق الآلي")
