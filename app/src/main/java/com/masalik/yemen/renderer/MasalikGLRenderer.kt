@@ -1112,7 +1112,7 @@ class MasalikGLRenderer(
                         authored -> elevation!!
                         isMosqueLandmark -> textures.heritageMosqueTex
                         sample.regionId == RegionId.COASTAL_ROAD -> textures.adenHeritageTex
-                        sample.regionId == RegionId.TIHAMA_PLAINS -> textures.zabidBrickTex
+                        sample.regionId == RegionId.TIHAMA_PLAINS -> if (bHash % 2 == 0) textures.tihamaCoralTex else textures.zabidBrickTex
                         isModern && (bHash % 7 == 0) -> textures.modernTowerTex
                         sample.regionId == RegionId.SANAA_HIGHLANDS -> textures.sanaaFacadeTex
                         sample.regionId == RegionId.SHIBAM_HADRAMOUT -> textures.shibamMudTex

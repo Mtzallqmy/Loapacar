@@ -45,6 +45,7 @@ class ProceduralTextures(private val assets: android.content.res.AssetManager) {
     val adenCoastalTowerTex: Int
     val adenHeritageTex: Int
     val zabidBrickTex: Int
+    val tihamaCoralTex: Int
     val heritageMosqueTex: Int
     val curveChevronTex: Int
     val alloyRimTex: Int
@@ -89,7 +90,8 @@ class ProceduralTextures(private val assets: android.content.res.AssetManager) {
         modernTowerTex = uploadBitmap(createModernGlassTowerBitmap(), repeat = true)
         modernMallTex = uploadBitmap(createModernMallStorefrontBitmap(), repeat = true)
         adenCoastalTowerTex = uploadBitmap(createAdenCoastalTowerBitmap(), repeat = true)
-        adenHeritageTex = uploadBitmap(createRegionalHeritageBitmap(coastal = true), repeat = true)
+        adenHeritageTex = uploadBitmap(createRegionalHeritageBitmap(coastal = true, coastalBackdrop = "ai_aden_colonial"), repeat = true)
+        tihamaCoralTex = uploadBitmap(createRegionalHeritageBitmap(coastal = true, coastalBackdrop = "ai_tihama_coral"), repeat = true)
         zabidBrickTex = uploadBitmap(createRegionalHeritageBitmap(coastal = false), repeat = true)
         heritageMosqueTex = uploadBitmap(createHeritageMosqueBitmap(), repeat = true)
         curveChevronTex = uploadBitmap(createCurveChevronBitmap(), repeat = false)
@@ -181,14 +183,14 @@ class ProceduralTextures(private val assets: android.content.res.AssetManager) {
     }
 
     /** Two floors per tile. Hand-drawn material studies, not photographs of a particular building. */
-    private fun createRegionalHeritageBitmap(coastal: Boolean): Bitmap {
+    private fun createRegionalHeritageBitmap(coastal: Boolean, coastalBackdrop: String? = null): Bitmap {
         val bmp = Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp); val p = Paint(Paint.ANTI_ALIAS_FLAG)
         c.drawColor(if (coastal) Color.rgb(218, 202, 174) else Color.rgb(172, 128, 87))
         val rng = Random(if (coastal) 67 else 89)
         // Inland (Zabid-style) walls use a real CC0 brick photograph (Poly Haven brown_brick_02); coastal keeps the drawn brick.
         if (!coastal) c.drawBitmap(photo("brown_brick_02"), null, android.graphics.Rect(0, 0, 512, 512), null)
-        else if (true) c.drawBitmap(photo("ai_tihama_coral"), null, android.graphics.Rect(0, 0, 512, 512), null)
+        else if (coastalBackdrop != null) c.drawBitmap(photo(coastalBackdrop), null, android.graphics.Rect(0, 0, 512, 512), null)
         else for (row in 0 until 32) for (col in -1..16) {
             val x = col * 34f + (row % 2) * 17f; val y = row * 16f
             val shade = rng.nextInt(-12, 13)
