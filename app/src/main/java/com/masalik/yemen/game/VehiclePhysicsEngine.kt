@@ -93,6 +93,8 @@ class VehiclePhysicsEngine {
     /** Starter motor running: no power is delivered until it finishes (matches the 1.65 s starter sound). */
     var crankRemainingSec: Float = 0f
     val engineCranking: Boolean get() = crankRemainingSec > 0f
+    /** Seconds left of the "climbing into the seat" intro that plays on a cold session start. */
+    var boardingRemainingSec: Float = 0f
     /** Turn the key: engine off to cranking to running. Does nothing if already running or out of fuel. */
     fun startEngine() {
         if (engineRunning || engineCranking || fuelLiters <= .01f) return
@@ -103,6 +105,7 @@ class VehiclePhysicsEngine {
         engineRunning = false
         crankRemainingSec = 0f
         currentRpm = 0f
+        boardingRemainingSec = BOARDING_SEC
         startEngine()
     }
     var headlightBeamMode: HeadlightBeamMode = HeadlightBeamMode.LOW_BEAM
@@ -143,7 +146,7 @@ class VehiclePhysicsEngine {
     private var shiftCooldown = 0f
     private var hillHold = 0f
     private var currentRpm: Float = 800f
-    companion object { const val CRANK_SEC = 1.65f }
+    companion object { const val CRANK_SEC = 1.65f; const val BOARDING_SEC = 1.8f }
     private var activeGearLabel: String = "D1"
     private var prevThrottle: Float = 0f
     private var prevGearNum: Int = 1
@@ -263,6 +266,7 @@ class VehiclePhysicsEngine {
         lastCollisionImpulse = 0f
         lastTriggeredRadar = null
 
+        if (boardingRemainingSec > 0f) boardingRemainingSec = (boardingRemainingSec - dt).coerceAtLeast(0f)
         if (crankRemainingSec > 0f) {
             crankRemainingSec -= dt
             engineRunning = false

@@ -403,6 +403,7 @@ class MasalikGameViewModel(application: Application) : AndroidViewModel(applicat
                 objectiveKind = run?.target?.kind,
                 passengersWaiting = run?.waitingPassengers ?: 0,
                 passengersSeated = run?.seatedPassengers ?: 0,
+                boardingProgress = 1f - physics.boardingRemainingSec / com.masalik.yemen.game.VehiclePhysicsEngine.BOARDING_SEC,
                 controls = currentSave.hudSettings,
                 blinkerOn = rBlinker,
                 wheelStyle = currentSave.hudSettings.smartWheel.wheelStyle,

@@ -44,3 +44,19 @@ class PassengerTest {
         if (run.objectives.last().kind == ObjectiveKind.ALIGHT) assertEquals(0, run.seatedPassengers)
     }
 }
+
+class BoardingIntroTest {
+    @org.junit.Test
+    fun coldStartRunsBoardingIntroThenFinishes() {
+        val p = VehiclePhysicsEngine()
+        p.beginColdStart()
+        org.junit.Assert.assertEquals(VehiclePhysicsEngine.BOARDING_SEC, p.boardingRemainingSec, 1e-4f)
+    }
+    @org.junit.Test
+    fun keyRestartDoesNotReplayBoarding() {
+        val p = VehiclePhysicsEngine()
+        p.engineRunning = false
+        p.startEngine()
+        org.junit.Assert.assertEquals(0f, p.boardingRemainingSec, 0f)
+    }
+}

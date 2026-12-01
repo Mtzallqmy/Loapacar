@@ -101,7 +101,9 @@ class MasalikGLRenderer(
         val garageInterior: Boolean = false,
         val objectiveKind: com.masalik.yemen.game.ObjectiveKind? = null,
         val passengersWaiting: Int = 0,
-        val passengersSeated: Int = 0
+        val passengersSeated: Int = 0,
+        /** 0 = standing outside the driver door, 1 = seated. Only below 1 during the session-start intro. */
+        val boardingProgress: Float = 1f
     )
 
     private lateinit var urbanBatch: UrbanInstanceBatch
@@ -620,6 +622,15 @@ class MasalikGLRenderer(
                     eyeY = t.posY + cabin.seatY + snap.controls.seatHeightM +
                         t.suspensionBounceM * .72f * snap.controls.cameraMotion
                     eyeZ = t.posZ + fwdZ * fore + rightZ * (driver * cabin.driverX)
+                    val bp = snap.boardingProgress
+                    if (bp < 1f) {
+                        // Getting in: start beside the driver door, lower and further out, then ease onto the seat.
+                        val e = bp * bp * (3f - 2f * bp)
+                        val out = (1f - e) * (cabin.width * .75f + .35f) * driver
+                        eyeX += rightX * out
+                        eyeZ += rightZ * out
+                        eyeY -= (1f - e) * .28f
+                    }
                     targetX = eyeX + fwdX * 28f + rightX * steerApexLook
                     targetY = eyeY - 2.70f + t.pitchDeg * .084f
                     targetZ = eyeZ + fwdZ * 28f + rightZ * steerApexLook
