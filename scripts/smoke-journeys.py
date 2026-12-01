@@ -108,7 +108,13 @@ try:
         capture("menu-"+slug)
         find_label("انطلق في الرحلة",click=True)
         if slug == "taiz-main":
-            capture(slug+"-boarding")
+            # The boarding intro lasts 1.8 s from scene load; straddle it with three timed shots.
+            time.sleep(1.0)
+            capture(slug+"-boarding-1")
+            time.sleep(1.0)
+            capture(slug+"-boarding-2")
+            time.sleep(1.0)
+            capture(slug+"-boarding-3")
         find_label(objective)
         capture(slug)
         print(f"Opened {slug} from lobby and observed its first objective",flush=True)

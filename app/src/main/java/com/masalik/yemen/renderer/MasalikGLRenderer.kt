@@ -1646,6 +1646,12 @@ class MasalikGLRenderer(
                     MarketGoods.FISH -> Triple(.18f,.51f,.58f)
                     MarketGoods.GROCERIES -> Triple(.72f,.51f,.19f)
                 }
+                // Near open produce stands use the image-to-3D produce cart scan (own canopy and fruit).
+                val useStallScan = stand.goods==MarketGoods.PRODUCE && open &&
+                    frameQuality!=com.masalik.yemen.game.GraphicsQuality.LOW && abs(d-centerDistM)<60f
+                if (useStallScan) {
+                    drawProp("stall_trellis", x, s.y, z, s.headingRad, 2.4f)
+                } else {
                 drawOrientedBox(x, s.y + 0.67f, z, s.headingRad, 1.05f, 1.1f, 2.8f, 0.38f, 0.24f, 0.13f)
                 for (end in intArrayOf(-1, 1)) for (side in intArrayOf(-1,1)) drawOrientedBox(
                     x + sin(s.headingRad)*end*1.4f+s.rightX*side*.62f,
@@ -1682,6 +1688,7 @@ class MasalikGLRenderer(
                     }
                 }
                 for (end in intArrayOf(-1, 1)) drawProp("wicker_basket_01", x + sin(s.headingRad) * end * 1.2f, s.y + 1.155f, z + cos(s.headingRad) * end * 1.2f, s.headingRad + end * .6f, 1.6f)
+                }
                 // Stall keeper: image-to-3D vendor scan (about 1.72 m tall), standing behind the counter facing the road.
                 if (frameQuality != com.masalik.yemen.game.GraphicsQuality.LOW) {
                     val keeperLift = if (s.isUrbanStreet) .18f else 0f
@@ -1975,6 +1982,13 @@ class MasalikGLRenderer(
     }
 
     private fun drawPedestrianCharacter(ped: PedestrianAgent) {
+        // Stationary male residents near the camera use the image-to-3D standing figure scan.
+        val nearCam = (ped.worldX-currentCamX)*(ped.worldX-currentCamX)+(ped.worldZ-currentCamZ)*(ped.worldZ-currentCamZ)<55f*55f
+        if (frameQuality!=com.masalik.yemen.game.GraphicsQuality.LOW && nearCam && !ped.isMoving &&
+            ped.style!=PedestrianStyle.ABAYA_CLASSIC && ped.id%3==0) {
+            drawProp("resident_standing_trellis", ped.worldX, ped.worldY, ped.worldZ, ped.headingRad, 1.73f)
+            return
+        }
         val swing = if (ped.isMoving) sin(ped.walkPhaseRad) * 0.22f else 0f
         val (robeR, robeG, robeB) = when (ped.style) {
             PedestrianStyle.THOBE_WHITE -> Triple(0.94f, 0.92f, 0.86f)

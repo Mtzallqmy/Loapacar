@@ -1,0 +1,2 @@
+0 6000 
+height 0.993 width 0.557 depth 0.999
