@@ -70,6 +70,9 @@ import com.masalik.yemen.ui.theme.MasalikTheme
 import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
+    /** Debug-only: lets the emulator smoke run open a given Settings tab. Always 0 in normal use. */
+    private var testSettingsTab = 0
+
 
     private val viewModel: MasalikGameViewModel by viewModels()
     private var incomingBackup by mutableStateOf<Uri?>(null)
@@ -104,6 +107,10 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         hideSystemBarsImmersive()
         receiveSharedBackup(intent)
+        if (BuildConfig.DEBUG && intent.hasExtra("masalik_test_settings_tab")) {
+            testSettingsTab = intent.getIntExtra("masalik_test_settings_tab", 0)
+            Handler(Looper.getMainLooper()).postDelayed({ viewModel.setModal(ActiveModal.SETTINGS) }, 3000L)
+        }
         // Test-only entry point for a repeatable emulator smoke check. Release builds ignore it.
         if (BuildConfig.DEBUG && intent.getBooleanExtra("masalik_test_cockpit", false)) {
             viewModel.setCameraMode(com.masalik.yemen.game.CameraMode.COCKPIT)
@@ -462,7 +469,7 @@ private fun MasalikRootScreen(
                     onResetProgress = { vm.resetAllProgress() },
                     onRunDiagnostics = { vm.runDiagnostics() },
                     onClose = { vm.setModal(ActiveModal.MENU) },
-                    initialTab = if(state.activeModal==ActiveModal.TRIPS) 2 else 0,
+                    initialTab = if(state.activeModal==ActiveModal.TRIPS) 2 else testSettingsTab,
                     onSetTrafficDensity = { vm.updateHudSettings(state.saveState.hudSettings.copy(trafficDensity=it)) },
                     autoDriveStyle = state.autoDriveStyle,
                     onSetAutoDriveStyle = { vm.setAutoDriveStyle(it) }
