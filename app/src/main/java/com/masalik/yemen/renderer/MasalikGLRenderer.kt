@@ -1851,6 +1851,11 @@ class MasalikGLRenderer(
     private fun drawParkedCars(centerDistM: Float, livingWorld: LivingWorldSimulation) {
         for (car in livingWorld.parkedCars) {
             if (abs(car.distanceM - centerDistM) > (if (frameQuality == com.masalik.yemen.game.GraphicsQuality.LOW) 65f else 150f)) continue
+            // Parked pickups use the image-to-3D Hilux scan (real proportions, 5.26 m long); other types stay procedural.
+            if (car.type == TrafficVehicleType.PICKUP && frameQuality != com.masalik.yemen.game.GraphicsQuality.LOW) {
+                drawProp("hilux_trellis", car.worldX, car.worldY, car.worldZ, car.headingRad, 4.06f, 4.92f, 5.26f)
+                continue
+            }
             drawTrafficVehicleBody(
                 car.worldX, car.worldY, car.worldZ, car.headingRad,
                 car.type, car.colorR, car.colorG, car.colorB,
