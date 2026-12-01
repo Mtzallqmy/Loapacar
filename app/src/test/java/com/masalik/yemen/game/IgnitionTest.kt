@@ -24,3 +24,23 @@ class IgnitionTest {
         c.engineRunning = false; c.fuelLiters = 0f; c.startEngine(); assertFalse(c.engineCranking)
     }
 }
+
+class PassengerTest {
+    @Test fun boardingStopsFillTheCarAndAlightingEmptiesIt() {
+        val m = MissionsCatalog.ALL_OFFLINE_MISSIONS.first { mm -> MissionRun(mm).objectives.any { it.kind == ObjectiveKind.BOARD } }
+        val run = MissionRun(m)
+        var sawWaiting = false; var maxSeated = 0
+        for (goal in run.objectives) {
+            if (run.target?.kind == ObjectiveKind.BOARD) { sawWaiting = sawWaiting || run.waitingPassengers == PASSENGERS_PER_STOP }
+            else assertEquals(0, run.waitingPassengers)
+            val t = VehicleTelemetry(distanceAlongRoadM = goal.distance, lateralOffsetM = goal.lane,
+                speedKmh = if (goal.isStop) 0f else 10f, forwardSpeedMs = if (goal.isStop) 0f else 3f, handbrake = goal.isStop)
+            repeat(if (goal.isStop) 125 else 1) { run.advance(1f / 60f, t, if (goal.reverseRoute) Math.PI.toFloat() else 0f, 0f); run.useEquipment() }
+            maxSeated = maxOf(maxSeated, run.seatedPassengers)
+        }
+        assertTrue(sawWaiting)
+        assertTrue(maxSeated >= PASSENGERS_PER_STOP)
+        assertTrue(run.finished)
+        if (run.objectives.last().kind == ObjectiveKind.ALIGHT) assertEquals(0, run.seatedPassengers)
+    }
+}

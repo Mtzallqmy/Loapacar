@@ -56,6 +56,18 @@ class MissionRun(val mission: MissionDefinition, saved: MissionProgress? = null,
         }
         return payload
     }
+    /** People standing at the kerb for the current boarding stop. */
+    val waitingPassengers: Int get() = if (target?.kind == ObjectiveKind.BOARD) PASSENGERS_PER_STOP else 0
+    /** People seated in the car: each completed boarding stop adds a group, an alighting stop empties it. */
+    val seatedPassengers: Int get() {
+        var n = 0
+        for (i in 0 until stage) when (objectives[i].kind) {
+            ObjectiveKind.BOARD -> n += PASSENGERS_PER_STOP
+            ObjectiveKind.ALIGHT -> n = 0
+            else -> Unit
+        }
+        return n.coerceAtMost(MAX_SEATED)
+    }
     private var dwell = 0f
     var condition = saved?.cargoCondition ?: 100f
         private set
@@ -140,3 +152,6 @@ class MissionRun(val mission: MissionDefinition, saved: MissionProgress? = null,
         }
     }
 }
+
+const val PASSENGERS_PER_STOP = 2
+const val MAX_SEATED = 4

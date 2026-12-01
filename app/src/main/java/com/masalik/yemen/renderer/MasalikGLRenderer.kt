@@ -98,7 +98,10 @@ class MasalikGLRenderer(
         val orbitYawRad: Float = 0.42f,
         val orbitPitchRad: Float = 0.24f,
         val showroomZoom: Float = 1f,
-        val garageInterior: Boolean = false
+        val garageInterior: Boolean = false,
+        val objectiveKind: com.masalik.yemen.game.ObjectiveKind? = null,
+        val passengersWaiting: Int = 0,
+        val passengersSeated: Int = 0
     )
 
     private lateinit var urbanBatch: UrbanInstanceBatch
@@ -408,6 +411,7 @@ class MasalikGLRenderer(
         if (!snap.isLobbyOrGarage) {
             drawParkedCars(centerDist, snap.livingWorld)
             if (!isMirrorPass) drawYemeniPedestrians(centerDist, snap.livingWorld)
+            if (!isMirrorPass) drawBoardingGroup(snap)
             drawAiTrafficAndRival(centerDist, snap, atmo)
         }
 
@@ -1813,6 +1817,71 @@ class MasalikGLRenderer(
         }
     }
 
+
+    private var seatedPassengers = 0
+    private var boardingKey = ""
+    private var boardingAgents: List<PedestrianAgent> = emptyList()
+
+    /** Passengers waiting at the kerb of the current BOARD stop; they vanish when the stop completes. */
+    private fun drawBoardingGroup(snap: RenderFrameSnapshot) {
+        seatedPassengers = snap.passengersSeated
+        val d = snap.finishDistanceM
+        if (snap.passengersWaiting <= 0 || d == null || snap.objectiveKind != com.masalik.yemen.game.ObjectiveKind.BOARD) { boardingKey = ""; return }
+        val key = "$d/${snap.objectiveLane}/${snap.passengersWaiting}"
+        if (key != boardingKey) {
+            boardingKey = key
+            val s = RoadSplineNetwork.sampleAt(d)
+            val lane = snap.objectiveLane
+            val side = if (lane >= 0f) 1 else -1
+            val kerb = if (abs(lane) <= s.widthM * .5f) s.widthM * .5f + 1.5f else abs(lane) + 2.7f
+            val styles = PedestrianStyle.entries
+            boardingAgents = (0 until snap.passengersWaiting).map { i ->
+                val along = d + (i - (snap.passengersWaiting - 1) * .5f) * 1.1f
+                val ps = RoadSplineNetwork.sampleAt(along)
+                val lat = side * (kerb + i * .35f)
+                PedestrianAgent(
+                    id = 900 + i, anchorDistanceM = along, distanceM = along, lateralOffsetM = lat,
+                    isCrosswalkPedestrian = false, intersectionId = null, sideSign = side, walkDir = 1, walkSpeedMs = 0f,
+                    style = styles[(i + d.toInt()) % styles.size], accentR = .85f - i * .2f, accentG = .3f + i * .2f, accentB = .25f + i * .15f,
+                    isMoving = false, activity = CitizenActivity.WAITING
+                ).also {
+                    it.worldX = ps.x + ps.rightX * lat; it.worldZ = ps.z + ps.rightZ * lat
+                    val lifted = abs(lat) > ps.widthM * .5f && ps.isUrbanStreet
+                    it.worldY = ps.y + if (lifted) .18f else 0f
+                    it.headingRad = ps.headingRad - side * PI.toFloat() * .5f
+                }
+            }
+        }
+        val c = snap.telemetry
+        for (p in boardingAgents) {
+            if ((p.worldX - c.posX) * (p.worldX - c.posX) + (p.worldZ - c.posZ) * (p.worldZ - c.posZ) > 140f * 140f) continue
+            drawPedestrianCharacter(p)
+        }
+    }
+
+    /** Seated passengers inside the player's car (front passenger and rear bench). Visible from cabin views and the mirror. */
+    private fun drawCabinPassengers(t: VehicleTelemetry, cabin: CabinLayout, driverSign: Int, bodyY: Float) {
+        val n = seatedPassengers
+        if (n <= 0) return
+        val fwdX = sin(t.headingRad); val fwdZ = cos(t.headingRad)
+        val rightX = cos(t.headingRad); val rightZ = -sin(t.headingRad)
+        val dx = cabin.driverX * driverSign
+        val seats = listOf(-dx to cabin.seatZ - 1.0f, dx to cabin.seatZ - 1.0f, -dx to cabin.seatZ, 0f to cabin.seatZ - 1.0f)
+        val shirts = listOf(Triple(.82f, .80f, .72f), Triple(.28f, .38f, .52f), Triple(.60f, .30f, .26f), Triple(.30f, .45f, .36f))
+        for (i in 0 until minOf(n, seats.size)) {
+            val (x, z) = seats[i]
+            fun at(px: Float, py: Float, pz: Float) = Triple(t.posX + rightX * px + fwdX * pz, bodyY + py, t.posZ + rightZ * px + fwdZ * pz)
+            val hip = at(x, cabin.seatBaseY + .105f, z + .045f)
+            drawOrientedMesh(roundedMesh, hip.first, hip.second, hip.third, t.headingRad, 0f, 0f, .34f, .20f, .28f, .17f, .21f, .27f, roughness = .85f)
+            val sh = shirts[i % shirts.size]
+            val torso = at(x, cabin.seatY - .40f, z + .07f)
+            drawOrientedMesh(roundedMesh, torso.first, torso.second, torso.third, t.headingRad, 0f, 0f, .40f, .50f, .24f, sh.first, sh.second, sh.third, roughness = .93f)
+            val head = at(x, cabin.seatY - .02f, z + .07f)
+            drawOrientedMesh(driverHeadMesh, head.first, head.second, head.third, t.headingRad, 0f, 0f, 1f, 1f, 1f, 1f - i * .05f, .96f - i * .05f, .92f - i * .05f,
+                texId = textures.driverSkinTex, metallic = 0f, roughness = .84f)
+        }
+    }
+
     private fun drawYemeniPedestrians(centerDistM: Float, livingWorld: LivingWorldSimulation) {
         var drawn = 0
         val budget = when (frameQuality) {
@@ -2716,6 +2785,7 @@ class MasalikGLRenderer(
         drawMeshWithCurrentMatrix(roundedMesh, .102f, .107f, .111f, textures.whiteTex, 0f, 1f, 1f,
             .04f, .034f, .028f, .10f, .64f)
         drawCabinControlsAndDriver(t,cabin,driverSign,y,viewMode)
+        drawCabinPassengers(t,cabin,driverSign,y)
 
         val glass = windshields.getOrPut(cabin) {
             GpuMesh(CabinGeometry.panel(cabin.width * .954f, cabin.roof - cabin.cowl - .055f,
