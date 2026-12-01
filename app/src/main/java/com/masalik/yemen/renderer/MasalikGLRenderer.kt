@@ -1667,6 +1667,12 @@ class MasalikGLRenderer(
                     }
                 }
                 for (end in intArrayOf(-1, 1)) drawProp("wicker_basket_01", x + sin(s.headingRad) * end * 1.2f, s.y + 1.155f, z + cos(s.headingRad) * end * 1.2f, s.headingRad + end * .6f, 1.6f)
+                // Stall keeper: image-to-3D vendor scan (about 1.72 m tall), standing behind the counter facing the road.
+                if (frameQuality != com.masalik.yemen.game.GraphicsQuality.LOW) {
+                    val keeperLift = if (s.isUrbanStreet) .18f else 0f
+                    drawProp("vendor_trellis", x - s.rightX * 1.15f, s.y + keeperLift, z - s.rightZ * 1.15f,
+                        s.headingRad + PI.toFloat() * .5f, 1.72f)
+                }
                 if (atmo.nightFactor > 0.25f) drawOrientedBox(x, s.y + 2.48f, z, s.headingRad,
                     0.12f, 0.18f, 0.14f, 1f, 0.78f, 0.41f, emR = 0.9f, emG = 0.55f, emB = 0.18f)
         }
@@ -1931,12 +1937,8 @@ class MasalikGLRenderer(
         }
         for (ped in livingWorld.pedestrians.sortedBy { abs(it.distanceM - centerDistM) }) {
             if (!ped.visible || abs(ped.distanceM - centerDistM) > 115f || drawn >= budget) continue
-            val nearVendor = ped.activity == com.masalik.yemen.game.CitizenActivity.SELLING &&
-                frameQuality != com.masalik.yemen.game.GraphicsQuality.LOW &&
-                (ped.worldX - currentCamX) * (ped.worldX - currentCamX) + (ped.worldZ - currentCamZ) * (ped.worldZ - currentCamZ) < 70f * 70f
-            // Stall keepers use the image-to-3D vendor scan (about 1.72 m tall); everyone else keeps the procedural figure.
-            if (nearVendor) drawProp("vendor_trellis", ped.worldX, ped.worldY, ped.worldZ, ped.headingRad, 1.72f)
-            else drawPedestrianCharacter(ped)
+            // Stall keepers are drawn with their stand (image-to-3D vendor scan); pedestrians keep the procedural figure.
+            drawPedestrianCharacter(ped)
             drawn++
         }
     }
