@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -63,6 +64,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.masalik.yemen.audio.YemeniRadioCatalog
+import com.masalik.yemen.game.AppCredits
+import com.masalik.yemen.game.CreditStatus
 import com.masalik.yemen.game.AudioMixerSettings
 import com.masalik.yemen.game.AutoDriveStyle
 import com.masalik.yemen.game.DrivingRealismMode
@@ -111,7 +114,7 @@ fun SettingsAndSaveScreen(
     autoDriveStyle: AutoDriveStyle = AutoDriveStyle.AUTO,
     onSetAutoDriveStyle: (AutoDriveStyle) -> Unit = {}
 ) {
-    var activeTab by remember(initialTab) { mutableIntStateOf(initialTab.coerceIn(0,3)) } // 0=World&Graphics, 1=Audio, 2=Room DB, 3=Diagnostics
+    var activeTab by remember(initialTab) { mutableIntStateOf(initialTab.coerceIn(0,4)) } // 4=About & sources, 0=World&Graphics, 1=Audio, 2=Room DB, 3=Diagnostics
     var confirmResetOpen by remember { mutableStateOf(false) }
 
     LaunchedEffect(activeTab) {
@@ -186,6 +189,7 @@ fun SettingsAndSaveScreen(
             SettingsTabPill("ميكسر الصوت (6 قنوات)", Icons.Default.VolumeUp, activeTab == 1, Modifier.weight(1f)) { activeTab = 1 }
             SettingsTabPill("قاعدة بيانات الهاتف", Icons.Default.Storage, activeTab == 2, Modifier.weight(1f)) { activeTab = 2 }
             SettingsTabPill("الفحص الهندسي (10)", Icons.Default.Memory, activeTab == 3, Modifier.weight(1f)) { activeTab = 3 }
+            SettingsTabPill("حول والمصادر", Icons.Default.Info, activeTab == 4, Modifier.weight(1f)) { activeTab = 4 }
         }
 
         when (activeTab) {
@@ -401,6 +405,7 @@ fun SettingsAndSaveScreen(
                 }
             }
 
+            4 -> AboutAndSourcesTab()
             else -> {
                 Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 4.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -628,5 +633,52 @@ private fun DbStatBox(label: String, value: String, modifier: Modifier) {
     ) {
         Text(value, color = MasalikAmberSoft, fontFamily = JetBrainsMonoFontFamily, fontSize = 12.sp, fontWeight = FontWeight.Black)
         Text(label, color = MasalikMuted, fontSize = 10.sp)
+    }
+}
+
+
+@Composable
+private fun AboutAndSourcesTab() {
+    val groups = AppCredits.entries.groupBy { it.categoryAr }
+    val counts = AppCredits.entries.groupingBy { it.status }.eachCount()
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 4.dp).testTag("about_sources"),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        item {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MasalikCard)
+                .border(1.dp, MasalikBorder, RoundedCornerShape(12.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("حول التطبيق: المصادر والمراجع", color = MasalikAmberSoft, fontSize = 14.sp, fontWeight = FontWeight.Black)
+                Text("كل ما في اللعبة من خامات وأصوات ومجسمات وخطوط ومكتبات، مع جهة المصدر والترخيص وحالة التحقق. " +
+                    "المجسمات والشوارع وأحياء المدن أعمال أصلية أو مولّدة، وليست صوراً فوتوغرافية لأماكن حقيقية. " +
+                    "تاريخ آخر مراجعة للمصادر: ${AppCredits.CHECKED_ON}.", color = MasalikIvory, fontSize = 11.sp)
+                Text("بنود بترخيص مفتوح موثّق: ${counts[CreditStatus.OPEN_LICENSE] ?: 0} · أصلية: ${counts[CreditStatus.ORIGINAL] ?: 0} · " +
+                    "مولّدة بالذكاء الاصطناعي: ${counts[CreditStatus.AI_GENERATED] ?: 0} · تحتاج مراجعة المالك: ${counts[CreditStatus.NEEDS_OWNER_REVIEW] ?: 0}",
+                    color = MasalikMuted, fontSize = 10.sp)
+            }
+        }
+        for ((category, list) in groups) {
+            item { Text(category, color = MasalikAmber, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp)) }
+            items(list) { e ->
+                val tint = when (e.status) {
+                    CreditStatus.NEEDS_OWNER_REVIEW -> MasalikCrimson
+                    CreditStatus.AI_GENERATED -> MasalikAmber
+                    CreditStatus.OPEN_LICENSE -> MasalikEmerald
+                    else -> MasalikSky
+                }
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(MasalikCard)
+                    .border(1.dp, MasalikBorder, RoundedCornerShape(10.dp)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(e.nameAr, color = MasalikIvory, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        Text(e.status.labelAr, color = tint, fontSize = 10.sp, fontWeight = FontWeight.Black)
+                    }
+                    Text("المصدر: ${e.originAr}", color = MasalikMuted, fontSize = 10.sp)
+                    Text("الترخيص: ${e.licenseAr}", color = MasalikMuted, fontSize = 10.sp)
+                    e.url?.let { Text(it, color = MasalikSky, fontSize = 10.sp, fontFamily = JetBrainsMonoFontFamily) }
+                    e.noteAr?.let { Text(it, color = MasalikIvory, fontSize = 10.sp) }
+                }
+            }
+        }
+        item { Spacer(Modifier.height(16.dp)) }
     }
 }
