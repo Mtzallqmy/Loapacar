@@ -152,6 +152,22 @@ class MainActivity : ComponentActivity() {
                 }
             })
         }
+        // Test-only: stage and freeze a minibus-stop boarding scene for smoke captures.
+        if (BuildConfig.DEBUG && intent.getBooleanExtra("masalik_test_minibus_stop_hold", false)) {
+            viewModel.livingWorld.minibusStopHoldForTest = true
+            val stopHandler = Handler(Looper.getMainLooper())
+            stopHandler.post(object : Runnable {
+                override fun run() {
+                    if (!viewModel.uiState.value.profileReady) { stopHandler.postDelayed(this, 500L); return }
+                    intent.getStringExtra("masalik_test_graphics")?.let { name ->
+                        runCatching { com.masalik.yemen.game.GraphicsQuality.valueOf(name) }.getOrNull()?.let { viewModel.setGraphicsQuality(it) }
+                    }
+                    // Re-stage a few times: entering free roam recenters traffic, which
+                    // would wipe the staged scene if it happens after the first pass.
+                    for (i in 1..4) stopHandler.postDelayed({ viewModel.debugStageMinibusStopScene() }, i * 2500L)
+                }
+            })
+        }
         // Test-only entry point for a repeatable emulator smoke check. Release builds ignore it.
         if (BuildConfig.DEBUG && intent.getBooleanExtra("masalik_test_cockpit", false)) {
             viewModel.setCameraMode(com.masalik.yemen.game.CameraMode.COCKPIT)

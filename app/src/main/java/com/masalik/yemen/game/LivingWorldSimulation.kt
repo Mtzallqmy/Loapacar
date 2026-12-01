@@ -4,6 +4,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.floor
+import kotlin.math.sign
 import kotlin.math.sin
 
 enum class TrafficVehicleType {
@@ -50,6 +51,9 @@ data class TrafficVehicleAgent(
     var bodyRollDeg: Float = 0f,
     var bodyPitchDeg: Float = 0f,
     var suspensionBobM: Float = 0f,
+    var stopTargetIdx: Int = -1,
+    var stopDwellSec: Float = 0f,
+    var stopCooldownSec: Float = 0f,
     var worldX: Float = 0f,
     var worldY: Float = 0f,
     var worldZ: Float = 0f,
@@ -82,6 +86,9 @@ data class PedestrianAgent(
     val market: MarketStand? = null,
     var activity: CitizenActivity = CitizenActivity.WALKING,
     var visible: Boolean = true,
+    var minibusStopIdx: Int = -1,
+    var boardingOfId: Int = -1,
+    var hiddenUntilSec: Float = -1f,
     var crossingCycle: Int = -1,
     var activityPhaseRad: Float = 0f
 )
@@ -125,7 +132,31 @@ data class AtmosphereSnapshot(
     val sunDirZ: Float
 )
 
+/** A curbside spot where passengers wait for a passing minibus. */
+data class MinibusStop(val station: Float, val side: Int)
+
 class LivingWorldSimulation {
+
+    /** Test-only: freeze a staged minibus boarding scene for smoke captures. */
+    var minibusStopHoldForTest = false
+
+    val minibusStops: List<MinibusStop> by lazy {
+        val list = mutableListOf<MinibusStop>()
+        var d = 300f
+        var idx = 0
+        while (d < RoadSplineNetwork.TOTAL_ROAD_LENGTH_M - 300f) {
+            val smp = RoadSplineNetwork.sampleAt(d)
+            if (smp.isUrbanStreet && !smp.hasTunnel && !smp.hasBridge &&
+                RoadSplineNetwork.TRAFFIC_INTERSECTIONS.none { abs(it.distanceM - d) < 40f } &&
+                parkedCars.none { abs(it.distanceM - d) < 7f }
+            ) {
+                list.add(MinibusStop(d, if (idx % 2 == 0) 1 else -1))
+                d += 620f + (idx % 3) * 130f
+                idx++
+            } else d += 120f
+        }
+        list
+    }
 
     val trafficVehicles: MutableList<TrafficVehicleAgent> = mutableListOf()
     val pedestrians: MutableList<PedestrianAgent> = mutableListOf()
@@ -353,6 +384,24 @@ class LivingWorldSimulation {
                 1,1.1f,style,acc.first,acc.second,acc.third,isMarketResident=true,market=stand,
                 activity=if(vendor) CitizenActivity.SELLING else CitizenActivity.SHOPPING))
         }
+
+        // 4. Passengers waiting at minibus stops; a dwelling minibus picks them up.
+        for ((si, stopDef) in minibusStops.withIndex()) {
+            val smp = RoadSplineNetwork.sampleAt(stopDef.station)
+            for (k in 0..1) {
+                val acc = accents[(si + k * 2) % accents.size]
+                pedestrians.add(PedestrianAgent(
+                    id = nextId++, anchorDistanceM = stopDef.station,
+                    distanceM = stopDef.station + (k - 0.5f) * 2.2f,
+                    lateralOffsetM = stopDef.side * (smp.widthM * 0.5f + 1.45f),
+                    isCrosswalkPedestrian = false, intersectionId = null,
+                    sideSign = stopDef.side, walkDir = -stopDef.side, walkSpeedMs = 1.25f,
+                    style = styles[(si + k) % styles.size],
+                    accentR = acc.first, accentG = acc.second, accentB = acc.third,
+                    isMoving = false, activity = CitizenActivity.WAITING,
+                    minibusStopIdx = si, walkPhaseRad = si * 0.8f + k))
+            }
+        }
     }
 
     private fun generateRoadsideParkedCars(): List<ParkedCarPlacement> {
@@ -404,6 +453,49 @@ class LivingWorldSimulation {
             idx++
         }
         return list
+    }
+
+    private fun waitingAtStop(idx: Int) =
+        pedestrians.count { it.minibusStopIdx == idx && it.visible && it.boardingOfId < 0 }
+
+    private fun beginBoardingAtStop(idx: Int, minibusId: Int) {
+        pedestrians.filter { it.minibusStopIdx == idx && it.visible && it.boardingOfId < 0 }
+            .take(2).forEach { it.boardingOfId = minibusId }
+    }
+
+    /** Test-only: park the player behind the nearest stop and hold a minibus mid-boarding. */
+    fun stageMinibusStopScene(playerDistanceM: Float): Float? {
+        val vans = trafficVehicles.filter { it.type == TrafficVehicleType.MINIBUS }
+        if (vans.isEmpty()) return null
+        val rankedStops = minibusStops.indices.sortedBy { abs(minibusStops[it].station - playerDistanceM) }
+        var si = rankedStops.first()
+        var van = vans.first()
+        var matched = false
+        for (cand in rankedStops) {
+            val v = vans.filter { it.direction == minibusStops[cand].side }
+                .minByOrNull { abs(it.distanceM - minibusStops[cand].station) }
+            if (v != null) { si = cand; van = v; matched = true; break }
+        }
+        if (!matched) {
+            si = rankedStops.first()
+            van = vans.minByOrNull { abs(it.distanceM - minibusStops[si].station) } ?: return null
+        }
+        val stopDef = minibusStops[si]
+        van.distanceM = stopDef.station - van.direction * 1.2f
+        van.speedMs = 0f
+        van.stopTargetIdx = si
+        van.stopDwellSec = 9999f
+        beginBoardingAtStop(si, van.id)
+        // Freeze the boarding passengers mid-way between the sidewalk and the door.
+        val stopSample = RoadSplineNetwork.sampleAt(stopDef.station)
+        pedestrians.filter { it.boardingOfId == van.id }.forEach { ped ->
+            ped.distanceM = stopDef.station - van.direction * 1.2f
+            ped.lateralOffsetM = stopDef.side * (stopSample.widthM * 0.5f - 0.55f)
+            ped.headingRad = stopSample.headingRad - stopDef.side * (PI.toFloat() * 0.5f)
+            ped.isMoving = true
+            ped.activity = CitizenActivity.WALKING
+        }
+        return stopDef.station
     }
 
     fun update(
@@ -483,7 +575,50 @@ class LivingWorldSimulation {
             val sample = RoadSplineNetwork.sampleAt(ped.distanceM)
             val halfRoad = sample.widthM * 0.5f
 
-            if (ped.isCrosswalkPedestrian) {
+            if (ped.minibusStopIdx >= 0) {
+                // Minibus-stop passenger: waits on the sidewalk, boards a dwelling minibus.
+                val stopDef = minibusStops[ped.minibusStopIdx]
+                if (!ped.visible) {
+                    if (ped.hiddenUntilSec > 0f && elapsedSec >= ped.hiddenUntilSec) {
+                        ped.distanceM = stopDef.station + (ped.id % 2 - 0.5f) * 2.2f
+                        ped.lateralOffsetM = stopDef.side * (halfRoad + 1.45f)
+                        ped.visible = true
+                        ped.hiddenUntilSec = -1f
+                        ped.activity = CitizenActivity.WAITING
+                        ped.isMoving = false
+                    }
+                } else if (ped.boardingOfId >= 0) {
+                    val van = trafficVehicles.firstOrNull { it.id == ped.boardingOfId }
+                    if (van == null || van.stopDwellSec <= 0f || abs(van.distanceM - stopDef.station) > 12f) {
+                        ped.boardingOfId = -1
+                    } else if (!minibusStopHoldForTest) {
+                        val doorLat = van.laneOffsetM + stopDef.side * 1.05f
+                        val dLat = doorLat - ped.lateralOffsetM
+                        val dLon = van.distanceM - ped.distanceM
+                        val step = ped.walkSpeedMs * dt
+                        ped.isMoving = true
+                        ped.activity = CitizenActivity.WALKING
+                        ped.walkPhaseRad = (ped.walkPhaseRad + ped.walkSpeedMs * 4.4f * dt) % (2f * PI.toFloat())
+                        if (abs(dLat) > 0.45f) {
+                            ped.lateralOffsetM += sign(dLat) * minOf(abs(dLat), step)
+                            ped.headingRad = sample.headingRad + if (dLat > 0f) (PI.toFloat() * 0.5f) else (-PI.toFloat() * 0.5f)
+                        } else if (abs(dLon) > 0.55f) {
+                            ped.distanceM += sign(dLon) * minOf(abs(dLon), step)
+                            ped.headingRad = sample.headingRad + if (dLon > 0f) 0f else PI.toFloat()
+                        } else {
+                            // Reached the door: hop in, and come back to the stop later.
+                            ped.visible = false
+                            ped.isMoving = false
+                            ped.boardingOfId = -1
+                            ped.hiddenUntilSec = elapsedSec + 28f + (ped.id % 5) * 6f
+                        }
+                    }
+                } else {
+                    ped.isMoving = false
+                    ped.activity = CitizenActivity.WAITING
+                    ped.headingRad = sample.headingRad - stopDef.side * (PI.toFloat() * 0.5f)
+                }
+            } else if (ped.isCrosswalkPedestrian) {
                 val sig = trafficSignals.firstOrNull { it.def.id == ped.intersectionId }
                 val playerVeryClose = abs(ped.distanceM - playerDistanceM) < 9f && abs(playerSpeedMs) > 4f
                 val onRoad = abs(ped.lateralOffsetM) < halfRoad + 1.40f && ped.crossingCycle>=0
@@ -681,6 +816,44 @@ class LivingWorldSimulation {
                 if (gapToPlayer in 2f..26f) {
                     val playerDirSpeed = maxOf(0f, playerRoadSpeed * car.direction)
                     targetSpeed = minOf(targetSpeed, TrafficFlow.safeSpeed(gapToPlayer,playerDirSpeed,car.speedMs,false))
+                }
+            }
+
+            // Rule E: minibuses pull over at curbside stops to collect waiting passengers.
+            if (car.type == TrafficVehicleType.MINIBUS) {
+                car.stopCooldownSec = (car.stopCooldownSec - dt).coerceAtLeast(0f)
+                if (car.stopDwellSec > 0f) {
+                    targetSpeed = 0f
+                    if (!minibusStopHoldForTest) car.stopDwellSec -= dt
+                    if (car.stopTargetIdx >= 0) beginBoardingAtStop(car.stopTargetIdx, car.id)
+                    if (car.stopDwellSec <= 0f) {
+                        car.stopDwellSec = 0f
+                        car.stopTargetIdx = -1
+                        car.stopCooldownSec = 45f + (car.id % 30)
+                    }
+                } else if (sample.isUrbanStreet) {
+                    if (car.stopTargetIdx < 0 && car.stopCooldownSec <= 0f) {
+                        for ((si, stopDef) in minibusStops.withIndex()) {
+                            if (stopDef.side != car.direction) continue
+                            val aheadM = (stopDef.station - car.distanceM) * car.direction
+                            if (aheadM in 45f..120f && waitingAtStop(si) > 0) { car.stopTargetIdx = si; break }
+                        }
+                    }
+                    if (car.stopTargetIdx >= 0) {
+                        val stopDef = minibusStops[car.stopTargetIdx]
+                        val distToStop = (stopDef.station - car.distanceM) * car.direction
+                        when {
+                            distToStop < -8f || distToStop > 140f -> car.stopTargetIdx = -1
+                            distToStop <= 2.4f -> {
+                                targetSpeed = 0f
+                                if (car.speedMs < 0.35f) {
+                                    car.stopDwellSec = if (minibusStopHoldForTest) 9999f else 4.5f + (car.id % 3)
+                                    beginBoardingAtStop(car.stopTargetIdx, car.id)
+                                }
+                            }
+                            else -> targetSpeed = minOf(targetSpeed, distToStop * 0.32f)
+                        }
+                    }
                 }
             }
 

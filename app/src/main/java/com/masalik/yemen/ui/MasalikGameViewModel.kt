@@ -836,6 +836,15 @@ class MasalikGameViewModel(application: Application) : AndroidViewModel(applicat
         _uiState.update { it.copy(activeMission = null, activeModal = ActiveModal.DRIVING, toastMessageAr = "جارٍ تشغيل المحرك…") }
     }
 
+    /** Test-only: park the player just behind a minibus stop and hold a minibus mid-boarding. */
+    @Synchronized fun debugStageMinibusStopScene() {
+        val station = livingWorld.stageMinibusStopScene(physics.distanceAlongRoadM) ?: return
+        physics.resetToRoad(station - 45f)
+        livingWorld.recenterTraffic(station - 45f, _uiState.value.saveState.hudSettings.trafficDensity)
+        livingWorld.stageMinibusStopScene(station - 45f)
+        snapToCurrentPose()
+    }
+
     @Synchronized fun fastTravelToCity(city: YemenCityHub) {
         stopAutoDrive()
         if (run != null) {

@@ -118,7 +118,15 @@ try:
     time.sleep(65)
     print(adb("shell","logcat","-d","-s","MasalikTrafficDump:I").decode(),flush=True)
     capture("traffic-watch-late")
-    print("Captured the late traffic census and frame after ~100 s of cruising",flush=True)
+    print("Captured the late census and frame after ~100 s of cruising",flush=True)
+    # Staged minibus-stop scene: a debug extra parks the player 45 m behind a
+    # curbside stop and holds a minibus mid-boarding, two passengers walking in.
+    adb("shell","pm","clear",package)
+    adb("shell","am","start","-W","-n",package+"/com.masalik.yemen.MainActivity","--ez","masalik_test_minibus_stop_hold","true","--es","masalik_test_graphics","MEDIUM")
+    find_label("قيادة حرة",click=True)
+    time.sleep(14)
+    capture("minibus-stop")
+    print("Captured the staged minibus-stop boarding scene",flush=True)
     adb("shell","pm","clear",package)
     adb("shell","am","start","-W","-n",package+"/com.masalik.yemen.MainActivity","--ei","masalik_test_settings_tab","4")
     find_label("حول التطبيق: المصادر والمراجع")
