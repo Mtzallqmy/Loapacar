@@ -135,7 +135,7 @@ class MainActivity : ComponentActivity() {
                     intent.getStringExtra("masalik_test_graphics")?.let { name ->
                         runCatching { com.masalik.yemen.game.GraphicsQuality.valueOf(name) }.getOrNull()?.let { viewModel.setGraphicsQuality(it) }
                     }
-                    val dump = {
+                    val dump: () -> Unit = {
                         val cars = viewModel.livingWorld.trafficVehicles
                         val census = cars.joinToString("; ") { car ->
                             car.type.toString() + "@" + car.distanceM.toInt() + "m d=" + car.direction
