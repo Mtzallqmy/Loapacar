@@ -90,6 +90,21 @@ class VehiclePhysicsEngine {
     var drivetrainMode: DrivetrainMode = DrivetrainMode.FOUR_H
     var diffLockActive: Boolean = false
     var engineRunning: Boolean = true
+    /** Starter motor running: no power is delivered until it finishes (matches the 1.65 s starter sound). */
+    var crankRemainingSec: Float = 0f
+    val engineCranking: Boolean get() = crankRemainingSec > 0f
+    /** Turn the key: engine off to cranking to running. Does nothing if already running or out of fuel. */
+    fun startEngine() {
+        if (engineRunning || engineCranking || fuelLiters <= .01f) return
+        crankRemainingSec = CRANK_SEC
+    }
+    /** Session start: begin from a cold, stopped engine and run the starter. */
+    fun beginColdStart() {
+        engineRunning = false
+        crankRemainingSec = 0f
+        currentRpm = 0f
+        startEngine()
+    }
     var headlightBeamMode: HeadlightBeamMode = HeadlightBeamMode.LOW_BEAM
     var headlightsOn: Boolean
         get() = headlightBeamMode != HeadlightBeamMode.OFF
@@ -128,6 +143,7 @@ class VehiclePhysicsEngine {
     private var shiftCooldown = 0f
     private var hillHold = 0f
     private var currentRpm: Float = 800f
+    companion object { const val CRANK_SEC = 1.65f }
     private var activeGearLabel: String = "D1"
     private var prevThrottle: Float = 0f
     private var prevGearNum: Int = 1
@@ -247,6 +263,11 @@ class VehiclePhysicsEngine {
         lastCollisionImpulse = 0f
         lastTriggeredRadar = null
 
+        if (crankRemainingSec > 0f) {
+            crankRemainingSec -= dt
+            engineRunning = false
+            if (crankRemainingSec <= 0f) { crankRemainingSec = 0f; engineRunning = fuelLiters > .01f }
+        }
         if (violationClearTimerSec > 0f) {
             violationClearTimerSec -= dt
             if (violationClearTimerSec <= 0f) trafficViolationWarningAr = null
@@ -639,7 +660,7 @@ class VehiclePhysicsEngine {
         // RPM calculation
         val freeRpm = spec.idleRpm + throttle * (spec.redlineRpm - spec.idleRpm)
         val engagedRpm = maxOf(spec.idleRpm + throttle * 450f, shaftRpm)
-        val targetRpm = if (!engineRunning || fuelLiters <= .01f) 0f else
+        val targetRpm = if (engineCranking) 230f else if (!engineRunning || fuelLiters <= .01f) 0f else
             (freeRpm + (engagedRpm - freeRpm) * coupling).coerceAtMost(spec.redlineRpm)
         currentRpm += (targetRpm - currentRpm) * (dt * 9f).coerceAtMost(1f)
 

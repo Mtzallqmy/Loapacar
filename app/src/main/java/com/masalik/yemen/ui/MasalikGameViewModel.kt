@@ -567,6 +567,7 @@ class MasalikGameViewModel(application: Application) : AndroidViewModel(applicat
         audioEngine.insideCabin = state.cameraMode.isCabinView
         audioEngine.drivingActive = isDriving
         audioEngine.engineRunning = telemetry.engineRunning
+        audioEngine.engineCranking = physics.engineCranking
         audioEngine.vehicleId = physics.vehicleId
         audioEngine.engineBaseFreqHz = physics.spec.engineBaseFreqHz
         audioEngine.engineRpm = telemetry.rpm
@@ -825,7 +826,8 @@ class MasalikGameViewModel(application: Application) : AndroidViewModel(applicat
     fun startFreeRoam() {
         if (run != null) { setModal(ActiveModal.DRIVING); return }
         physics.configureAiRival(false)
-        _uiState.update { it.copy(activeMission = null, activeModal = ActiveModal.DRIVING) }
+        physics.beginColdStart()
+        _uiState.update { it.copy(activeMission = null, activeModal = ActiveModal.DRIVING, toastMessageAr = "جارٍ تشغيل المحرك…") }
     }
 
     @Synchronized fun fastTravelToCity(city: YemenCityHub) {
@@ -1040,7 +1042,10 @@ class MasalikGameViewModel(application: Application) : AndroidViewModel(applicat
         if (physics.drivetrainMode == com.masalik.yemen.game.DrivetrainMode.FOUR_H ||
             physics.drivetrainMode == com.masalik.yemen.game.DrivetrainMode.FOUR_L) physics.diffLockActive = !physics.diffLockActive
     }
-    @Synchronized fun toggleEngine() { stopAutoDrive(); physics.engineRunning = !physics.engineRunning }
+    @Synchronized fun toggleEngine() {
+        stopAutoDrive()
+        if (physics.engineRunning || physics.engineCranking) { physics.engineRunning = false; physics.crankRemainingSec = 0f } else physics.startEngine()
+    }
     fun toggleHeadlights() {
         val modes = com.masalik.yemen.game.HeadlightBeamMode.entries
         val next = modes[(modes.indexOf(physics.headlightBeamMode) + 1) % modes.size]

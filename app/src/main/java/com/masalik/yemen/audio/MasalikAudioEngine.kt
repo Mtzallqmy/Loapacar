@@ -70,6 +70,7 @@ class MasalikAudioEngine(private val assets: android.content.res.AssetManager) {
     @Volatile var mixer: AudioMixerSettings = AudioMixerSettings()
     @Volatile var radioSettings: RadioPlayerSettings = RadioPlayerSettings()
     @Volatile var engineRunning: Boolean = true
+    @Volatile var engineCranking: Boolean = false
     @Volatile var vehicleId: com.masalik.yemen.game.VehicleId = com.masalik.yemen.game.VehicleId.SHAHIQ
     @Volatile var engineBaseFreqHz: Float = 46f
     @Volatile var engineRpm: Float = 800f
@@ -194,6 +195,7 @@ class MasalikAudioEngine(private val assets: android.content.res.AssetManager) {
         var recordedPhase = 0f
         var starterIndex = ignition.size
         var wasRunning = engineRunning
+        var wasCranking = false
         val chunkSamples = 1024
         val buffer = ShortArray(chunkSamples * 2)
         var trafficPhase = 0.0
@@ -240,7 +242,10 @@ class MasalikAudioEngine(private val assets: android.content.res.AssetManager) {
         val twoPi = 2.0 * PI
 
         while (running.get()) {
-            if (drivingActive && engineRunning && !wasRunning) starterIndex = 0
+            // The starter sample plays for the whole crank; a direct restart (refuel) keeps the old edge.
+            if (drivingActive && engineCranking && !wasCranking) starterIndex = 0
+            else if (drivingActive && engineRunning && !wasRunning && !wasCranking) starterIndex = 0
+            wasCranking = engineCranking
             wasRunning = engineRunning
             val m = mixer
             val r = radioSettings
