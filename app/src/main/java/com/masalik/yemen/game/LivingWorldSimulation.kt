@@ -363,7 +363,7 @@ class LivingWorldSimulation {
             TrafficVehicleType.PICKUP,
             TrafficVehicleType.HATCHBACK,
             TrafficVehicleType.TAXI_YEMEN,
-            TrafficVehicleType.SPORTS_COUPE,
+            TrafficVehicleType.PICKUP,
             TrafficVehicleType.MINIBUS
         )
         var d = 46f

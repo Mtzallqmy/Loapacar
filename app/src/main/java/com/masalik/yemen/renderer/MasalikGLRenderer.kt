@@ -447,6 +447,20 @@ class MasalikGLRenderer(
                 }
             } else {
                 drawDetailedPlayerVehicle(t, drawVehicleId, drawCustom, snap.blinkerOn, atmo)
+                // Getting in: the scanned Yemeni driver beside the door, visible from outside cameras too.
+                if (!snap.isLobbyOrGarage && !snap.isReplayMode && snap.boardingProgress < .8f &&
+                    frameQuality != com.masalik.yemen.game.GraphicsQuality.LOW) {
+                    val cab = CabinLayout.of(t.vehicleId)
+                    val dSign = if (snap.seatSide == DriverSeatSide.LEFT_HAND) -1f else 1f
+                    val rx = cos(t.headingRad); val rz = -sin(t.headingRad)
+                    val step = (1f - snap.boardingProgress / .55f).coerceAtLeast(0f)
+                    val lat = dSign * (cab.driverX + .42f + step * (cab.width * .35f + .30f))
+                    drawProp("vendor_trellis",
+                        t.posX + rx * lat + sin(t.headingRad) * (cab.seatZ + .10f),
+                        t.posY,
+                        t.posZ + rz * lat + cos(t.headingRad) * (cab.seatZ + .10f),
+                        t.headingRad - dSign * PI.toFloat() * .5f, 1.72f)
+                }
             }
 
             // 3D Drift Smoke, Desert Dust, Rain Spray & Exhaust Backfire Flames
@@ -1697,7 +1711,7 @@ class MasalikGLRenderer(
                 }
                 // A seated resident (image-to-3D scan, cross-legged) resting at the customer side of some open stands.
                 if (open && frameQuality != com.masalik.yemen.game.GraphicsQuality.LOW &&
-                    abs(d-centerDistM)<70f && stand.seed%2==0) {
+                    abs(d-centerDistM)<70f) {
                     val seatLift = if (s.isUrbanStreet) .18f else 0f
                     drawProp("resident_seated_trellis", x + s.rightX * 1.9f + sin(s.headingRad) * .8f, s.y + seatLift,
                         z + s.rightZ * 1.9f + cos(s.headingRad) * .8f, s.headingRad - PI.toFloat() * .5f, 1.0f)
