@@ -85,6 +85,7 @@ try:
     cockpit("cockpit-tourer-night","SHAHIQ","CLEAR","city_taiz_sabir",night=True,quality="MEDIUM")
     cockpit("cockpit-taiz-day","SHAHIQ","CLEAR","city_taiz_sabir",quality="MEDIUM")
     cockpit("taiz-park-chase-far","SHAHIQ","CLEAR","city_taiz_sabir",quality="MEDIUM",camera="CHASE_FAR")
+    cockpit("cockpit-taiz-night-shops","SHAHIQ","CLEAR","city_taiz_sabir",night=True,quality="MEDIUM")
     cockpit("cockpit-pickup-rain","SAQR","HEAVY_RAIN","city_ibb_green")
     cockpit("cockpit-sedan","MADINA","CLEAR","city_sanaa_old")
     for slug, place, objective in [
@@ -106,6 +107,8 @@ try:
         find_label("انطلق في الرحلة")
         capture("menu-"+slug)
         find_label("انطلق في الرحلة",click=True)
+        if slug == "taiz-main":
+            capture(slug+"-boarding")
         find_label(objective)
         capture(slug)
         print(f"Opened {slug} from lobby and observed its first objective",flush=True)

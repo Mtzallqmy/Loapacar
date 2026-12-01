@@ -429,7 +429,22 @@ class MasalikGLRenderer(
                     snap.weather, snap.blinkerOn, !snap.isLobbyOrGarage && !snap.isReplayMode && snap.rearMirrorEnabled &&
                         snap.cameraMode != CameraMode.CABIN_PEDALS &&
                         frameQuality != com.masalik.yemen.game.GraphicsQuality.LOW,
-                    if(snap.garageInterior) CameraMode.CABIN_PASSENGER else if(snap.isReplayMode) CameraMode.COCKPIT else snap.cameraMode)
+                    if(snap.garageInterior) CameraMode.CABIN_PASSENGER else if(snap.isReplayMode) CameraMode.COCKPIT else snap.cameraMode,
+                    if (snap.isLobbyOrGarage || snap.isReplayMode) 1f else snap.boardingProgress)
+                // Getting in: the scanned Yemeni driver stands beside the door and steps toward the seat.
+                if (!snap.isLobbyOrGarage && !snap.isReplayMode && snap.cameraMode == CameraMode.COCKPIT &&
+                    snap.boardingProgress < .55f && frameQuality != com.masalik.yemen.game.GraphicsQuality.LOW) {
+                    val cab = CabinLayout.of(t.vehicleId)
+                    val dSign = if (snap.seatSide == DriverSeatSide.LEFT_HAND) -1f else 1f
+                    val rx = cos(t.headingRad); val rz = -sin(t.headingRad)
+                    val step = 1f - snap.boardingProgress / .55f
+                    val lat = dSign * (cab.driverX + .42f + step * (cab.width * .35f + .30f))
+                    drawProp("vendor_trellis",
+                        t.posX + rx * lat + sin(t.headingRad) * (cab.seatZ + .10f),
+                        t.posY,
+                        t.posZ + rz * lat + cos(t.headingRad) * (cab.seatZ + .10f),
+                        t.headingRad - dSign * PI.toFloat() * .5f, 1.72f)
+                }
             } else {
                 drawDetailedPlayerVehicle(t, drawVehicleId, drawCustom, snap.blinkerOn, atmo)
             }
@@ -2768,7 +2783,8 @@ class MasalikGLRenderer(
         weather: WeatherPreset,
         blinker: Boolean,
         liveMirror: Boolean,
-        viewMode: CameraMode
+        viewMode: CameraMode,
+        boardingProgress: Float = 1f
     ) {
         val cabin = CabinLayout.of(t.vehicleId)
         val driverSign = if (seatSide == DriverSeatSide.LEFT_HAND) -1 else 1
@@ -2838,7 +2854,7 @@ class MasalikGLRenderer(
         Matrix.scaleM(modelMatrix, 0, .133f, .115f, .045f)
         drawMeshWithCurrentMatrix(roundedMesh, .102f, .107f, .111f, textures.whiteTex, 0f, 1f, 1f,
             .04f, .034f, .028f, .10f, .64f)
-        drawCabinControlsAndDriver(t,cabin,driverSign,y,viewMode)
+        drawCabinControlsAndDriver(t,cabin,driverSign,y,viewMode,boardingProgress)
         drawCabinPassengers(t,cabin,driverSign,y)
 
         val glass = windshields.getOrPut(cabin) {
@@ -2891,7 +2907,7 @@ class MasalikGLRenderer(
     /** Driver anatomy and all mechanical controls share the same cabin coordinate system.
      * The head is omitted only in a true eye-level first-person or pedal camera. */
     private fun drawCabinControlsAndDriver(t:VehicleTelemetry,cabin:CabinLayout,driverSign:Int,
-                                          bodyY:Float,viewMode:CameraMode) {
+                                          bodyY:Float,viewMode:CameraMode,boardingProgress:Float=1f) {
         val driverX=cabin.driverX*driverSign
         val fwdX=sin(t.headingRad);val fwdZ=cos(t.headingRad)
         val rightX=cos(t.headingRad);val rightZ=-sin(t.headingRad)
@@ -2952,7 +2968,7 @@ class MasalikGLRenderer(
         val shirtR=.79f;val shirtG=.76f;val shirtB=.67f
         val jeansR=.17f;val jeansG=.22f;val jeansB=.28f
 
-        if(viewMode!=CameraMode.CABIN_PEDALS) {
+        if(viewMode!=CameraMode.CABIN_PEDALS && boardingProgress>=.55f) {
             part(hip,.34f,.20f,.28f,jeansR,jeansG,jeansB,true)
             val torso=world(hip.mix(shoulders,.58f))
             drawOrientedMesh(driverShirtMesh,torso.x,torso.y,torso.z,t.headingRad,7f,lean*45f,
@@ -2967,7 +2983,7 @@ class MasalikGLRenderer(
         // Seated legs: the right foot changes between gas and brake. The left foot
         // depresses the clutch only in manual mode and rests otherwise.
         val footRight=gas.mix(brake,(cabinMotion.brake*3.5f).coerceIn(0f,1f))
-        for(side in intArrayOf(-1,1)) {
+        for(side in intArrayOf(-1,1)) if (boardingProgress>=.55f) {
             val foot=if(side>0) footRight else clutch
             val h=CabinPoint(hip.x+side*.115f,hip.y,hip.z+.075f)
             val ankle=CabinPoint(foot.x,foot.y-.05f,foot.z-.13f)
@@ -2978,7 +2994,7 @@ class MasalikGLRenderer(
             part(CabinPoint(foot.x,foot.y-.091f,foot.z-.108f),.105f,.025f,.24f,.045f,.047f,.048f)
         }
 
-        if(viewMode!=CameraMode.CABIN_PEDALS) {
+        if(viewMode!=CameraMode.CABIN_PEDALS && boardingProgress>=.55f) {
             val gearReach=sin(cabinMotion.gearReach*PI.toFloat()).coerceIn(0f,1f)
             val parkingReach=sin(cabinMotion.parkingReach*PI.toFloat()).coerceIn(0f,1f)
             for(side in intArrayOf(-1,1)) {
@@ -3000,7 +3016,7 @@ class MasalikGLRenderer(
                 part(CabinPoint(hand.x-side*.039f,hand.y+.011f,hand.z),.039f,.052f,.048f,skinR,skinG,skinB,true)
             }
         }
-        if(viewMode==CameraMode.CABIN_PASSENGER) {
+        if(viewMode==CameraMode.CABIN_PASSENGER && boardingProgress>=.55f) {
             // Anatomical CC0 MakeHuman head and neck topology, with an original
             // procedural complexion and close-cropped hair texture. No real person's likeness.
             val head=CabinPoint(driverX+lean,cabin.seatY-.012f,cabin.seatZ+.065f+pitchLean)
