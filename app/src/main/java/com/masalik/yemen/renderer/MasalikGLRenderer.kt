@@ -1309,7 +1309,7 @@ class MasalikGLRenderer(
                             drawOrientedBox(ax, sample.y + 2.62f, az, sample.headingRad, 1.25f, .07f, buildingD * .74f, 1f, 1f, 1f, texId = awningClothTex(use.ordinal), roughness = .95f)
                             val fx = sample.x + sample.rightX * (shop - side * 1.22f)
                             val fz = sample.z + sample.rightZ * (shop - side * 1.22f)
-                            drawOrientedBox(fx, sample.y + 2.5f, fz, sample.headingRad, .05f, .22f, buildingD * .74f, awn.first * .85f, awn.second * .85f, awn.third * .85f, roughness = .95f)
+                            drawOrientedBox(fx, sample.y + 2.5f, fz, sample.headingRad, .05f, .22f, buildingD * .74f, .92f, .92f, .92f, texId = awningClothTex(use.ordinal), roughness = .95f)
                         }
                     }
 
@@ -1641,7 +1641,9 @@ class MasalikGLRenderer(
                     drawOrientedBox(x,s.y+2.67f,z,s.headingRad,1.8f,.12f,3.3f,1f,1f,1f,texId=canopyTex,roughness=.9f)
                 else drawOrientedBox(x,s.y+2.67f,z,s.headingRad,1.8f,.12f,3.3f,r,g,b)
                 // Hanging front valance and a closed shutter at night.
-                drawOrientedBox(x+s.rightX*.83f,s.y+2.50f,z+s.rightZ*.83f,s.headingRad,.07f,.24f,3.3f,r,g,b)
+                if (frameQuality!=com.masalik.yemen.game.GraphicsQuality.LOW)
+                    drawOrientedBox(x+s.rightX*.83f,s.y+2.50f,z+s.rightZ*.83f,s.headingRad,.07f,.24f,3.3f,.92f,.92f,.92f,texId=canopyTex,roughness=.9f)
+                else drawOrientedBox(x+s.rightX*.83f,s.y+2.50f,z+s.rightZ*.83f,s.headingRad,.07f,.24f,3.3f,r,g,b)
                 if (!open) {
                     drawOrientedBox(x+s.rightX*.57f,s.y+1.85f,z+s.rightZ*.57f,s.headingRad,.08f,1.20f,2.8f,.38f,.39f,.37f,metallic=.28f)
                     continue
