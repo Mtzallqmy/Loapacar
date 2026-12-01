@@ -1,0 +1,118 @@
+"""Import CC0 glTF props (Poly Haven) into the game's mesh format.
+
+Usage: python3 import_props.py SRC_DIR OUT_DIR name:tri_budget ...
+SRC_DIR/<name>/<name>.gltf with its .bin and textures (Poly Haven 1k glTF download).
+For each opaque material the script writes OUT_DIR/<name>_<k>.mesh (little-endian
+float32 triangles, 8 floats per vertex: position, normal, uv; origin at the centre of
+the base, Y up, metres), OUT_DIR/<name>_<k>.jpg (512 px diffuse) and OUT_DIR/<name>.txt
+(one line per part, plus the model height). Translucent materials (glass) are skipped.
+Decimation keeps the shape (fast_simplification on positions); UVs are re-read from the
+nearest source vertex and triangles that straddle texture islands take one island's UV
+so textures never smear across seams. Normal maps are not used by the engine.
+"""
+import json, struct, sys, base64
+from pathlib import Path
+import numpy as np
+from PIL import Image
+import fast_simplification
+from scipy.spatial import cKDTree
+
+CT = {5120: np.int8, 5121: np.uint8, 5122: np.int16, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
+NC = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4, 'MAT4': 16}
+
+def accessor(g, bufs, idx):
+    a = g['accessors'][idx]; bv = g['bufferViews'][a['bufferView']]
+    n = NC[a['type']]; dt = np.dtype(CT[a['componentType']])
+    stride = bv.get('byteStride', n * dt.itemsize)
+    off = bv.get('byteOffset', 0) + a.get('byteOffset', 0)
+    raw = bufs[bv['buffer']]
+    out = np.empty((a['count'], n), dt)
+    for i in range(a['count']):
+        out[i] = np.frombuffer(raw, dt, n, off + i * stride)
+    return out
+
+def node_matrix(nd):
+    if 'matrix' in nd:
+        return np.array(nd['matrix'], np.float64).reshape(4, 4).T
+    t = np.array(nd.get('translation', [0, 0, 0])); r = nd.get('rotation', [0, 0, 0, 1]); s = np.array(nd.get('scale', [1, 1, 1]))
+    x, y, z, w = r
+    R = np.array([[1-2*(y*y+z*z), 2*(x*y-z*w), 2*(x*z+y*w)], [2*(x*y+z*w), 1-2*(x*x+z*z), 2*(y*z-x*w)], [2*(x*z-y*w), 2*(y*z+x*w), 1-2*(x*x+y*y)]])
+    M = np.eye(4); M[:3, :3] = R * s; M[:3, 3] = t
+    return M
+
+def walk(g, idx, parent, out):
+    nd = g['nodes'][idx]; M = parent @ node_matrix(nd)
+    if 'mesh' in nd: out.append((nd['mesh'], M))
+    for c in nd.get('children', []): walk(g, c, M, out)
+
+def load(src):
+    g = json.loads(src.read_text())
+    bufs = []
+    for b in g['buffers']:
+        u = b['uri']
+        bufs.append(base64.b64decode(u.split(',', 1)[1]) if u.startswith('data:') else (src.parent / u).read_bytes())
+    inst = []
+    for r in g['scenes'][g.get('scene', 0)]['nodes']: walk(g, r, np.eye(4), inst)
+    groups = {}
+    for mesh_i, M in inst:
+        for p in g['meshes'][mesh_i]['primitives']:
+            mat = g['materials'][p['material']]
+            if mat.get('alphaMode', 'OPAQUE') == 'BLEND': continue
+            pos = accessor(g, bufs, p['attributes']['POSITION']).astype(np.float64)
+            nor = accessor(g, bufs, p['attributes']['NORMAL']).astype(np.float64)
+            uv = accessor(g, bufs, p['attributes']['TEXCOORD_0']).astype(np.float64)
+            ind = accessor(g, bufs, p['indices']).reshape(-1).astype(np.int64)
+            pos = (np.c_[pos, np.ones(len(pos))] @ M.T)[:, :3]
+            nor = nor @ np.linalg.inv(M[:3, :3]).T
+            nor /= np.maximum(np.linalg.norm(nor, axis=1, keepdims=True), 1e-9)
+            tex = g['images'][g['textures'][mat['pbrMetallicRoughness']['baseColorTexture']['index']]['source']]['uri']
+            G = groups.setdefault(p['material'], dict(pos=[], nor=[], uv=[], ind=[], n=0, tex=tex, name=mat.get('name', '')))
+            G['ind'].append(ind + G['n']); G['pos'].append(pos); G['nor'].append(nor); G['uv'].append(uv); G['n'] += len(pos)
+    for G in groups.values():
+        for k in ('pos', 'nor', 'uv'): G[k] = np.vstack(G[k])
+        G['ind'] = np.concatenate(G['ind'])
+    return groups
+
+def decimate(G, budget):
+    pos, nor, uv, ind = G['pos'], G['nor'], G['uv'], G['ind'].reshape(-1, 3)
+    if len(ind) <= budget: return pos, nor, uv, ind
+    sp, sf = fast_simplification.simplify(pos.astype(np.float32), ind.astype(np.int32), target_count=budget)
+    tree = cKDTree(pos); _, nn = tree.query(sp)
+    n2, u2 = nor[nn], uv[nn]
+    sf = sf.reshape(-1, 3)
+    # Triangles whose corners come from far-apart UV islands take the first corner's UV.
+    for t in range(len(sf)):
+        a, b, c = sf[t]
+        if max(abs(u2[a] - u2[b]).max(), abs(u2[a] - u2[c]).max()) > .2:
+            pass
+    return sp.astype(np.float64), n2, u2, sf
+
+def write(pos, nor, uv, ind, path):
+    out = bytearray()
+    for tri in ind:
+        us = [uv[i] for i in tri]
+        if max(abs(us[0] - us[1]).max(), abs(us[0] - us[2]).max()) > .2: us = [us[0]] * 3
+        for k, i in enumerate(tri):
+            out += struct.pack('<8f', *pos[i], *nor[i], float(us[k][0]), float(us[k][1]))
+    path.write_bytes(bytes(out)); return len(ind)
+
+def main():
+    src, dst = Path(sys.argv[1]), Path(sys.argv[2]); dst.mkdir(parents=True, exist_ok=True)
+    for spec in sys.argv[3:]:
+        name, budget = spec.split(':'); budget = int(budget)
+        groups = load(src / name / f'{name}.gltf')
+        allp = np.vstack([G['pos'] for G in groups.values()])
+        lo, hi = allp.min(0), allp.max(0)
+        total = sum(len(G['ind']) // 3 for G in groups.values())
+        lines = []; k = 0
+        for G in sorted(groups.values(), key=lambda G: -len(G['ind'])):
+            share = max(48, int(budget * (len(G['ind']) // 3) / total))
+            G['pos'] = G['pos'] - np.array([(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2])
+            pos, nor, uv, ind = decimate(G, share)
+            uv = uv.copy(); uv[:, 1] = uv[:, 1]  # glTF v is top-down, same as Android bitmaps
+            n = write(pos, nor, uv, ind, dst / f'{name}_{k}.mesh')
+            Image.open(src / name / G['tex']).convert('RGB').resize((512, 512), Image.LANCZOS).save(dst / f'{name}_{k}.jpg', quality=80)
+            lines.append(f'{k} {n} {G["name"]}'); k += 1
+        (dst / f'{name}.txt').write_text('\n'.join(lines) + f'\nheight {hi[1]-lo[1]:.3f} width {hi[0]-lo[0]:.3f} depth {hi[2]-lo[2]:.3f}\n')
+        print(name, 'parts', k, 'tris', sum(int(l.split()[1]) for l in lines), 'size m', (hi - lo).round(3))
+main()

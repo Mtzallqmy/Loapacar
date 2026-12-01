@@ -1,0 +1,2 @@
+0 792 wooden_crate_01
+height 0.350 width 0.825 depth 0.409

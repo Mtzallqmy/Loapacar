@@ -1,0 +1,3 @@
+0 2021 street_lamp_01
+1 48 street_lamp_01_bulb
+height 3.871 width 0.704 depth 0.386

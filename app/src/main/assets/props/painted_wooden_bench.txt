@@ -1,0 +1,2 @@
+0 630 painted_wooden_bench
+height 0.889 width 1.165 depth 0.497

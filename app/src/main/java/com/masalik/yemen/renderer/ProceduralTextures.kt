@@ -99,6 +99,10 @@ class ProceduralTextures(private val assets: android.content.res.AssetManager) {
         contactShadowTex = uploadBitmap(createContactShadowBitmap(), repeat = false)
     }
 
+    /** Uploads a bundled JPEG (e.g. a CC0 scanned prop texture) as a repeating, mip-mapped texture. */
+    fun uploadPhotoAsset(path: String): Int =
+        uploadBitmap(assets.open(path).use { android.graphics.BitmapFactory.decodeStream(it) }, repeat = true)
+
     private fun districtSign(label: String,background: Int=Color.rgb(28,65,58)): Bitmap {
         val image = Bitmap.createBitmap(512, 96, Bitmap.Config.ARGB_8888)
         val c=Canvas(image)
@@ -182,7 +186,9 @@ class ProceduralTextures(private val assets: android.content.res.AssetManager) {
         val c = Canvas(bmp); val p = Paint(Paint.ANTI_ALIAS_FLAG)
         c.drawColor(if (coastal) Color.rgb(218, 202, 174) else Color.rgb(172, 128, 87))
         val rng = Random(if (coastal) 67 else 89)
-        for (row in 0 until 32) for (col in -1..16) {
+        // Inland (Zabid-style) walls use a real CC0 brick photograph (Poly Haven brown_brick_02); coastal keeps the drawn brick.
+        if (!coastal) c.drawBitmap(photo("brown_brick_02"), null, android.graphics.Rect(0, 0, 512, 512), null)
+        else for (row in 0 until 32) for (col in -1..16) {
             val x = col * 34f + (row % 2) * 17f; val y = row * 16f
             val shade = rng.nextInt(-12, 13)
             p.color = if (coastal) Color.rgb(210 + shade, 194 + shade, 166 + shade)
@@ -715,18 +721,10 @@ class ProceduralTextures(private val assets: android.content.res.AssetManager) {
         val h = 512
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
-        c.drawColor(Color.rgb(202, 162, 116))
+        // Real CC0 clay plaster photograph (Poly Haven clay_plaster) as the wall; windows and whitewash are drawn over it.
+        c.drawBitmap(photo("clay_plaster"), null, android.graphics.Rect(0, 0, w, h), null)
         val p = Paint().apply { isAntiAlias = true }
         val rng = Random(444)
-
-        // Subtle organic sun-baked mud plaster striations
-        for (i in 0 until 2400) {
-            val s = rng.nextInt(-14, 14)
-            p.color = Color.rgb(198 + s, 158 + s, 112 + s)
-            val rx = rng.nextFloat() * w
-            val ry = rng.nextFloat() * h
-            c.drawRect(rx, ry, rx + 12f, ry + 4f, p)
-        }
         // Iconic lime-whitewashed upper defensive crown
         p.color = Color.rgb(248, 244, 232)
         c.drawRect(0f, 0f, w.toFloat(), 112f, p)

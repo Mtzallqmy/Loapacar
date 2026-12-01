@@ -1,0 +1,2 @@
+0 2614 wicker_basket_01
+height 0.117 width 0.383 depth 0.295

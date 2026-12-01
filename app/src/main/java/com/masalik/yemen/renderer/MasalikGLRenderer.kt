@@ -1600,13 +1600,13 @@ class MasalikGLRenderer(
         // Benches either side of the path, backs to the outside.
         for ((o, depth) in tb.parkBenches) {
             val (bx, by, bz) = px(o, depth)
-            val (ox, _, oz) = px(o + (if (o < 0f) -0.22f else 0.22f), depth)
-            drawOrientedBox(bx, by + lift + 0.42f, bz, h, 1.7f, 0.10f, 0.5f, 0.45f, 0.30f, 0.17f, roughness = 0.85f)
-            drawOrientedBox(ox, by + lift + 0.75f, oz, h, 1.7f, 0.5f, 0.08f, 0.42f, 0.28f, 0.16f, roughness = 0.85f)
-            for (leg in intArrayOf(-1, 1)) {
-                val (lx, _, lz) = px(o, depth + leg * 0.7f)
-                drawOrientedBox(lx, by + lift + 0.2f, lz, h, 0.08f, 0.4f, 0.4f, 0.18f, 0.18f, 0.20f, metallic = 0.5f)
-            }
+            // Scanned CC0 bench (Poly Haven painted_wooden_bench); the back faces away from the path.
+            drawProp("painted_wooden_bench", bx, by + lift, bz, if (o < 0f) h else h + PI.toFloat(), 1.45f)
+        }
+        // Pedestrian lamps (scanned CC0 street_lamp_01) along the path edge.
+        if (!low) for (o in floatArrayOf(-pk.halfLenM * .5f, 0f, pk.halfLenM * .5f)) {
+            val (lx, ly, lz) = px(o, 1.2f)
+            drawProp("street_lamp_01", lx, ly + lift, lz, h, 1f)
         }
         // Trees.
         val trees = if (low) tb.parkTrees.take(2) else tb.parkTrees
@@ -1650,8 +1650,7 @@ class MasalikGLRenderer(
                 }
                 for (crate in -1..1) {
                     val along = crate * 0.82f
-                    drawOrientedBox(x + sin(s.headingRad) * along, s.y + 1.28f, z + cos(s.headingRad) * along, s.headingRad,
-                        0.85f, 0.25f, 0.68f, 0.47f, 0.34f, 0.18f)
+                    drawProp("wooden_crate_01", x + sin(s.headingRad) * along, s.y + 1.155f, z + cos(s.headingRad) * along, s.headingRad, 1.03f, 0.75f, 1.65f)
                     if (frameQuality != com.masalik.yemen.game.GraphicsQuality.LOW) for (fruit in -1..1) {
                         val (pr,pg,pb)=when(stand.goods) {
                             MarketGoods.PRODUCE -> if(crate==0) Triple(.76f,.20f,.11f) else Triple(.28f,.58f,.14f)
@@ -1667,6 +1666,7 @@ class MasalikGLRenderer(
                             s.headingRad, 0f, 0f, width, if(stand.goods==MarketGoods.TEXTILES) .095f else .21f, depth,pr,pg,pb)
                     }
                 }
+                for (end in intArrayOf(-1, 1)) drawProp("wicker_basket_01", x + sin(s.headingRad) * end * 1.2f, s.y + 1.155f, z + cos(s.headingRad) * end * 1.2f, s.headingRad + end * .6f, 1.6f)
                 if (atmo.nightFactor > 0.25f) drawOrientedBox(x, s.y + 2.48f, z, s.headingRad,
                     0.12f, 0.18f, 0.14f, 1f, 0.78f, 0.41f, emR = 0.9f, emG = 0.55f, emB = 0.18f)
         }
@@ -1841,6 +1841,24 @@ class MasalikGLRenderer(
 
     private var seatedPassengers = 0
     private val awningColors = listOf(Triple(.70f,.16f,.14f), Triple(.14f,.40f,.56f), Triple(.86f,.66f,.20f), Triple(.18f,.50f,.30f), Triple(.80f,.42f,.14f), Triple(.52f,.24f,.50f))
+    /** A scanned CC0 prop: one GPU mesh and diffuse texture per material (see art/props/import_props.py). */
+    private class PropModel(val parts: List<Pair<GpuMesh, Int>>)
+    private val propModels = HashMap<String, PropModel>()
+    private fun propModel(name: String): PropModel = propModels.getOrPut(name) {
+        val count = assets.open("props/$name.txt").bufferedReader().readLines().count { it.isNotBlank() && !it.startsWith("height") }
+        PropModel((0 until count).map { k ->
+            val bytes = assets.open("props/${name}_$k.mesh").use { it.readBytes() }
+            val data = FloatArray(bytes.size / 4)
+            ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer().get(data)
+            GpuMesh(data) to textures.uploadPhotoAsset("props/${name}_$k.jpg")
+        })
+    }
+    /** Draws a scanned prop with its base centre at (x, y, z); sx/sy/sz scale it (1 = real size in metres). */
+    private fun drawProp(name: String, x: Float, y: Float, z: Float, heading: Float, sx: Float = 1f, sy: Float = sx, sz: Float = sx) {
+        for ((mesh, tex) in propModel(name).parts)
+            drawOrientedMesh(mesh, x, y, z, heading, 0f, 0f, sx, sy, sz, 1f, 1f, 1f, texId = tex, roughness = .82f)
+    }
+
     private var boardingKey = ""
     private var boardingAgents: List<PedestrianAgent> = emptyList()
 
