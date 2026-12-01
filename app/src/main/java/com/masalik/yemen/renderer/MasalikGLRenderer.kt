@@ -1856,6 +1856,11 @@ class MasalikGLRenderer(
                 drawProp("hilux_trellis", car.worldX, car.worldY, car.worldZ, car.headingRad, 4.06f, 4.92f, 5.26f)
                 continue
             }
+            // The minibus scan faces -Z (TRELLIS output), so it is rotated half a turn.
+            if (car.type == TrafficVehicleType.MINIBUS && frameQuality != com.masalik.yemen.game.GraphicsQuality.LOW) {
+                drawProp("minibus_trellis", car.worldX, car.worldY, car.worldZ, car.headingRad + PI.toFloat(), 3.72f, 4.96f, 4.70f)
+                continue
+            }
             drawTrafficVehicleBody(
                 car.worldX, car.worldY, car.worldZ, car.headingRad,
                 car.type, car.colorR, car.colorG, car.colorB,
