@@ -660,6 +660,7 @@ class MasalikGameViewModel(application: Application) : AndroidViewModel(applicat
             finishDistanceM = run?.target?.distance,
                 objectiveLane = run?.target?.lane ?: 2.85f,
                 isStop = run?.target?.isStop ?: false,
+                boardingProgress = 1f - physics.boardingRemainingSec / com.masalik.yemen.game.VehiclePhysicsEngine.BOARDING_SEC,
                 controls = currentSave.hudSettings,
             blinkerOn = blinkerPhase,
             wheelStyle = currentSave.hudSettings.smartWheel.wheelStyle,
