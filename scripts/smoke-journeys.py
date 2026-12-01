@@ -126,6 +126,8 @@ try:
     find_label("قيادة حرة",click=True)
     time.sleep(14)
     capture("minibus-stop")
+    print(adb("shell","logcat","-d","-s","MasalikMinibusStop:I").decode(),flush=True)
+    capture("minibus-stop-b")
     print("Captured the staged minibus-stop boarding scene",flush=True)
     adb("shell","pm","clear",package)
     adb("shell","am","start","-W","-n",package+"/com.masalik.yemen.MainActivity","--ei","masalik_test_settings_tab","4")

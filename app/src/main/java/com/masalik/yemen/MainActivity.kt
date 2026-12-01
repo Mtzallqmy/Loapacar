@@ -168,6 +168,7 @@ class MainActivity : ComponentActivity() {
                     stopHandler.postDelayed(object : Runnable {
                         override fun run() {
                             if (viewModel.uiState.value.activeModal != ActiveModal.DRIVING) { stopHandler.postDelayed(this, 500L); return }
+                            android.util.Log.i("MasalikMinibusStop", "gate passed, staging")
                             viewModel.debugStageMinibusStopScene()
                             for (i in 1..4) stopHandler.postDelayed({ viewModel.debugStageMinibusStopScene() }, i * 2000L)
                         }

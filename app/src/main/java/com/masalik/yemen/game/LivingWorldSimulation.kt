@@ -486,6 +486,10 @@ class LivingWorldSimulation {
         van.stopTargetIdx = si
         van.stopDwellSec = 9999f
         beginBoardingAtStop(si, van.id)
+        android.util.Log.i("MasalikMinibusStop", "staged stop=" + si + " station=" + stopDef.station.toInt() +
+            " side=" + stopDef.side + " van=" + van.id + " dir=" + van.direction +
+            " boarding=" + pedestrians.count { it.boardingOfId == van.id } +
+            " waiting=" + waitingAtStop(si) + " stops=" + minibusStops.size)
         // Freeze the boarding passengers mid-way between the sidewalk and the door.
         val stopSample = RoadSplineNetwork.sampleAt(stopDef.station)
         pedestrians.filter { it.boardingOfId == van.id }.forEach { ped ->

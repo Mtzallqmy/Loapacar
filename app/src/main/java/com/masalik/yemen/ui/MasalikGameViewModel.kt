@@ -838,7 +838,10 @@ class MasalikGameViewModel(application: Application) : AndroidViewModel(applicat
 
     /** Test-only: park the player just behind a minibus stop and hold a minibus mid-boarding. */
     @Synchronized fun debugStageMinibusStopScene() {
-        val station = livingWorld.stageMinibusStopScene(physics.distanceAlongRoadM) ?: return
+        val station = livingWorld.stageMinibusStopScene(physics.distanceAlongRoadM)
+        android.util.Log.i("MasalikMinibusStop", "debugStage: player=" + physics.distanceAlongRoadM.toInt() +
+            " firstStation=" + (station?.toInt() ?: -1))
+        if (station == null) return
         physics.resetToRoad(station - 45f)
         livingWorld.recenterTraffic(station - 45f, _uiState.value.saveState.hudSettings.trafficDensity)
         livingWorld.stageMinibusStopScene(station - 45f)
