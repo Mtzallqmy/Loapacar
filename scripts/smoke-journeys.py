@@ -112,6 +112,13 @@ try:
     time.sleep(12)
     capture("traffic-watch-3")
     print("Captured the traffic census and three cruising watch frames 12 s apart",flush=True)
+    # Keep cruising ~65 s more: at cruise speed the player outruns the whole
+    # initial spawn bubble, so the late census (logged at +100 s) can only show
+    # recycled respawns, and the late frame must still have live traffic.
+    time.sleep(65)
+    print(adb("shell","logcat","-d","-s","MasalikTrafficDump:I").decode(),flush=True)
+    capture("traffic-watch-late")
+    print("Captured the late traffic census and frame after ~100 s of cruising",flush=True)
     adb("shell","pm","clear",package)
     adb("shell","am","start","-W","-n",package+"/com.masalik.yemen.MainActivity","--ei","masalik_test_settings_tab","4")
     find_label("حول التطبيق: المصادر والمراجع")

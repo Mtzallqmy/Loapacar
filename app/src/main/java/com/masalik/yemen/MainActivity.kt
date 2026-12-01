@@ -135,13 +135,18 @@ class MainActivity : ComponentActivity() {
                     intent.getStringExtra("masalik_test_graphics")?.let { name ->
                         runCatching { com.masalik.yemen.game.GraphicsQuality.valueOf(name) }.getOrNull()?.let { viewModel.setGraphicsQuality(it) }
                     }
-                    dumpHandler.postDelayed({
+                    val dump = {
                         val cars = viewModel.livingWorld.trafficVehicles
                         val census = cars.joinToString("; ") { car ->
                             car.type.toString() + "@" + car.distanceM.toInt() + "m d=" + car.direction
                         }
                         android.util.Log.i("MasalikTrafficDump", "count=" + cars.size + " :: " + census)
-                    }, 9000L)
+                    }
+                    // Early census right after spawn, late census after ~100 s: by then the
+                    // cruising player has outrun the initial bubble, so every nearby car in
+                    // the late census must be a recycled respawn (or a car that kept pace).
+                    dumpHandler.postDelayed(dump, 9000L)
+                    dumpHandler.postDelayed(dump, 100000L)
                 }
             })
         }
