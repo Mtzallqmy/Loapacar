@@ -1531,7 +1531,7 @@ class MasalikGLRenderer(
                 }
                 com.masalik.yemen.game.TaizBoulevard.PropKind.KERB_TREE -> {
                     if (low) continue
-                    drawOrientedBox(x, s.y + lift + 0.17f, z, s.headingRad, 1.1f, 0.34f, 1.1f, 0.62f, 0.60f, 0.55f, texId = textures.sidewalkStoneTex, roughness = 0.9f)
+                    drawOrientedBox(x, s.y + lift + 0.17f, z, s.headingRad, 1.1f, 0.34f, 1.1f, 0.62f, 0.60f, 0.55f, texId = textures.parkStoneTex, roughness = 0.9f)
                     for ((mat, mesh) in hillTreeMeshes) drawOrientedMesh(mesh, x, s.y + lift + 0.30f, z, s.headingRad + p.d, 0f, 0f, 0.46f, 0.46f, 0.46f, mat.r, mat.g, mat.b, roughness = .94f)
                 }
             }
@@ -1553,29 +1553,29 @@ class MasalikGLRenderer(
         drawOrientedBox(gx, gy + lift * .5f - 0.1f, gz, h, pk.depthM, lift + 0.2f, len, 0.30f, 0.50f, 0.22f, roughness = 0.97f)
         // Stone path from the gate to the fountain.
         val (pxx, pyy, pzz) = px(0f, tb.FOUNTAIN_LANE_FROM_WALL * .5f)
-        drawOrientedBox(pxx, pyy + lift + 0.105f, pzz, h, tb.FOUNTAIN_LANE_FROM_WALL, 0.02f, 2.4f, 0.80f, 0.74f, 0.62f, texId = textures.sidewalkStoneTex, uvScaleX = 3f, uvScaleY = 1f)
+        drawOrientedBox(pxx, pyy + lift + 0.105f, pzz, h, tb.FOUNTAIN_LANE_FROM_WALL, 0.02f, 2.4f, 0.80f, 0.74f, 0.62f, texId = textures.parkStoneTex, uvScaleX = 3f, uvScaleY = 1f)
         // Perimeter walls: road side (with the gate), the two ends, and the back.
         val gateHalf = pk.gateHalfM
         val half = pk.halfLenM
         for (sgn in intArrayOf(-1, 1)) {
             val segLen = half - gateHalf
             val (wx, wy, wz) = px(sgn * (gateHalf + segLen * .5f), tb.WALL_THICK * .5f)
-            drawOrientedBox(wx, wy + lift + 0.45f, wz, h, tb.WALL_THICK, 0.9f, segLen, 0.80f, 0.76f, 0.68f, texId = textures.sidewalkStoneTex, uvScaleX = 1f, uvScaleY = 2f)
+            drawOrientedBox(wx, wy + lift + 0.45f, wz, h, tb.WALL_THICK, 0.9f, segLen, 0.80f, 0.76f, 0.68f, texId = textures.parkStoneTex, uvScaleX = 1f, uvScaleY = 2f)
             val (ex, ey, ez) = px(sgn * half, pk.depthM * .5f)
-            drawOrientedBox(ex, ey + lift + 0.45f, ez, h, pk.depthM, 0.9f, tb.WALL_THICK, 0.80f, 0.76f, 0.68f, texId = textures.sidewalkStoneTex)
+            drawOrientedBox(ex, ey + lift + 0.45f, ez, h, pk.depthM, 0.9f, tb.WALL_THICK, 0.80f, 0.76f, 0.68f, texId = textures.parkStoneTex)
             val (pr, py2, pz2) = px(sgn * gateHalf, tb.WALL_THICK * .5f)
-            drawOrientedBox(pr, py2 + lift + 0.8f, pz2, h, 0.5f, 1.6f, 0.5f, 0.85f, 0.82f, 0.74f, texId = textures.sidewalkStoneTex)
+            drawOrientedBox(pr, py2 + lift + 0.8f, pz2, h, 0.5f, 1.6f, 0.5f, 0.85f, 0.82f, 0.74f, texId = textures.parkStoneTex)
         }
         val (bwx, bwy, bwz) = px(0f, pk.depthM)
-        drawOrientedBox(bwx, bwy + lift + 0.45f, bwz, h, tb.WALL_THICK, 0.9f, len, 0.80f, 0.76f, 0.68f, texId = textures.sidewalkStoneTex, uvScaleY = 6f)
+        drawOrientedBox(bwx, bwy + lift + 0.45f, bwz, h, tb.WALL_THICK, 0.9f, len, 0.80f, 0.76f, 0.68f, texId = textures.parkStoneTex, uvScaleY = 6f)
         // Fountain: stone basin, water, pedestal and bowl.
         val (fx, fy, fz) = px(0f, tb.FOUNTAIN_LANE_FROM_WALL)
-        drawOrientedBox(fx, fy + lift + 0.28f, fz, h, 4.4f, 0.56f, 4.4f, 0.78f, 0.74f, 0.66f, texId = textures.sidewalkStoneTex)
+        drawOrientedBox(fx, fy + lift + 0.28f, fz, h, 4.4f, 0.56f, 4.4f, 0.78f, 0.74f, 0.66f, texId = textures.parkStoneTex)
         GLES30.glUniform1f(shaders.uWaterTime, weatherAnimTime)
         drawOrientedBox(fx, fy + lift + 0.52f, fz, h, 3.9f, 0.08f, 3.9f, 0.10f, 0.42f, 0.58f, emR = 0.02f + nightGlow * 0.10f, emG = 0.05f + nightGlow * 0.18f, emB = 0.08f + nightGlow * 0.28f, metallic = 0.4f, roughness = 0.12f)
         GLES30.glUniform1f(shaders.uWaterTime, -1f)
-        drawOrientedBox(fx, fy + lift + 1.0f, fz, h, 0.5f, 1.2f, 0.5f, 0.80f, 0.76f, 0.68f, texId = textures.sidewalkStoneTex)
-        drawOrientedBox(fx, fy + lift + 1.68f, fz, h, 1.5f, 0.22f, 1.5f, 0.80f, 0.76f, 0.68f, texId = textures.sidewalkStoneTex)
+        drawOrientedBox(fx, fy + lift + 1.0f, fz, h, 0.5f, 1.2f, 0.5f, 0.80f, 0.76f, 0.68f, texId = textures.parkStoneTex)
+        drawOrientedBox(fx, fy + lift + 1.68f, fz, h, 1.5f, 0.22f, 1.5f, 0.80f, 0.76f, 0.68f, texId = textures.parkStoneTex)
         // Benches either side of the path, backs to the outside.
         for ((o, depth) in tb.parkBenches) {
             val (bx, by, bz) = px(o, depth)

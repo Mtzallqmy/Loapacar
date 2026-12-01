@@ -35,6 +35,7 @@ class ProceduralTextures(private val assets: android.content.res.AssetManager) {
     val modernBoulevardTex: Int
     val crosswalkTex: Int
     val sidewalkStoneTex: Int
+    val parkStoneTex: Int
     val sanaaFacadeTex: Int
     val taizStoneTex: Int
     val shibamMudTex: Int
@@ -79,9 +80,10 @@ class ProceduralTextures(private val assets: android.content.res.AssetManager) {
         roadAsphaltTex = uploadBitmap(createAsphaltRoadBitmap(isBoulevard = false), repeat = true)
         modernBoulevardTex = uploadBitmap(createAsphaltRoadBitmap(isBoulevard = true), repeat = true)
         crosswalkTex = uploadBitmap(createCrosswalkBitmap(), repeat = false)
-        sidewalkStoneTex = uploadBitmap(photo("cobblestone_floor_001"), repeat = true)
+        sidewalkStoneTex = uploadBitmap(photo("brick_pavement_02"), repeat = true)
+        parkStoneTex = uploadBitmap(photo("cobblestone_floor_001"), repeat = true)
         sanaaFacadeTex = uploadBitmap(createSanaaQamariyaBitmap(), repeat = true)
-        taizStoneTex = uploadBitmap(createTaizStoneBitmap(), repeat = true)
+        taizStoneTex = uploadBitmap(photo("rock_wall_08"), repeat = true)
         shibamMudTex = uploadBitmap(createShibamMudBitmap(), repeat = true)
         soukShopTex = uploadBitmap(createSoukShopBitmap(), repeat = true)
         modernTowerTex = uploadBitmap(createModernGlassTowerBitmap(), repeat = true)
