@@ -1695,6 +1695,13 @@ class MasalikGLRenderer(
                     drawProp("vendor_trellis", x - s.rightX * 1.15f, s.y + keeperLift, z - s.rightZ * 1.15f,
                         s.headingRad + PI.toFloat() * .5f, 1.72f)
                 }
+                // A seated resident (image-to-3D scan, cross-legged) resting at the customer side of some open stands.
+                if (open && frameQuality != com.masalik.yemen.game.GraphicsQuality.LOW &&
+                    abs(d-centerDistM)<70f && stand.seed%2==0) {
+                    val seatLift = if (s.isUrbanStreet) .18f else 0f
+                    drawProp("resident_seated_trellis", x + s.rightX * 1.9f + sin(s.headingRad) * .8f, s.y + seatLift,
+                        z + s.rightZ * 1.9f + cos(s.headingRad) * .8f, s.headingRad - PI.toFloat() * .5f, 1.0f)
+                }
                 if (atmo.nightFactor > 0.25f) drawOrientedBox(x, s.y + 2.48f, z, s.headingRad,
                     0.12f, 0.18f, 0.14f, 1f, 0.78f, 0.41f, emR = 0.9f, emG = 0.55f, emB = 0.18f)
         }
