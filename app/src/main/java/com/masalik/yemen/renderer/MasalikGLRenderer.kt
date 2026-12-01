@@ -1301,6 +1301,16 @@ class MasalikGLRenderer(
                             sample.z+sample.rightZ*shop,sample.headingRad,.28f,.68f,3.65f,
                             .98f,.98f,.91f,texId=useTex,
                             emR=if(open)nightGlow*.15f else 0f,emG=if(open)nightGlow*.14f else 0f,emB=if(open)nightGlow*.09f else 0f)
+                        if (open) {
+                            // Fabric awning over an open shop, one colour per shop type, with a front valance.
+                            val awn = awningColors[use.ordinal % awningColors.size]
+                            val ax = sample.x + sample.rightX * (shop - side * .62f)
+                            val az = sample.z + sample.rightZ * (shop - side * .62f)
+                            drawOrientedBox(ax, sample.y + 2.62f, az, sample.headingRad, 1.25f, .07f, buildingD * .74f, awn.first, awn.second, awn.third, roughness = .95f)
+                            val fx = sample.x + sample.rightX * (shop - side * 1.22f)
+                            val fz = sample.z + sample.rightZ * (shop - side * 1.22f)
+                            drawOrientedBox(fx, sample.y + 2.5f, fz, sample.headingRad, .05f, .22f, buildingD * .74f, awn.first * .85f, awn.second * .85f, awn.third * .85f, roughness = .95f)
+                        }
                     }
 
                     // Multi-Frond Ornamental Boulevard Palm Trees + Stone Planter Box lining Modern Yemeni Sidewalks
@@ -1830,6 +1840,7 @@ class MasalikGLRenderer(
 
 
     private var seatedPassengers = 0
+    private val awningColors = listOf(Triple(.70f,.16f,.14f), Triple(.14f,.40f,.56f), Triple(.86f,.66f,.20f), Triple(.18f,.50f,.30f), Triple(.80f,.42f,.14f), Triple(.52f,.24f,.50f))
     private var boardingKey = ""
     private var boardingAgents: List<PedestrianAgent> = emptyList()
 
