@@ -88,6 +88,7 @@ data class PedestrianAgent(
     var visible: Boolean = true,
     var minibusStopIdx: Int = -1,
     var boardingOfId: Int = -1,
+    var alightingFromStopIdx: Int = -1,
     var hiddenUntilSec: Float = -1f,
     var crossingCycle: Int = -1,
     var activityPhaseRad: Float = 0f
@@ -513,6 +514,23 @@ class LivingWorldSimulation {
     private fun waitingAtStop(idx: Int) =
         pedestrians.count { it.minibusStopIdx == idx && it.visible && it.boardingOfId < 0 }
 
+    // A van that just pulled over lets a passenger or two out first: they step
+    // from the sliding door to the sidewalk while the boarders walk up.
+    private fun alightAtStop(idx: Int, van: TrafficVehicleAgent) {
+        val stopDef = minibusStops.getOrNull(idx) ?: return
+        pedestrians.filter { it.minibusStopIdx == idx && !it.visible && it.boardingOfId < 0 }
+            .take(1 + van.id % 2)
+            .forEach { ped ->
+                ped.visible = true
+                ped.hiddenUntilSec = -1f
+                ped.distanceM = van.distanceM
+                ped.lateralOffsetM = van.laneOffsetM + stopDef.side * 1.05f
+                ped.alightingFromStopIdx = idx
+                ped.isMoving = true
+                ped.activity = CitizenActivity.WALKING
+            }
+    }
+
     private fun beginBoardingAtStop(idx: Int, minibusId: Int) {
         pedestrians.filter { it.minibusStopIdx == idx && it.visible && it.boardingOfId < 0 }
             .take(2).forEach { it.boardingOfId = minibusId }
@@ -649,6 +667,22 @@ class LivingWorldSimulation {
                         ped.hiddenUntilSec = -1f
                         ped.activity = CitizenActivity.WAITING
                         ped.isMoving = false
+                    }
+                } else if (ped.alightingFromStopIdx >= 0) {
+                    // Stepping off a dwelling minibus: walk from the door to the sidewalk.
+                    val targetLat = stopDef.side * (halfRoad + 1.45f)
+                    val dLat = targetLat - ped.lateralOffsetM
+                    val step = ped.walkSpeedMs * dt
+                    if (abs(dLat) > 0.15f) {
+                        ped.isMoving = true
+                        ped.activity = CitizenActivity.WALKING
+                        ped.walkPhaseRad = (ped.walkPhaseRad + ped.walkSpeedMs * 4.4f * dt) % (2f * PI.toFloat())
+                        ped.lateralOffsetM += sign(dLat) * minOf(abs(dLat), step)
+                        ped.headingRad = sample.headingRad + if (dLat > 0f) (PI.toFloat() * 0.5f) else (-PI.toFloat() * 0.5f)
+                    } else {
+                        ped.alightingFromStopIdx = -1
+                        ped.isMoving = false
+                        ped.activity = CitizenActivity.WAITING
                     }
                 } else if (ped.boardingOfId >= 0) {
                     val van = trafficVehicles.firstOrNull { it.id == ped.boardingOfId }
@@ -923,6 +957,7 @@ class LivingWorldSimulation {
                                 targetSpeed = 0f
                                 if (car.speedMs < 0.35f) {
                                     car.stopDwellSec = if (minibusStopHoldForTest) 9999f else 4.5f + (car.id % 3)
+                                    alightAtStop(car.stopTargetIdx, car)
                                     beginBoardingAtStop(car.stopTargetIdx, car.id)
                                 }
                             }
