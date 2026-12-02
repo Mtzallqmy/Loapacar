@@ -1597,6 +1597,11 @@ class MasalikGLRenderer(
                 sz + cos(stop.headingRad)*end*1.9f, stop.headingRad, .085f, 2.48f, .085f,
                 .38f, .42f, .40f, metallic = .5f)
         }
+        drawOrientedBox(sx - stop.rightX*.70f, stop.y + 2.45f, sz - stop.rightZ*.70f,
+            stop.headingRad + PI.toFloat()*.5f, 3.45f,.44f,.075f, 1f,1f,1f,
+            texId = textures.taizBusSign, emR = nightGlow*.09f, emG = nightGlow*.11f)
+        if (!low) drawOrientedBox(sx + stop.rightX*.15f, stop.y + .68f, sz + stop.rightZ*.15f,
+            stop.headingRad,.55f,.11f,3.25f,.58f,.40f,.24f)
         // Zebra crossings on the carriageway.
         for (z in tb.zebras) {
             if (abs(z.d - centerDistM) > 170f) continue
@@ -2820,6 +2825,13 @@ class MasalikGLRenderer(
         }
         val pickupTail = isPickup && custom.pickupAccessory == PickupAccessoryType.NONE
         if (pickupTail) {
+            // Rear window stop lamp and textured step surfaces on the 4x4.
+            rear(roundedMesh,0f,lowerH+cabH*.88f,cabLen*.48f-cabOffset,.31f,.061f,.082f,
+                .65f,.035f,.025f,glow=if (t.brake > .08f) 1.65f else .04f)
+            for (side in intArrayOf(-1,1)) {
+                rear(roundedMesh,side*wid*.37f,lowerH*.30f,len*.497f,.28f,.045f,.16f,
+                    .19f,.2f,.19f)
+            }
             rear(roundedMesh,0f,lowerH+.085f,len*.466f,wid*.83f,.26f,.105f,pr,pg,pb)
             rear(roundedMesh,0f,lowerH+.15f,len*.483f,.24f,.047f,.045f,.09f,.10f,.11f)
         }
@@ -2844,6 +2856,10 @@ class MasalikGLRenderer(
                 emR = hlEm, emG = hlEm * 0.96f, emB = hlEm * 0.88f
             )
             val isBlinkerLit = blinkerOn && ((sx < 0 && t.leftIndicatorOn) || (sx > 0 && t.rightIndicatorOn))
+            drawOrientedMesh(roundedMesh, t.posX + fwdX*len*.501f + rightX*sx*wid*.454f,
+                baseY + lowerH*.52f, t.posZ + fwdZ*len*.501f + rightZ*sx*wid*.454f,
+                visualHeading,pitchDeg,rollDeg,.084f,.105f,.105f,.94f,.48f,.08f,
+                emR = if (isBlinkerLit) 2.15f else .04f, emG = if (isBlinkerLit) .9f else .02f)
             val vertical = isPickup || isTruck || isBus || prado
             val lampX = sx*wid*(if (vertical) .398f else .355f)
             val lampWidth = wid*(if (vertical) .105f else .205f)

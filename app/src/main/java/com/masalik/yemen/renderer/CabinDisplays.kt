@@ -91,6 +91,8 @@ internal class CabinDisplays {
         c.drawRoundRect(286f, 219f, 286f + 134f * fuel, 227f, 3f, 3f, paint)
         if (blink && state.leftIndicatorOn) label(c, "◀", 261f, 41f, 23f, accent)
         if (blink && state.rightIndicatorOn) label(c, "▶", 443f, 41f, 23f, accent)
+        if (state.cruiseControlEnabled) label(c, "مثبّت  ${state.cruiseTargetKmh.roundToInt()}",
+            if (layout.digitalCluster) 515f else 352f, 204f, 19f, accent, true)
         if (state.handbrake) label(c, "Ⓟ", 352f, 35f, 23f, Color.rgb(255, 103, 89), true)
         if (state.lowFuelWarning) label(c, "وقود", 580f, 232f, 22f, Color.rgb(255, 131, 87), true)
         gauge.upload()

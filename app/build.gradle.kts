@@ -18,8 +18,8 @@ android {
         testInstrumentationRunner = "com.masalik.yemen.TouchDriveProbe"
         minSdk = 26
         targetSdk = 36
-        versionCode = 22
-        versionName = "6.0.0"
+        versionCode = 24
+        versionName = "6.2.0"
     }
 
     signingConfigs {
@@ -52,6 +52,11 @@ android {
             applicationIdSuffix = ".preview"
             versionNameSuffix = "-preview"
             signingConfig = signingConfigs.getByName("debugConfig")
+        }
+        create("taiz") {
+            initWith(getByName("preview"))
+            applicationIdSuffix = ".sabirtest"
+            versionNameSuffix = "-taiz-day"
         }
         create("journeys") {
             initWith(getByName("preview"))

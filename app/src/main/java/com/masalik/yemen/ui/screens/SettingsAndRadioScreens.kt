@@ -304,6 +304,9 @@ fun SettingsAndSaveScreen(
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         AudioSliderCard("البوق والتصادم (SFX)", m.sfxVolume, Modifier.weight(1f)) { onUpdateAudio(m.copy(sfxVolume = it)) }
+                        AudioSliderCard("السوق والمركبات القريبة", m.streetVolume, Modifier.weight(1f)) { onUpdateAudio(m.copy(streetVolume = it)) }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AudioSliderCard("أصوات القوائم (UI)", m.uiVolume, Modifier.weight(1f)) { onUpdateAudio(m.copy(uiVolume = it)) }
                     }
                 }

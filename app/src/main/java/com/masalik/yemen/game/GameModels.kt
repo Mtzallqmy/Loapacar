@@ -410,7 +410,9 @@ data class AudioMixerSettings(
     val musicVolume: Float = 0.72f,
     val sfxVolume: Float = 0.80f,
     val uiVolume: Float = 0.70f,
-    val engineSoundProfile: EngineSoundProfile = EngineSoundProfile.SOFT
+    val engineSoundProfile: EngineSoundProfile = EngineSoundProfile.SOFT,
+    val streetVolume: Float = .78f,
+    val cabinWindowOpen: Boolean = false
 )
 
 @Serializable

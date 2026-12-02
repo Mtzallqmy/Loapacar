@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.widthIn
@@ -524,6 +525,7 @@ fun DrivingHudOverlay(
                     .clip(RoundedCornerShape(16.dp))
                     .background(MasalikObsidian.copy(alpha = 0.94f))
                     .border(1.dp, MasalikAmber.copy(alpha = 0.65f), RoundedCornerShape(16.dp))
+                    .verticalScroll(rememberScrollState())
                     .padding(10.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
@@ -557,6 +559,13 @@ fun DrivingHudOverlay(
                     ToolChip("إشارة يسار", t.leftIndicatorOn) { vm.toggleLeftIndicator() }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    ToolChip("فلشر الانتظار", t.leftIndicatorOn && t.rightIndicatorOn) { vm.toggleHazards() }
+                    val mixer = state.saveState.audioMixer
+                    ToolChip(if (mixer.cabinWindowOpen) "إغلاق النافذة" else "فتح النافذة", mixer.cabinWindowOpen) {
+                        vm.updateAudioMixer(mixer.copy(cabinWindowOpen = !mixer.cabinWindowOpen))
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     ToolChip("مقود: ${hud.smartWheel.seatSide.shortLabelAr}", true) { vm.toggleDriverSeatSide() }
                     ToolChip("طراز: ${hud.smartWheel.wheelStyle.shortLabelAr}", true) { vm.cycleSteeringWheelStyle() }
                     ToolChip("مرآة خلفية", hud.rearMirrorEnabled) { vm.toggleRearMirror() }
@@ -567,6 +576,14 @@ fun DrivingHudOverlay(
                     ToolChip("قفل دفرنس", t.diffLockActive) { vm.toggleDiffLock() }
                     ToolChip("مثبّت سرعة", t.cruiseControlEnabled) { vm.toggleCruiseControl() }
                     ToolChip("المحرك", t.engineRunning) { vm.toggleEngine() }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (t.cruiseControlEnabled) {
+                        ToolChip("−٥", false) { vm.adjustCruiseSpeed(-5) }
+                        Text("${t.cruiseTargetKmh.toInt()} كم/س", color = MasalikAmberSoft,
+                            modifier = Modifier.align(Alignment.CenterVertically), fontSize = 12.sp)
+                        ToolChip("+٥", false) { vm.adjustCruiseSpeed(5) }
+                    }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     ToolChip("ABS", t.assists.absEnabled) { vm.toggleAssist("abs") }

@@ -28,6 +28,7 @@ class ProceduralTextures(private val assets: android.content.res.AssetManager) {
 
     val quarterFacades: Map<com.masalik.yemen.game.RegionId,Int>
     val districtSigns: Map<com.masalik.yemen.game.RegionId,Int>
+    val taizBusSign: Int
     val storefrontSigns: Map<StreetFront,Int>
     val whiteTex: Int
     val driverSkinTex: Int
@@ -80,6 +81,7 @@ class ProceduralTextures(private val assets: android.content.res.AssetManager) {
         )
         val elevations = streets.values.map { it.first }.distinct().associateWith { uploadBitmap(photo("quarter_"+it), false) }
         quarterFacades = streets.mapValues { elevations.getValue(it.value.first) }
+        taizBusSign = uploadBitmap(districtSign("موقف السوق  •  تعز"), false)
         districtSigns = streets.mapValues { uploadBitmap(districtSign(it.value.second), false) }
         storefrontSigns=StreetFront.entries.filter { it!=StreetFront.HOME }.associateWith { front ->
             uploadBitmap(districtSign(front.labelAr,front.ink or (0xff shl 24)),false)

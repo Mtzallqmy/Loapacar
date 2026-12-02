@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.masalik.yemen.audio.MasalikAudioEngine
+import com.masalik.yemen.audio.TaizStreetSound
 import com.masalik.yemen.audio.TrafficAudioField
 import com.masalik.yemen.data.MasalikDatabase
 import com.masalik.yemen.data.MasalikRepository
@@ -360,6 +361,7 @@ class MasalikGameViewModel(application: Application) : AndroidViewModel(applicat
             audioEngine.exhaustPopIntensity = rTelemetry.exhaustPopIntensity
             audioEngine.inTunnel = rTelemetry.inTunnel
             audioEngine.emergencySirenProximity = 0f
+            audioEngine.streetSound = TaizStreetSound()
             audioEngine.trafficField = TrafficAudioField()
 
             uiSyncAccumulator += dt
@@ -509,7 +511,7 @@ class MasalikGameViewModel(application: Application) : AndroidViewModel(applicat
                 journey?.advance(tick.toFloat(), lastTelemetry, physics.headingOffsetFromRoadRad, physics.lastCollisionImpulse, automated == null)
                 if (journey != null && journey.target != oldTarget && !journey.finished) {
                     if (journey.isSabirDelivery && oldStage == 0 && journey.stage == 1 &&
-                        state.saveState.timeOfDay == TimeOfDayPreset.SUNSET) setWeather(WeatherPreset.LIGHT_RAIN)
+                        journey.rainyEvening) setWeather(WeatherPreset.LIGHT_RAIN)
                     if (autoDriveStatus != null) planRoute()
                     if (journey.mission.id == "story_2" && journey.stage == 2) setWeather(WeatherPreset.LIGHT_RAIN)
                     saveSnapshotNow()
@@ -592,6 +594,7 @@ class MasalikGameViewModel(application: Application) : AndroidViewModel(applicat
         audioEngine.exhaustPopIntensity = telemetry.exhaustPopIntensity
         audioEngine.inTunnel = telemetry.inTunnel
         audioEngine.emergencySirenProximity = if (isDriving) livingWorld.emergencySirenProximity else 0f
+        audioEngine.streetSound = if (isDriving) TaizStreetSound.sample(telemetry, livingWorld.trafficVehicles, worldTimeHours) else TaizStreetSound()
         audioEngine.trafficField = if (isDriving) TrafficAudioField.sample(telemetry, livingWorld.trafficVehicles) else TrafficAudioField()
 
         // Sync UI StateFlow at ~20Hz so Compose HUD stays buttery smooth with low recomposition cost
@@ -1080,11 +1083,16 @@ class MasalikGameViewModel(application: Application) : AndroidViewModel(applicat
         val modes = com.masalik.yemen.game.WiperMode.entries
         physics.wiperMode = modes[(physics.wiperMode.ordinal + 1) % modes.size]
     }
-    fun toggleLeftIndicator() {
+    @Synchronized fun toggleHazards() {
+        val on = !(physics.leftIndicatorOn && physics.rightIndicatorOn)
+        physics.leftIndicatorOn = on
+        physics.rightIndicatorOn = on
+    }
+    @Synchronized fun toggleLeftIndicator() {
         physics.leftIndicatorOn = !physics.leftIndicatorOn
         if (physics.leftIndicatorOn) physics.rightIndicatorOn = false
     }
-    fun toggleRightIndicator() {
+    @Synchronized fun toggleRightIndicator() {
         physics.rightIndicatorOn = !physics.rightIndicatorOn
         if (physics.rightIndicatorOn) physics.leftIndicatorOn = false
     }
@@ -1150,6 +1158,11 @@ class MasalikGameViewModel(application: Application) : AndroidViewModel(applicat
         physics.cruiseControlEnabled = !physics.cruiseControlEnabled
         if (physics.cruiseControlEnabled) {
             physics.cruiseTargetKmh = (physics.forwardSpeedMs * 3.6f).coerceIn(35f, 120f)
+        }
+    }
+    @Synchronized fun adjustCruiseSpeed(deltaKmh: Int) {
+        if (physics.cruiseControlEnabled) {
+            physics.cruiseTargetKmh = (physics.cruiseTargetKmh + deltaKmh).coerceIn(35f, 120f)
         }
     }
     fun toggleAssist(name: String) {

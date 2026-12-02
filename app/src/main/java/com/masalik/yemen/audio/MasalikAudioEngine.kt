@@ -66,6 +66,7 @@ class MasalikAudioEngine(private val assets: android.content.res.AssetManager) {
     private var audioThread: Thread? = null
     private var audioTrack: AudioTrack? = null
 
+    @Volatile internal var streetSound = TaizStreetSound()
     @Volatile internal var trafficField = TrafficAudioField()
     @Volatile var insideCabin = false
     @Volatile var mixer: AudioMixerSettings = AudioMixerSettings()
@@ -203,6 +204,12 @@ class MasalikAudioEngine(private val assets: android.content.res.AssetManager) {
         var trafficGain = 0f
         var trafficPan = 0f
         var trafficPitch = 55f
+        var murmurLow = 0f
+        var murmurHigh = 0f
+        var crowdPulse = 0.0
+        var glassTap = 0f
+        var crowdLevel = 0f
+        var streetLevel = 0f
         val rng = Random(2026)
 
         var engPhase = 0.0
@@ -269,7 +276,10 @@ class MasalikAudioEngine(private val assets: android.content.res.AssetManager) {
             } else 0f
             val engVol = if (engineRunning) engineGain else 0f
             val starterGain = engineGain * if (originalEngine) 1f else .65f
-            val envVol = if (drivingActive) m.environmentVolume * if (insideCabin) .085f else .16f else 0f
+            val closedCabin = insideCabin && !m.cabinWindowOpen
+            val envVol = if (drivingActive) m.environmentVolume * if (closedCabin) .085f else .16f else 0f
+            val street = streetSound
+            val streetTarget = if (drivingActive) m.streetVolume * (if (closedCabin) .38f else 1f) else 0f
             val musicVol = if (r.isPlaying && m.musicEnabled) m.musicVolume * r.volume * 0.34f else 0f
             val sfxVol = m.sfxVolume * 0.30f
 
@@ -392,6 +402,10 @@ class MasalikAudioEngine(private val assets: android.content.res.AssetManager) {
                     val rainDrop = if (isRaining && rng.nextFloat() < (if (weather == WeatherPreset.HEAVY_RAIN) 0.006f else 0.0025f)) {
                         (rng.nextFloat() * 2f - 1f) * 0.9f
                     } else 0f
+                    if (isRaining && insideCabin) {
+                        glassTap = if (rainDrop != 0f) rainDrop else glassTap * .958f
+                        sample += glassTap * (rawNoise * .48f + rainFilter) * envVol
+                    } else glassTap = 0f
                     val windGain = (speedKmh / 145f).coerceIn(0f, 1f) * 0.42f
                     lowRoadNoise += (rawNoise - lowRoadNoise) * .033f
                     if (rng.nextFloat() < .014f * rollingSpeed) looseStone = rng.nextFloat() * .85f
@@ -484,9 +498,24 @@ class MasalikAudioEngine(private val assets: android.content.res.AssetManager) {
                 trafficPhase = (trafficPhase + twoPi * trafficPitch * invSr) % twoPi
                 val traffic = (sin(trafficPhase) * .66 + sin(trafficPhase * 2) * .25 +
                     sin(trafficPhase * 4) * .09).toFloat() * trafficGain * sfxVol *
-                    if (insideCabin) .065f else .17f
-                val left = (sample + traffic * (1f - trafficPan) * .5f) * master
-                val right = (sample + traffic * (1f + trafficPan) * .5f) * master
+                    .17f
+                streetLevel += (streetTarget - streetLevel) * .001f
+                crowdLevel += (street.crowd - crowdLevel) * .001f
+                var crowd = 0f
+                var airBrake = 0f
+                if (streetLevel > .001f && (crowdLevel > .001f || street.busBrake > 0f)) {
+                    val noise = rng.nextFloat() * 2f - 1f
+                    murmurLow += .037f * (noise - murmurLow)
+                    murmurHigh += .23f * (noise - murmurHigh)
+                    crowdPulse = (crowdPulse + twoPi * 1.31 * invSr) % twoPi
+                    val syllables = .68f + .32f * sin(crowdPulse + .6 * sin(3*crowdPulse)).toFloat()
+                    crowd = (murmurHigh - murmurLow) * syllables * crowdLevel * .24f
+                    airBrake = (noise - murmurHigh) * street.busBrake * .18f
+                }
+                val left = (sample + streetLevel * .5f * (traffic * (1f - trafficPan) +
+                    crowd * (1f - street.crowdPan) + airBrake * (1f - street.busPan))) * master
+                val right = (sample + streetLevel * .5f * (traffic * (1f + trafficPan) +
+                    crowd * (1f + street.crowdPan) + airBrake * (1f + street.busPan))) * master
                 buffer[2*i] = (left.coerceIn(-.96f,.96f)*32767f).toInt().toShort()
                 buffer[2*i+1] = (right.coerceIn(-.96f,.96f)*32767f).toInt().toShort()
             }

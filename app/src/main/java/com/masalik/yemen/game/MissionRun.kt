@@ -11,7 +11,7 @@ data class MissionProgress(val id: String, val stage: Int = 0, val elapsed: Floa
                            val rivalDistance: Float? = null, val headingOffsetRad: Float = 0f,
                            val checkpointCondition: Float? = null, val checkpointElapsed: Float? = null,
                            val quotedRewardCoins: Int? = null, val marketExit: Boolean? = null,
-                           val terraceClimb: Boolean? = null)
+                           val terraceClimb: Boolean? = null, val rainyEvening: Boolean? = null)
 
 enum class ObjectiveKind { GATE, LOAD, UNLOAD, BOARD, ALIGHT, ATTACH, PARK }
 data class RoadObjective(val distance: Float, val lane: Float, val kind: ObjectiveKind,
@@ -21,6 +21,7 @@ data class RoadObjective(val distance: Float, val lane: Float, val kind: Objecti
 class MissionRun(val mission: MissionDefinition, saved: MissionProgress? = null, quoteCoins: Int = mission.rewardCoins) {
     val quotedRewardCoins = (saved?.quotedRewardCoins ?: quoteCoins).coerceIn(0, 50_000_000)
     val isSabirDelivery = YemenJourneys.taizRoutes.any { it.mission.id == mission.id }
+    val rainyEvening = saved?.rainyEvening ?: (isSabirDelivery && mission.timeOfDayPreset == TimeOfDayPreset.SUNSET)
     private val initialMarket = mission.id == "journey_taiz_market"
     var marketExit = saved?.marketExit ?: initialMarket
         private set
@@ -84,7 +85,7 @@ class MissionRun(val mission: MissionDefinition, saved: MissionProgress? = null,
         val l=last?.lane ?: if (mission.id==MissionsCatalog.PARKING_LESSON_ID) 34f else 2.55f
         val yaw=if(last?.reverseRoute==true) Math.PI.toFloat() else 0f
         return d to MissionProgress(mission.id,stage,checkpointElapsed,l,checkpointCondition,headingOffsetRad=yaw,
-            checkpointCondition=checkpointCondition,checkpointElapsed=checkpointElapsed,quotedRewardCoins=quotedRewardCoins,marketExit=marketExit,terraceClimb=terraceClimb)
+            checkpointCondition=checkpointCondition,checkpointElapsed=checkpointElapsed,quotedRewardCoins=quotedRewardCoins,marketExit=marketExit,terraceClimb=terraceClimb,rainyEvening=rainyEvening)
     }
     private var lastSpeed: Float? = null
     val payloadKg: Float get() {
@@ -120,7 +121,7 @@ class MissionRun(val mission: MissionDefinition, saved: MissionProgress? = null,
     val finished get() = stage == objectives.size
     val target get() = objectives.getOrNull(stage)
     fun snapshot(lateral: Float, rival: Float?, headingOffsetRad: Float = 0f) =
-        MissionProgress(mission.id, stage, elapsed, lateral, condition, rival, headingOffsetRad,checkpointCondition,checkpointElapsed,quotedRewardCoins,marketExit,terraceClimb)
+        MissionProgress(mission.id, stage, elapsed, lateral, condition, rival, headingOffsetRad,checkpointCondition,checkpointElapsed,quotedRewardCoins,marketExit,terraceClimb,rainyEvening)
 
     fun advance(dt: Float, t: VehicleTelemetry, headingOffset: Float, impact: Float, manualDriving: Boolean = true) {
         if (manualDriving) followDrivenRoad(t)
