@@ -6,6 +6,7 @@ import com.masalik.yemen.game.RoadSplineNetwork
 import com.masalik.yemen.game.SaveGameSchema
 import com.masalik.yemen.game.TerrainDriving
 import com.masalik.yemen.game.VehicleFleetCatalog
+import com.masalik.yemen.game.VehicleId
 import kotlinx.serialization.json.*
 
 /** The portable document is independent of the on-device Room schema. */
@@ -25,7 +26,11 @@ internal object SaveBackupCodec {
         require(raw.length <= MAX_CHARS) { "Backup too large" }
         val document = json.parseToJsonElement(raw).jsonObject
         require("schemaVersion" in document || "selectedVehicleId" in document)
-        val decoded = json.decodeFromJsonElement(SaveGameSchema.serializer(), document)
+        val profileDocument = if ("selectedVehicleId" in document) document else {
+            // Older compact backups could omit the old starter selection.
+            JsonObject(document + ("selectedVehicleId" to JsonPrimitive(VehicleId.SHAHIQ.name)))
+        }
+        val decoded = json.decodeFromJsonElement(SaveGameSchema.serializer(), profileDocument)
         require(decoded.schemaVersion in 1..4 && decoded.selectedVehicleId in decoded.unlockedVehicles)
         require(decoded.masalikCoins >= 0 && decoded.driverXp >= 0 && decoded.missionCompletions.values.all { it >= 0 })
         require(decoded.playerDistanceM.isFinite() && decoded.playerLateralM.isFinite() && decoded.playerHeadingOffsetRad.isFinite() && decoded.worldTimeHours.isFinite() &&

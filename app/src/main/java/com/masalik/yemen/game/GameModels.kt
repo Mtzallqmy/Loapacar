@@ -394,6 +394,13 @@ data class HudCustomizationSettings(
 }
 
 @Serializable
+enum class EngineSoundProfile(val labelAr: String) {
+    SOFT("هادئ"),
+    ORIGINAL("أصلي"),
+    OFF("كتم المحرك")
+}
+
+@Serializable
 data class AudioMixerSettings(
     val muted: Boolean = false,
     val musicEnabled: Boolean = true,
@@ -402,7 +409,8 @@ data class AudioMixerSettings(
     val environmentVolume: Float = 0.65f,
     val musicVolume: Float = 0.72f,
     val sfxVolume: Float = 0.80f,
-    val uiVolume: Float = 0.70f
+    val uiVolume: Float = 0.70f,
+    val engineSoundProfile: EngineSoundProfile = EngineSoundProfile.SOFT
 )
 
 @Serializable
@@ -581,7 +589,9 @@ data class VehicleTelemetry(
     val trafficViolationWarningAr: String? = null,
     val tireScreechIntensity: Float = 0f,
     val turboBoostPsi: Float = 0f,
-    val exhaustPopIntensity: Float = 0f
+    val exhaustPopIntensity: Float = 0f,
+    val decelerationMs2: Float = 0f,
+    val corneringAccelerationMs2: Float = 0f
 )
 
 data class RoadSample(
@@ -752,7 +762,7 @@ data class SaveGameSchema(
     val schemaVersion: Int = 3,
     val timestampIso: String = "",
     val playerNameAr: String = "سائق مَسَالِك",
-    val selectedVehicleId: VehicleId = VehicleId.SHAHIQ,
+    val selectedVehicleId: VehicleId = VehicleFleetCatalog.DEFAULT_VEHICLE,
     val unlockedVehicles: List<VehicleId> = VehicleFleetCatalog.STARTER_VEHICLES,
     val masalikCoins: Int = 12500,
     val driverXp: Int = 150,

@@ -67,7 +67,8 @@ internal object CabinGeometry {
         ALLOY(.48f,.53f,.56f,.65f,.31f),
         TRIM(.38f,.21f,.115f,.28f,.37f),
         STITCH(.53f,.48f,.41f,.02f,.85f),
-        CLOTH(.29f,.30f,.28f,.02f,.96f)
+        CLOTH(.29f,.30f,.28f,.02f,.96f),
+        HAZARD(.53f,.08f,.06f,.02f,.67f)
     }
 
     private val unit = VisualMeshData.roundedBox(.18f)
@@ -139,6 +140,17 @@ internal object CabinGeometry {
             part(trim, side * (width * .5f - .037f), cowl - .126f, .43f,
                 .022f, .036f, .49f)
         }
+        // Separate faceplate, vent louvers and hazard switch above the climate controls.
+        part(Material.HIDE, stackX, stackY + .15f, dash - .158f, stackW * 1.13f, .092f, .067f, -.1f)
+        for (vent in listOf(-1, 1)) {
+            val x = stackX + vent * stackW * .255f
+            part(Material.RUBBER, x, stackY + .15f, dash - .198f, stackW * .40f, .063f, .021f)
+            for (slat in -1..1) {
+                part(Material.SHELL, x, stackY + .15f + slat * .015f, dash - .214f,
+                    stackW * .36f, .004f, .012f)
+            }
+        }
+        part(Material.HAZARD, stackX, stackY + .15f, dash - .217f, .020f, .028f, .014f)
         for (knob in -1..1) {
             part(Material.ALLOY, stackX + knob * .066f, stackY - .033f, dash - .205f,
                 .045f, .045f, .032f)
@@ -196,6 +208,12 @@ internal object CabinGeometry {
             part(Material.HIDE,doorX-side*.048f,cowl-.275f,layout.seatZ+.19f,.15f,.105f,.63f)
             part(trim,doorX-side*.067f,cowl-.19f,layout.seatZ+.28f,.05f,.055f,.26f)
             part(Material.RUBBER,doorX-side*.035f,floor+.20f,layout.seatZ+.14f,.09f,.19f,.49f)
+            part(Material.RUBBER, doorX - side * .054f, cowl - .231f, layout.seatZ + .45f,
+                .036f, .064f, .153f)
+            part(Material.ALLOY, doorX - side * .082f, cowl - .226f, layout.seatZ + .44f,
+                .025f, .019f, .102f)
+            part(Material.RUBBER, doorX - side * .054f, floor + .365f, layout.seatZ + .48f,
+                .028f, .158f, .186f)
             part(Material.HIDE,side*(width*.48f),cowl+.08f,layout.seatZ-.46f,.095f,layout.roof-cowl+.29f,.11f)
             part(Material.RUBBER,side*(width*.45f),layout.seatY-.12f,layout.seatZ-.43f,.047f,.085f,.070f)
         }

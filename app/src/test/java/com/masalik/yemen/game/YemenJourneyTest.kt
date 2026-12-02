@@ -47,6 +47,44 @@ class YemenJourneyTest {
         assertTrue(peak.y - base.y > 100f)
     }
 
+    @Test fun sabirCoffeeConditionRespondsToDrivingOnlyWhileOnBoard() {
+        val driving = VehicleTelemetry(speedKmh = 30f, forwardSpeedMs = 30f / 3.6f)
+        val braking = driving.copy(decelerationMs2 = 6f)
+        val turning = driving.copy(corneringAccelerationMs2 = -5f)
+        val step = 1f / 60f
+        for (journey in YemenJourneys.taizRoutes) {
+            val mission = journey.mission
+            val loaded = MissionRun(mission, MissionProgress(mission.id, stage = 1))
+            assertEquals(280f, loaded.payloadKg, 0f)
+            repeat(60) {
+                loaded.advance(step, driving.copy(decelerationMs2 = 2f, corneringAccelerationMs2 = 2f), 0f, 0f)
+            }
+            assertEquals(100f, loaded.condition, 0f)
+            assertFalse(loaded.showCargoWarning)
+
+            repeat(60) { loaded.advance(step, braking, 0f, 0f) }
+            val afterBraking = loaded.condition
+            assertTrue(afterBraking < 100f)
+            assertTrue(loaded.showCargoWarning)
+            repeat(60) { loaded.advance(step, turning, 0f, 0f) }
+            assertTrue(loaded.condition < afterBraking)
+            assertNull(loaded.failure)
+            repeat(121) { loaded.advance(step, driving, 0f, 0f) }
+            assertFalse(loaded.showCargoWarning)
+
+            val resumed = MissionRun(mission, loaded.snapshot(2.85f, null))
+            assertEquals(loaded.condition, resumed.condition, 0f)
+            val returning = MissionRun(mission, resumed.snapshot(2.85f, null).copy(stage = 4))
+            assertEquals(0f, returning.payloadKg, 0f)
+            returning.advance(step, braking, 0f, 15f)
+            assertEquals(resumed.condition, returning.condition, 0f)
+            assertNull(returning.failure)
+
+            repeat(360) { resumed.advance(step, braking, 0f, 0f) }
+            assertNotNull(resumed.failure)
+        }
+    }
+
     @Test fun quayMeshMatchesTheHeightSampledByTheWheels() {
         val width=RoadSplineNetwork.sampleAt(QuayHumps.centers.first()).widthM
         val mesh=JourneyScenery.quayHump(width)

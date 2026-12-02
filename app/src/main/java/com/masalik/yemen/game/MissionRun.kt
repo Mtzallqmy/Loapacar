@@ -3,6 +3,7 @@ package com.masalik.yemen.game
 import kotlinx.serialization.Serializable
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.hypot
 
 @Serializable
 data class MissionProgress(val id: String, val stage: Int = 0, val elapsed: Float = 0f,
@@ -19,6 +20,7 @@ data class RoadObjective(val distance: Float, val lane: Float, val kind: Objecti
 class MissionRun(val mission: MissionDefinition, saved: MissionProgress? = null, quoteCoins: Int = mission.rewardCoins) {
     val quotedRewardCoins = (saved?.quotedRewardCoins ?: quoteCoins).coerceIn(0, 50_000_000)
     val objectives = objectivesFor(mission)
+    val isSabirDelivery = YemenJourneys.taizRoutes.any { it.mission.id == mission.id }
     var stage = (saved?.stage ?: 0).coerceIn(0, objectives.lastIndex)
         private set
     var elapsed = saved?.elapsed ?: 0f
@@ -69,6 +71,8 @@ class MissionRun(val mission: MissionDefinition, saved: MissionProgress? = null,
         return n.coerceAtMost(MAX_SEATED)
     }
     private var dwell = 0f
+    private var cargoWarningRemainingSec = 0f
+    val showCargoWarning get() = cargoWarningRemainingSec > 0f && payloadKg > 0f
     var condition = saved?.cargoCondition ?: 100f
         private set
     var failure: String? = null
@@ -82,7 +86,21 @@ class MissionRun(val mission: MissionDefinition, saved: MissionProgress? = null,
         val goal = target ?: return
         if (failure != null) return
         elapsed += dt
-        if (stage > 0 && impact > 1f) condition = (condition - impact * 1.8f).coerceAtLeast(0f)
+        cargoWarningRemainingSec = (cargoWarningRemainingSec - dt).coerceAtLeast(0f)
+        if (stage > 0 && (!isSabirDelivery || payloadKg > 0f)) {
+            val conditionLoss = when {
+                impact > 1f -> impact * 1.8f
+                isSabirDelivery -> {
+                    // Light braking and smooth turns keep the stacked bags stable.
+                    val acceleration = hypot(t.decelerationMs2, t.corneringAccelerationMs2)
+                    val excessAcceleration = (acceleration - 3.2f).coerceAtLeast(0f)
+                    if (excessAcceleration > 0.5f) cargoWarningRemainingSec = 2f
+                    excessAcceleration * dt * 1.1f
+                }
+                else -> 0f
+            }
+            condition = (condition - conditionLoss).coerceAtLeast(0f)
+        }
         if (mission.hasAiRival && (elapsed > mission.targetTimeSec ||
                     (t.aiRivalDistanceM ?: 0f) >= mission.finishDistanceM && t.distanceAlongRoadM < mission.finishDistanceM - 5f)) {
             failure = "انتهى السباق قبل وصولك. أعد المحاولة من قائمة المهام."

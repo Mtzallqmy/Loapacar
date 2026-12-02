@@ -1,5 +1,6 @@
 package com.masalik.yemen.ui.screens
 
+import com.masalik.yemen.game.EngineSoundProfile
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -285,6 +286,14 @@ fun SettingsAndSaveScreen(
                         }
                     }
 
+                    Text("نبرة المحرك", color = MasalikIvory, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        items(EngineSoundProfile.entries) { profile ->
+                            OptionPill(profile.labelAr, m.engineSoundProfile == profile, Modifier) {
+                                onUpdateAudio(m.copy(engineSoundProfile = profile))
+                            }
+                        }
+                    }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         AudioSliderCard("الصوت الرئيسي (Master)", m.masterVolume, Modifier.weight(1f)) { onUpdateAudio(m.copy(masterVolume = it)) }
                         AudioSliderCard("صوت المحرك والعادم", m.engineVolume, Modifier.weight(1f)) { onUpdateAudio(m.copy(engineVolume = it)) }

@@ -4,6 +4,7 @@ import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
 import com.masalik.yemen.game.AudioMixerSettings
+import com.masalik.yemen.game.EngineSoundProfile
 import com.masalik.yemen.game.RadioPlayerSettings
 import com.masalik.yemen.game.RadioStationDefinition
 import com.masalik.yemen.game.RadioStationId
@@ -262,7 +263,12 @@ class MasalikAudioEngine(private val assets: android.content.res.AssetManager) {
                 shutterTrigger = 0f
             }
 
-            val engVol = if (drivingActive && engineRunning) m.engineVolume * if (insideCabin) .21f else .28f else 0f
+            val originalEngine = m.engineSoundProfile == EngineSoundProfile.ORIGINAL
+            val engineGain = if (drivingActive && m.engineSoundProfile != EngineSoundProfile.OFF) {
+                m.engineVolume * if (insideCabin) .21f else .28f
+            } else 0f
+            val engVol = if (engineRunning) engineGain else 0f
+            val starterGain = engineGain * if (originalEngine) 1f else .65f
             val envVol = if (drivingActive) m.environmentVolume * if (insideCabin) .085f else .16f else 0f
             val musicVol = if (r.isPlaying && m.musicEnabled) m.musicVolume * r.volume * 0.34f else 0f
             val sfxVol = m.sfxVolume * 0.30f
@@ -282,7 +288,8 @@ class MasalikAudioEngine(private val assets: android.content.res.AssetManager) {
             val turboFreq = (1750.0 + turboBoostPsi * 115.0).coerceIn(1600.0, 3900.0)
             val turboGain = ((turboBoostPsi - 2.5f) / 16f).coerceIn(0f, 1f) * engVol * 0.24f
             val screechGain = tireScreech.coerceIn(0f, 1f) * sfxVol * 0.42f
-            val popLevel = exhaustPopIntensity.coerceIn(0f, 1f)
+            val popLevel = if (originalEngine) exhaustPopIntensity.coerceIn(0f, 1f) else 0f
+            if (!originalEngine) popBurstEnv = 0f
             val sirenProx = if (drivingActive) emergencySirenProximity.coerceIn(0f, 1f) else 0f
             val tunnelMix = if (inTunnel && drivingActive) 0.44f else 0f
 
@@ -324,11 +331,13 @@ class MasalikAudioEngine(private val assets: android.content.res.AssetManager) {
                     val combustionPulse = if (isDiesel) .19f * sin(engPhase).toFloat().coerceAtLeast(0f) *
                         (.24f + filteredLoad) * (1f + sin(engPhase * 5.0).toFloat() * .76f) else 0f
                     val sampleGain = if (isDiesel) .46f else .74f
-                    mechSample += (engWave * .94f + engineLayer * sampleGain + combustionPulse) * engVol * filteredLoad
-                    if (starterIndex < ignition.size) mechSample += ignition[starterIndex++] / 32768f * engVol
+                    val motor = if (originalEngine) engWave * .94f + engineLayer * sampleGain + combustionPulse
+                    else (.66 * sin(engPhase) + .16 * sin(engPhase2) + .08 * sin(engPhase * 3.0)).toFloat() +
+                        combustionPulse * .45f
+                    mechSample += motor * engVol * filteredLoad
 
                     // High-frequency Turbo Spool Whistle
-                    if (turboGain > 0.002f) {
+                    if (originalEngine && turboGain > 0.002f) {
                         turboPhase += twoPi * turboFreq * invSr
                         if (turboPhase > twoPi) turboPhase -= twoPi
                         mechSample += sin(turboPhase).toFloat() * turboGain
@@ -347,6 +356,11 @@ class MasalikAudioEngine(private val assets: android.content.res.AssetManager) {
                         mechSample += popWave * engVol * 1.85f
                         popBurstEnv *= 0.992f
                     }
+                }
+
+                if (starterIndex < ignition.size) {
+                    val starterSample = ignition[starterIndex++] / 32768f
+                    mechSample += starterSample * starterGain
                 }
 
                 // 2. Asphalt Tire Screech (Dual resonant pitch + skid noise)

@@ -662,13 +662,14 @@ class LivingWorldSimulation {
                 }
             }
 
+            val wet = weather == WeatherPreset.HEAVY_RAIN || weather == WeatherPreset.LIGHT_RAIN ||
+                weather == WeatherPreset.MOUNTAIN_FOG
             // Rule C: Maintain safe following distance from other AI cars in same lane
             for (other in trafficVehicles) {
                 if (other.id == car.id || other.direction != car.direction) continue
                 if (abs(other.laneOffsetM - car.laneOffsetM) > 1.8f) continue
                 val gap = (other.distanceM - car.distanceM) * car.direction
                 if (gap in 1f..65f) {
-                    val wet=weather==WeatherPreset.HEAVY_RAIN || weather==WeatherPreset.LIGHT_RAIN || weather==WeatherPreset.MOUNTAIN_FOG
                     targetSpeed = minOf(targetSpeed, TrafficFlow.safeSpeed(gap,other.speedMs,car.speedMs,wet))
                 }
             }
@@ -680,7 +681,7 @@ class LivingWorldSimulation {
                 val gapToPlayer = (playerDistanceM - car.distanceM) * car.direction
                 if (gapToPlayer in 2f..26f) {
                     val playerDirSpeed = maxOf(0f, playerRoadSpeed * car.direction)
-                    targetSpeed = minOf(targetSpeed, TrafficFlow.safeSpeed(gapToPlayer,playerDirSpeed,car.speedMs,false))
+                    targetSpeed = minOf(targetSpeed, TrafficFlow.safeSpeed(gapToPlayer,playerDirSpeed,car.speedMs,wet))
                 }
             }
 
@@ -848,13 +849,13 @@ class LivingWorldSimulation {
             var horG = lerp(0.09f, 0.80f, dayFactor) + sunsetFactor * 0.06f
             var horB = lerp(0.16f, 0.92f, dayFactor) - sunsetFactor * 0.35f
 
-            var fogDensity = 0.0022f
+            var fogDensity = 0.00155f
             var sunIntensity = lerp(0.28f, 1.15f, dayFactor)
 
             when (weather) {
                 WeatherPreset.CLOUDY -> {
                     skyR *= 0.80f; skyG *= 0.82f; skyB *= 0.86f
-                    fogDensity = 0.0038f
+                    fogDensity = 0.00265f
                     sunIntensity *= 0.75f
                 }
                 WeatherPreset.LIGHT_RAIN -> {

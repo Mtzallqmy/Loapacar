@@ -78,7 +78,7 @@ data class MasalikUiState(
     val radarFlashAlpha: Float = 0f,
     val cameraMode: CameraMode = CameraMode.CHASE_NEAR,
     val cleanCinematicHud: Boolean = false,
-    val previewVehicleId: VehicleId = VehicleId.SHAHIQ,
+    val previewVehicleId: VehicleId = VehicleFleetCatalog.DEFAULT_VEHICLE,
     val garageInterior: Boolean = false,
     val activeMission: MissionDefinition? = null,
     val deliveryActive: Boolean = false,
@@ -92,6 +92,7 @@ data class MasalikUiState(
     val objectiveM: Float = 0f,
     val objectiveLane: Float = 2.85f,
     val missionCondition: Float = 100f,
+    val showCargoWarning: Boolean = false,
     val missionBannerAr: String? = null,
     val radioOpen: Boolean = false,
     val displayClockStr: String = "09:00",
@@ -618,6 +619,7 @@ class MasalikGameViewModel(application: Application) : AndroidViewModel(applicat
                     objectiveM = run?.target?.distance ?: 0f,
                     objectiveLane = run?.target?.lane ?: 2.85f,
                     missionCondition = run?.condition ?: 100f,
+                    showCargoWarning = run?.showCargoWarning == true,
                     fps = currentFps
                 )
             }
@@ -674,7 +676,10 @@ class MasalikGameViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     private fun completeActiveMission(mission: MissionDefinition, elapsedSec: Float) {
-        val reward = RegionalEconomy.earned(mission, run?.quotedRewardCoins ?: mission.rewardCoins, run?.condition ?: 100f)
+        val completedRun = run
+        val condition = completedRun?.condition ?: 100f
+        val reward = RegionalEconomy.earned(mission, completedRun?.quotedRewardCoins ?: mission.rewardCoins, condition)
+        val cargoResult = if (completedRun?.isSabirDelivery == true) " · سلامة الشحنة ${condition.toInt()}%" else ""
         run = null
         missionElapsedSec = 0f
         physics.configureAiRival(false)
@@ -701,7 +706,7 @@ class MasalikGameViewModel(application: Application) : AndroidViewModel(applicat
         _uiState.update {
             it.copy(
                 activeMission = null,
-                missionBannerAr = "أحسنت! أنجزت «${mission.titleAr}» وحصلت على +${reward} ر.ي و +${mission.rewardXp} XP"
+                missionBannerAr = "أحسنت! أنجزت «${mission.titleAr}» وحصلت على +${reward} ر.ي و +${mission.rewardXp} XP$cargoResult"
             )
         }
     }

@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
+import android.graphics.LightingColorFilter
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RadialGradient
@@ -33,7 +34,10 @@ class ProceduralTextures(private val assets: android.content.res.AssetManager) {
     val naturalRoads: Map<SurfaceType, Int>
     val roadAsphaltTex: Int
     val modernBoulevardTex: Int
+    val junctionAsphaltTex: Int
     val crosswalkTex: Int
+    val cabinGrainTex: Int
+    val cabinClothTex: Int
     val sidewalkStoneTex: Int
     val parkStoneTex: Int
     val sanaaFacadeTex: Int
@@ -85,6 +89,9 @@ class ProceduralTextures(private val assets: android.content.res.AssetManager) {
         }
         roadAsphaltTex = uploadBitmap(createAsphaltRoadBitmap(isBoulevard = false), repeat = true)
         modernBoulevardTex = uploadBitmap(createAsphaltRoadBitmap(isBoulevard = true), repeat = true)
+        junctionAsphaltTex = uploadBitmap(createAsphaltRoadBitmap(isBoulevard = false, marked = false), repeat = true)
+        cabinGrainTex = uploadBitmap(createCabinMaterial(woven = false), repeat = true)
+        cabinClothTex = uploadBitmap(createCabinMaterial(woven = true), repeat = true)
         crosswalkTex = uploadBitmap(createCrosswalkBitmap(), repeat = false)
         sidewalkStoneTex = uploadBitmap(photo("brick_pavement_02"), repeat = true)
         parkStoneTex = uploadBitmap(photo("cobblestone_floor_001"), repeat = true)
@@ -230,19 +237,14 @@ class ProceduralTextures(private val assets: android.content.res.AssetManager) {
     }
 
     /** 1024x1024 Ultra-Sharp Asphalt Road Surface with micro-aggregate, rumble strips & reflective cat's-eyes */
-    private fun createAsphaltRoadBitmap(isBoulevard: Boolean): Bitmap {
-        val w = 1024
-        val h = 1024
+    private fun createAsphaltRoadBitmap(isBoulevard: Boolean, marked: Boolean = true): Bitmap {
+        val w = if (marked) 1024 else 512
+        val h = w
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
-        c.drawColor(if (isBoulevard) Color.rgb(40, 44, 51) else Color.rgb(49, 52, 58))
-        val p = Paint()
-        val rng = Random(if (isBoulevard) 2027 else 142)
-        val asphalt = photo("asphalt_floor")
-        p.alpha = if (isBoulevard) 155 else 190
-        c.drawBitmap(asphalt, null, android.graphics.Rect(0,0,w,h), p)
-        asphalt.recycle()
-        p.alpha = 255
+        val p = Paint(Paint.FILTER_BITMAP_FLAG)
+        drawAsphaltBase(c, w, h, p)
+        if (!marked) return bmp
         // Subtle darker rubber tire-wear paths along every lane
         p.color = Color.argb(52, 12, 14, 18)
         if (isBoulevard) {
@@ -300,13 +302,36 @@ class ProceduralTextures(private val assets: android.content.res.AssetManager) {
         return bmp
     }
 
+    private fun drawAsphaltBase(canvas: Canvas, width: Int, height: Int, paint: Paint) {
+        canvas.drawColor(Color.rgb(29, 30, 32))
+        val asphalt = photo("asphalt_floor")
+        paint.alpha = 195
+        paint.colorFilter = LightingColorFilter(Color.rgb(112, 113, 116), Color.rgb(5, 5, 5))
+        canvas.drawBitmap(asphalt, null, android.graphics.Rect(0, 0, width, height), paint)
+        paint.colorFilter = null
+        paint.alpha = 255
+        asphalt.recycle()
+    }
+
+    private fun createCabinMaterial(woven: Boolean): Bitmap {
+        val size = 128
+        val random = Random(if (woven) 121 else 295)
+        val pixels = IntArray(size * size) { index ->
+            val weave = if (woven && (index / size + index % size) % 2 == 0) 16 else 0
+            val shade = 202 + weave + random.nextInt(28)
+            Color.rgb(shade, shade, shade)
+        }
+        return Bitmap.createBitmap(pixels, size, size, Bitmap.Config.ARGB_8888)
+    }
+
     private fun createCrosswalkBitmap(): Bitmap {
         val w = 512
         val h = 256
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
-        c.drawColor(Color.rgb(42, 45, 52))
-        val p = Paint().apply { color = Color.rgb(248, 250, 252) }
+        val p = Paint(Paint.FILTER_BITMAP_FLAG)
+        drawAsphaltBase(c, w, h, p)
+        p.color = Color.rgb(248, 250, 252)
         val stripes = 8
         val stripeW = w.toFloat() / (stripes * 2)
         for (i in 0 until stripes) {

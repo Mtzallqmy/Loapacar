@@ -330,6 +330,12 @@ fun DrivingHudOverlay(
                         }
                         if (show(HudElementId.MISSION_ACTION)) state.missionAction?.let { ToolChip(it, true) { vm.operateMissionEquipment() } }
                         Text(state.objectiveAr, color = MasalikIvory, fontSize = 11.sp)
+                        if (mission.cargoRequiredPct > 0 && t.jobPayloadKg > 0f) {
+                            Text("${t.jobPayloadKg.roundToInt()} كجم على متن المركبة", color = MasalikIvory, fontSize = 10.sp)
+                        }
+                        if (state.showCargoWarning) {
+                            Text("خفّف السرعة قبل المنعطفات وافرمل تدريجيًا", color = MasalikAmberSoft, fontSize = 10.sp)
+                        }
                         LinearProgressIndicator(
                             progress = { progress },
                             modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp).height(4.dp).clip(RoundedCornerShape(4.dp)),
@@ -341,7 +347,10 @@ fun DrivingHudOverlay(
                             if (mission.hasAiRival) {
                                 Text("المركز: #${t.playerRaceRank}", color = MasalikEmerald, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             } else if (mission.cargoRequiredPct > 0) {
-                                Text("سلامة الحمولة: ${state.missionCondition.roundToInt()}%", color = MasalikEmerald, fontSize = 10.sp)
+                                val cargoColor = if (state.missionCondition < mission.cargoRequiredPct + 10) {
+                                    MasalikAmber
+                                } else MasalikEmerald
+                                Text("سلامة الحمولة: ${state.missionCondition.roundToInt()}%", color = cargoColor, fontSize = 10.sp)
                             }
                         }
                     }

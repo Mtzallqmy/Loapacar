@@ -718,7 +718,8 @@ class VehiclePhysicsEngine {
         headingOffsetFromRoadRad = kotlin.math.atan2(sin(worldAngle-roadHere.headingRad),cos(worldAngle-roadHere.headingRad))
         headingRad = roadHere.headingRad + headingOffsetFromRoadRad
 
-        return telemetry(throttle, brake, input.handbrake, forces, livingWorld, clutch)
+        return telemetry(throttle, brake, input.handbrake, forces, livingWorld, clutch,
+            (-lastAcceleration * sign(prevSpeed)).coerceAtLeast(0f), yawRate * forwardSpeedMs)
     }
 
     // Reading the pose for a menu, garage or relocated vehicle never advances simulation time.
@@ -728,7 +729,9 @@ class VehiclePhysicsEngine {
         handbrake: Boolean = false,
         forces: FloatArray? = null,
         livingWorld: LivingWorldSimulation? = null,
-        clutch: Float = 0f
+        clutch: Float = 0f,
+        decelerationMs2: Float = 0f,
+        corneringAccelerationMs2: Float = 0f
     ): VehicleTelemetry {
         // Nearby POI / service station detection
         var nearServiceType: String? = null
@@ -786,6 +789,8 @@ class VehiclePhysicsEngine {
             tcsActive = forces != null && forces[4] > .5f,
             escActive = forces != null && forces[5] > .5f,
             jobPayloadKg = jobPayloadKg, roadWetness = roadWetness,
+            decelerationMs2 = decelerationMs2,
+            corneringAccelerationMs2 = corneringAccelerationMs2,
             wheelHeights = suspension.contacts,
             roadCurvatureRadPerM = currentSample.curvatureRadPerM,
             altitudeM = altitudeM,

@@ -38,7 +38,7 @@ object YemenJourneys {
             if (marketStreet) "اعبر سوق البن ثم اصعد بالحمولة إلى المطلّ. عُد إلى المخزن بعد التسليم."
                 else "خذ الشارع الأوسع إلى المطلّ، ثم جرّب نزول صبر بالصندوق الفارغ.",
             110f, VehicleId.SAQR, GameModeCategory.CARGO, TimeOfDayPreset.MORNING, WeatherPreset.CLOUDY,
-            RoadObjective(TAIZ_MARKET_M, MARKET_LANE, ObjectiveKind.LOAD, "مخزن البن · ادخل الشارع الشرقي الموازي وحمّل الأكياس"),
+            RoadObjective(TAIZ_MARKET_M, MARKET_LANE, ObjectiveKind.LOAD, "مخزن البن · حمّل الأكياس من الشارع الشرقي. افرمل ولفّ تدريجيًا لحماية الشحنة"),
             route,
             if (marketStreet) RoadObjective(1380f, SabirRoad.offset(1380f)+1.7f, ObjectiveKind.GATE,
                 "خذ التفريعة اليسرى واصعد طريق المدرجات إلى مطلّ صبر")

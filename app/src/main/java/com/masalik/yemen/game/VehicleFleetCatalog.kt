@@ -7,6 +7,7 @@ data class YemeniPaintSwatch(
 
 object VehicleFleetCatalog {
     // Existing players retain their old fleet; this pickup is an unconditional starter.
+    val DEFAULT_VEHICLE = VehicleId.LC79_2024
     val STARTER_VEHICLES = listOf(VehicleId.SHAHIQ, VehicleId.SAQR, VehicleId.MADINA, VehicleId.LC79_2024)
 
     fun grantStarterVehicles(owned: List<VehicleId>): List<VehicleId> = (owned + STARTER_VEHICLES).distinct()

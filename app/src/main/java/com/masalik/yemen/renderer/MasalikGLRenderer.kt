@@ -143,7 +143,12 @@ class MasalikGLRenderer(
     private lateinit var steerRingRound: GpuMesh
     private lateinit var steerRingFlat: GpuMesh
 
-    private data class RoadFinish(val surface: SurfaceType, val boulevard: Boolean, val crossing: Boolean = false)
+    private data class RoadFinish(
+        val surface: SurfaceType,
+        val boulevard: Boolean,
+        val crossing: Boolean = false,
+        val unmarked: Boolean = false
+    )
     private val roadMeshes = mutableMapOf<RoadFinish, DynamicMesh>()
     private lateinit var shoulderMesh: DynamicMesh
     private lateinit var sidewalkDynamicMesh: DynamicMesh
@@ -981,9 +986,9 @@ class MasalikGLRenderer(
             }
         }
 
-        fun streetPatch(d0: Float, d1: Float, left: Float, right: Float, cross: Boolean, height: Float) {
+        fun streetPatch(d0: Float, d1: Float, left: Float, right: Float, cross: Boolean, height: Float, junction: Boolean = false) {
             val a=RoadSplineNetwork.sampleAt(d0); val b=RoadSplineNetwork.sampleAt(d1)
-            val verts=roads.getOrPut(RoadFinish(SurfaceType.ASPHALT,false,cross)) { ArrayList() }
+            val verts=roads.getOrPut(RoadFinish(SurfaceType.ASPHALT, false, crossing = cross, unmarked = junction)) { ArrayList() }
             val ax=a.x+a.rightX*left; val az=a.z+a.rightZ*left
             val bx=a.x+a.rightX*right; val bz=a.z+a.rightZ*right
             val cx=b.x+b.rightX*right; val cz=b.z+b.rightZ*right
@@ -996,7 +1001,7 @@ class MasalikGLRenderer(
         for (district in grid.districts) {
             if (district.junctionsM.last()<startM || district.junctionsM.first()>endM) continue
             for (j in district.junctionsM) {
-                streetPatch(j-grid.SIDE_HALF_WIDTH_M,j+grid.SIDE_HALF_WIDTH_M,-38.8f,38.8f,false,.215f)
+                streetPatch(j-grid.SIDE_HALF_WIDTH_M,j+grid.SIDE_HALF_WIDTH_M,-38.8f,38.8f,false,.215f, junction = true)
                 val width=RoadSplineNetwork.sampleAt(j).widthM*.5f
                 for (delta in listOf(-7f,7f))
                     streetPatch(j+delta-1.1f,j+delta+1.1f,-width,width,true,.255f)
@@ -1026,6 +1031,7 @@ class MasalikGLRenderer(
             val paved = finish.surface == SurfaceType.ASPHALT
             val tex = when {
                 finish.crossing -> textures.crosswalkTex
+                finish.unmarked -> textures.junctionAsphaltTex
                 finish.boulevard -> textures.modernBoulevardTex
                 paved -> textures.roadAsphaltTex
                 else -> textures.naturalRoads.getValue(finish.surface)
@@ -1033,7 +1039,7 @@ class MasalikGLRenderer(
             GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, tex)
             GLES30.glUniform2f(shaders.uUvScale, 1f, if (paved) 1f else 1.6f)
             GLES30.glUniform1f(shaders.uRoughness, when (finish.surface) {
-                SurfaceType.ASPHALT -> .52f
+                SurfaceType.ASPHALT -> .68f
                 SurfaceType.MUD -> .48f
                 else -> .91f
             })
@@ -1167,8 +1173,21 @@ class MasalikGLRenderer(
                         roughness = if (isGlassTower) 0.16f else 0.74f
                     )
                     if (!isMosqueLandmark) {
+                        val detailed = abs(d - centerDistM) < 105f &&
+                            snap.graphicsQuality != com.masalik.yemen.game.GraphicsQuality.LOW
+                        if (detailed && !isGlassTower) {
+                            val cap = if (profile.gypsumTrim) .83f else .63f
+                            drawOrientedBox(bx, sample.y + buildingH + .04f, bz, sample.headingRad,
+                                buildingW * 1.012f, .19f, buildingD * 1.015f,
+                                cap, cap * .96f, cap * .87f, roughness = .91f)
+                            val parapetLane = -side * (buildingW * .5f - .19f)
+                            drawOrientedBox(bx + sample.rightX * parapetLane, sample.y + buildingH + .34f,
+                                bz + sample.rightZ * parapetLane, sample.headingRad,
+                                .30f, .54f, buildingD * .97f,
+                                tintR * .72f, tintG * .71f, tintB * .68f, roughness = .93f)
+                        }
                         drawResidentialWindows(sample, bx, bz, buildingW, buildingD, floors,
-                            bHash, side, nightGlow, abs(d-centerDistM)<100f)
+                            bHash, side, nightGlow, detailed)
                     }
 
                     if (!authored && abs(d - centerDistM) < 82f && snap.graphicsQuality != com.masalik.yemen.game.GraphicsQuality.LOW) {
@@ -1552,6 +1571,10 @@ class MasalikGLRenderer(
                 // Dark mullions are in front of the illuminated rooms.
                 drawOrientedBox(glassX-s.rightX*side*.034f,y,glassZ-s.rightZ*side*.034f,
                     s.headingRad,.025f,1.18f,.053f,.19f,.16f,.13f)
+                if (floor > 0) {
+                    drawOrientedBox(glassX, y - .68f, glassZ, s.headingRad,
+                        .21f, .11f, paneWidth + .24f, .58f, .53f, .46f, roughness = .88f)
+                }
             }
         }
     }
@@ -2850,9 +2873,14 @@ class MasalikGLRenderer(
         mount(0f, 0f, 0f)
         val lamp = .038f + atmo.nightFactor * .046f
         for ((material, mesh) in parts) {
+            val texture = when (material) {
+                CabinGeometry.Material.HIDE, CabinGeometry.Material.SHELL -> textures.cabinGrainTex
+                CabinGeometry.Material.CLOTH -> textures.cabinClothTex
+                else -> textures.whiteTex
+            }
             drawMeshWithCurrentMatrix(mesh, material.r, material.g, material.b,
-                textures.whiteTex, 0f, 1f, 1f, lamp, lamp * .86f, lamp * .72f,
-                material.metal, material.roughness)
+                texture, if (texture == textures.whiteTex) 0f else 1f, 1f, 1f,
+                lamp, lamp * .86f, lamp * .72f, material.metal, material.roughness)
         }
 
         if (cabin != CabinLayout.COMMERCIAL) {

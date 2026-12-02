@@ -42,6 +42,30 @@ class SaveBackupTest {
         assertEquals(0f,legacy.playerHeadingOffsetRad,0f)
     }
 
+    @Test fun freshProfileStartsWithTheShasAndLegacySelectionsArePreserved() {
+        val fresh = SaveGameSchema()
+        assertEquals(VehicleId.LC79_2024, fresh.selectedVehicleId)
+        assertTrue(fresh.selectedVehicleId in fresh.unlockedVehicles)
+        val legacy = SaveBackupCodec.decode(
+            """{"schemaVersion":3,"unlockedVehicles":["SHAHIQ","SAQR"]}"""
+        ).profile
+        assertEquals(VehicleId.SHAHIQ, legacy.selectedVehicleId)
+        assertTrue(VehicleId.LC79_2024 in legacy.unlockedVehicles)
+    }
+
+    @Test fun engineTonePersistsWithoutChangingTheRestOfTheMixer() {
+        val original = SaveGameSchema(audioMixer = AudioMixerSettings(
+            engineSoundProfile = EngineSoundProfile.OFF, musicVolume = .41f, environmentVolume = .68f
+        ))
+        val restored = SaveBackupCodec.decode(SaveBackupCodec.encode(original, emptyList())).profile
+        assertEquals(original.audioMixer, restored.audioMixer)
+        val older = SaveBackupCodec.decode(
+            """{"schemaVersion":3,"selectedVehicleId":"SHAHIQ","audioMixer":{"engineVolume":0.2}}"""
+        ).profile
+        assertEquals(EngineSoundProfile.SOFT, older.audioMixer.engineSoundProfile)
+        assertEquals(.2f, older.audioMixer.engineVolume, 0f)
+    }
+
     @Test fun invalidDocumentRejectedBeforeWriting() {
         assertThrows(Exception::class.java) { SaveBackupCodec.decode("broken") }
         assertThrows(Exception::class.java) { SaveBackupCodec.decode("{}") }
