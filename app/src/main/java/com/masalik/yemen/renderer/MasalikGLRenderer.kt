@@ -416,6 +416,7 @@ class MasalikGLRenderer(
             if (!isMirrorPass) {
                 drawYemeniPedestrians(centerDist, snap.livingWorld)
                 drawYemeniGoats(centerDist, snap.livingWorld)
+                drawMinibusStopFurniture(centerDist, snap.livingWorld)
             }
             if (!isMirrorPass) drawBoardingGroup(snap)
             drawAiTrafficAndRival(centerDist, snap, atmo)
@@ -1998,6 +1999,47 @@ class MasalikGLRenderer(
             val head = at(x, cabin.seatY - .02f, z + .07f)
             drawOrientedMesh(driverHeadMesh, head.first, head.second, head.third, t.headingRad, 0f, 0f, 1f, 1f, 1f, 1f - i * .05f, .96f - i * .05f, .92f - i * .05f,
                 texId = textures.driverSkinTex, metallic = 0f, roughness = .84f)
+        }
+    }
+
+    // Sign pole, small shelter and bench at every minibus stop, so players can
+    // spot boarding points while driving past.
+    private fun drawMinibusStopFurniture(centerDistM: Float, livingWorld: LivingWorldSimulation) {
+        if (frameQuality == com.masalik.yemen.game.GraphicsQuality.LOW) return
+        for (stop in livingWorld.minibusStops) {
+            if (abs(stop.station - centerDistM) > 150f) continue
+            val smp = RoadSplineNetwork.sampleAt(stop.station)
+            val halfRoad = smp.widthM * 0.5f
+            val side = stop.side.toFloat()
+            val lift = if (smp.isUrbanStreet) 0.18f else 0f
+            val baseY = smp.y + lift
+            val h = smp.headingRad
+            val fx = sin(h); val fz = cos(h)
+            val rx = smp.rightX; val rz = smp.rightZ
+            // Sign pole ~4 m ahead of the shelter, close to the curb.
+            val poleX = smp.x + rx * side * (halfRoad + 0.7f) + fx * 4.2f
+            val poleZ = smp.z + rz * side * (halfRoad + 0.7f) + fz * 4.2f
+            drawHumanPart(poleX, baseY + 1.25f, poleZ, h, 0.07f, 2.5f, 0.07f, 0.32f, 0.34f, 0.36f)
+            drawHumanPart(poleX, baseY + 2.35f, poleZ, h, 0.62f, 0.45f, 0.05f, 0.10f, 0.28f, 0.55f)
+            drawHumanPart(poleX, baseY + 2.35f, poleZ, h, 0.46f, 0.30f, 0.06f, 0.92f, 0.93f, 0.95f)
+            // Shelter: two posts, a flat roof and a back panel, teal painted steel.
+            val cx = smp.x + rx * side * (halfRoad + 1.7f)
+            val cz = smp.z + rz * side * (halfRoad + 1.7f)
+            for (o in floatArrayOf(-1.15f, 1.15f)) {
+                drawHumanPart(cx + fx * o + rx * side * 0.45f, baseY + 1.15f, cz + fz * o + rz * side * 0.45f,
+                    h, 0.08f, 2.3f, 0.08f, 0.16f, 0.45f, 0.42f)
+            }
+            drawHumanPart(cx + rx * side * 0.25f, baseY + 2.32f, cz + rz * side * 0.25f,
+                h, 2.7f, 0.09f, 1.5f, 0.75f, 0.77f, 0.78f)
+            drawHumanPart(cx + rx * side * 0.95f, baseY + 1.15f, cz + rz * side * 0.95f,
+                h, 2.6f, 1.9f, 0.07f, 0.16f, 0.45f, 0.42f)
+            // Bench plank inside the shelter.
+            drawHumanPart(cx + rx * side * 0.55f, baseY + 0.46f, cz + rz * side * 0.55f,
+                h, 2.1f, 0.07f, 0.42f, 0.55f, 0.38f, 0.22f)
+            for (o in floatArrayOf(-0.85f, 0.85f)) {
+                drawHumanPart(cx + fx * o + rx * side * 0.55f, baseY + 0.22f, cz + fz * o + rz * side * 0.55f,
+                    h, 0.09f, 0.44f, 0.36f, 0.35f, 0.36f, 0.38f)
+            }
         }
     }
 
