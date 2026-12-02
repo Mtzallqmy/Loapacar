@@ -574,15 +574,17 @@ class LivingWorldSimulation {
             " waiting=" + waitingAtStop(si) + " stops=" + minibusStops.size)
         // Freeze the boarding passengers mid-way between the sidewalk and the door.
         val stopSample = RoadSplineNetwork.sampleAt(stopDef.station)
-        pedestrians.filter { it.boardingOfId == van.id }.forEach { ped ->
-            ped.distanceM = stopDef.station - van.direction * 1.2f
+        // Stagger the frozen walkers: identical coordinates would stack the two
+        // boarders into one blob, and a parked car can hide a lone figure.
+        pedestrians.filter { it.boardingOfId == van.id }.forEachIndexed { i, ped ->
+            ped.distanceM = stopDef.station - van.direction * (1.2f - i * 2.3f)
             ped.lateralOffsetM = stopDef.side * (stopSample.widthM * 0.5f - 0.55f)
             ped.headingRad = stopSample.headingRad - stopDef.side * (PI.toFloat() * 0.5f)
             ped.isMoving = true
             ped.activity = CitizenActivity.WALKING
         }
-        pedestrians.filter { it.alightingFromStopIdx == si }.forEach { ped ->
-            ped.distanceM = stopDef.station - van.direction * 1.2f
+        pedestrians.filter { it.alightingFromStopIdx == si }.forEachIndexed { i, ped ->
+            ped.distanceM = stopDef.station - van.direction * (1.2f + (i + 1) * 2.6f)
             ped.lateralOffsetM = stopDef.side * (stopSample.widthM * 0.5f + 0.85f)
             ped.headingRad = stopSample.headingRad + stopDef.side * (PI.toFloat() * 0.5f)
             ped.isMoving = true
