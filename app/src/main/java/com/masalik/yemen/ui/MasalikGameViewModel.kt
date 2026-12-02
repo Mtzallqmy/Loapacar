@@ -92,6 +92,7 @@ data class MasalikUiState(
     val objectiveM: Float = 0f,
     val objectiveLane: Float = 2.85f,
     val missionCondition: Float = 100f,
+    val routeViaTerraces: Boolean? = null,
     val showCargoWarning: Boolean = false,
     val missionBannerAr: String? = null,
     val radioOpen: Boolean = false,
@@ -504,8 +505,11 @@ class MasalikGameViewModel(application: Application) : AndroidViewModel(applicat
                     stopAutoDrive()
                 }
                 val oldStage = journey?.stage
-                journey?.advance(tick.toFloat(), lastTelemetry, physics.headingOffsetFromRoadRad, physics.lastCollisionImpulse)
-                if (journey != null && journey.stage != oldStage && !journey.finished) {
+                val oldTarget = journey?.target
+                journey?.advance(tick.toFloat(), lastTelemetry, physics.headingOffsetFromRoadRad, physics.lastCollisionImpulse, automated == null)
+                if (journey != null && journey.target != oldTarget && !journey.finished) {
+                    if (journey.isSabirDelivery && oldStage == 0 && journey.stage == 1 &&
+                        state.saveState.timeOfDay == TimeOfDayPreset.SUNSET) setWeather(WeatherPreset.LIGHT_RAIN)
                     if (autoDriveStatus != null) planRoute()
                     if (journey.mission.id == "story_2" && journey.stage == 2) setWeather(WeatherPreset.LIGHT_RAIN)
                     saveSnapshotNow()
@@ -619,6 +623,7 @@ class MasalikGameViewModel(application: Application) : AndroidViewModel(applicat
                     objectiveM = run?.target?.distance ?: 0f,
                     objectiveLane = run?.target?.lane ?: 2.85f,
                     missionCondition = run?.condition ?: 100f,
+                    routeViaTerraces = run?.takeIf { it.canChooseRoute }?.terraceClimb,
                     showCargoWarning = run?.showCargoWarning == true,
                     fps = currentFps
                 )
@@ -679,7 +684,7 @@ class MasalikGameViewModel(application: Application) : AndroidViewModel(applicat
         val completedRun = run
         val condition = completedRun?.condition ?: 100f
         val reward = RegionalEconomy.earned(mission, completedRun?.quotedRewardCoins ?: mission.rewardCoins, condition)
-        val cargoResult = if (completedRun?.isSabirDelivery == true) " · سلامة الشحنة ${condition.toInt()}%" else ""
+        val cargoResult = if (completedRun?.isSabirDelivery == true) " · ${elapsedSec.toInt() / 60} د ${elapsedSec.toInt() % 60} ث · سلامة الشحنة ${condition.toInt()}%" else ""
         run = null
         missionElapsedSec = 0f
         physics.configureAiRival(false)
@@ -709,6 +714,14 @@ class MasalikGameViewModel(application: Application) : AndroidViewModel(applicat
                 missionBannerAr = "أحسنت! أنجزت «${mission.titleAr}» وحصلت على +${reward} ر.ي و +${mission.rewardXp} XP$cargoResult"
             )
         }
+    }
+
+    @Synchronized fun chooseSabirRoute(terraces: Boolean) {
+        val journey = run ?: return
+        if (!journey.canChooseRoute) return
+        journey.chooseRoute(terraces)
+        if (autoDriveStatus != null) planRoute()
+        saveSnapshotNow()
     }
 
     @Synchronized fun operateMissionEquipment() { run?.useEquipment() }

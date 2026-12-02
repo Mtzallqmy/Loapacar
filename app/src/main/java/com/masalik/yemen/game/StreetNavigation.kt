@@ -45,6 +45,40 @@ object StreetNavigation {
             main.zipWithNext { a,b -> add(MapStreet(MapPoint(a,0f),MapPoint(b,0f))) }
         }
     }
+    private val segmentLengths by lazy { streets.associateWith { measuredLength(it.a, it.b) } }
+
+    // Measure in the same three-dimensional coordinates as the rendered road.
+    private fun measuredLength(a: MapPoint, b: MapPoint): Float {
+        val steps = kotlin.math.ceil(abs(b.d - a.d) / 5f).toInt().coerceAtLeast(1)
+        var length = 0f
+        var x = 0f
+        var y = 0f
+        var z = 0f
+        for (i in 0..steps) {
+            val f = i.toFloat() / steps
+            val road = RoadSplineNetwork.sampleAt(a.d + (b.d - a.d) * f)
+            val lane = a.l + (b.l - a.l) * f
+            val px = road.x + road.rightX * lane
+            val pz = road.z + road.rightZ * lane
+            if (i > 0) length += hypot(hypot(px - x, pz - z), road.y - y)
+            x = px
+            y = road.y
+            z = pz
+        }
+        return length
+    }
+
+    fun distanceMetres(path: List<MapPoint>): Float {
+        var total = 0f
+        for (i in 1 until path.size) {
+            val a = path[i - 1]
+            val b = path[i]
+            if (a != b) total += segmentLengths[MapStreet(a,b)] ?: segmentLengths[MapStreet(b,a)]
+                ?: measuredLength(a,b)
+        }
+        return total
+    }
+
     fun route(start: MapPoint, goal: MapPoint, deliveryActive: Boolean=false): List<MapPoint> {
         if (!start.d.isFinite() || !start.l.isFinite() || !goal.d.isFinite() || !goal.l.isFinite()) return emptyList()
         if (deliveryActive && MarketDelivery.inBay(goal.d,goal.l)) return emptyList()

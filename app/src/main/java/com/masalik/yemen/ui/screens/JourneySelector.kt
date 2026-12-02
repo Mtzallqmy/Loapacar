@@ -29,7 +29,9 @@ internal fun JourneySelector(onStart: (MissionDefinition) -> Unit, modifier: Mod
     val entries = YemenJourneys.all.filterNot { it == YemenJourneys.taizRoutes.last() }
     var mainRoad by rememberSaveable { mutableStateOf(false) }
     val journey = if (selected == 0 && mainRoad) YemenJourneys.taizRoutes.last() else entries[selected]
-    val m = journey.mission
+    var evening by rememberSaveable { mutableStateOf(false) }
+    val m = if (selected == 0 && evening) journey.mission.copy(timeOfDayPreset = TimeOfDayPreset.SUNSET)
+        else journey.mission
     val accent = when (selected) {
         0 -> Color(0xFFE8B88B)
         1 -> Color(0xFFA4D49C)
@@ -66,6 +68,10 @@ internal fun JourneySelector(onStart: (MissionDefinition) -> Unit, modifier: Mod
                     Text(if (useMainRoad) "الشارع الرئيسي" else "شارع السوق", color = MasalikIvory, fontSize = 11.sp)
                 }
             }
+        }
+        if (selected == 0) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected = !evening, onClick = { evening = false }, label = { Text("صباح السوق") })
+            FilterChip(selected = evening, onClick = { evening = true }, label = { Text("غروب ممطر") })
         }
         Text(m.titleAr, color=accent, fontSize=20.sp, fontWeight=FontWeight.Bold)
         Text(m.descriptionAr, color=MasalikIvory, fontSize=12.sp, lineHeight=17.sp)

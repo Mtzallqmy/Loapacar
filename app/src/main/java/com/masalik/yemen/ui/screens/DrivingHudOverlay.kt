@@ -132,6 +132,13 @@ fun DrivingHudOverlay(
 ) {
     val t = state.telemetry
     val hud = state.saveState.hudSettings
+    val gpsTarget = if (state.activeMission != null) MapPoint(state.objectiveM, state.objectiveLane)
+        else state.destination?.point
+    val route = remember((t.distanceAlongRoadM / 4f).toInt(), (t.lateralOffsetM / 2f).toInt(),
+        gpsTarget, state.deliveryActive) {
+        gpsTarget?.let { StreetNavigation.route(MapPoint(t.distanceAlongRoadM, t.lateralOffsetM), it,
+            state.deliveryActive) }.orEmpty()
+    }
     fun show(id: HudElementId) = hud.shows(id)
     val haptics = LocalHapticFeedback.current
     var visibilityEditorOpen by remember { mutableStateOf(false) }
@@ -315,7 +322,7 @@ fun DrivingHudOverlay(
                 // Active Mission Progress Card
                 if (show(HudElementId.MISSION_INFO)) state.activeMission?.let { mission ->
                     val progress = state.missionFraction
-                    val remainingM = kotlin.math.hypot(state.objectiveM - t.distanceAlongRoadM, state.objectiveLane - t.lateralOffsetM).roundToInt()
+                    val remainingM = remember(route) { StreetNavigation.distanceMetres(route).roundToInt() }
                     Column(
                         modifier = Modifier
                             .clip(RoundedCornerShape(12.dp))
@@ -330,6 +337,12 @@ fun DrivingHudOverlay(
                         }
                         if (show(HudElementId.MISSION_ACTION)) state.missionAction?.let { ToolChip(it, true) { vm.operateMissionEquipment() } }
                         Text(state.objectiveAr, color = MasalikIvory, fontSize = 11.sp)
+                        state.routeViaTerraces?.let { terraces ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                ToolChip("المدرجات", terraces) { vm.chooseSabirRoute(true) }
+                                ToolChip("الرئيسي", !terraces) { vm.chooseSabirRoute(false) }
+                            }
+                        }
                         if (mission.cargoRequiredPct > 0 && t.jobPayloadKg > 0f) {
                             Text("${t.jobPayloadKg.roundToInt()} كجم على متن المركبة", color = MasalikIvory, fontSize = 10.sp)
                         }
@@ -343,7 +356,7 @@ fun DrivingHudOverlay(
                             trackColor = MasalikBorder
                         )
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("المتبقي: ${remainingM}م", color = MasalikIvory, fontFamily = JetBrainsMonoFontFamily, fontSize = 10.sp)
+                            Text(if (route.isEmpty()) "المسار مغلق" else "عبر الطريق · ${remainingM} م", color = MasalikIvory, fontFamily = JetBrainsMonoFontFamily, fontSize = 10.sp)
                             if (mission.hasAiRival) {
                                 Text("المركز: #${t.playerRaceRank}", color = MasalikEmerald, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             } else if (mission.cargoRequiredPct > 0) {
@@ -495,7 +508,7 @@ fun DrivingHudOverlay(
                 GpsMinimapCard(
                     distanceM = t.distanceAlongRoadM, lateral = t.lateralOffsetM, heading = t.headingRad,
                     loading = state.deliveryActive,
-                    target = if (state.activeMission != null) MapPoint(state.objectiveM,state.objectiveLane) else state.destination?.point,
+                    target = gpsTarget, route = route,
                     expanded = minimapExpanded,
                     onToggleExpand = { minimapExpanded = !minimapExpanded }
                 )
@@ -1018,10 +1031,7 @@ private fun PhotoModeOverlay(
 }
 
 @Composable
-private fun GpsMinimapCard(distanceM: Float, lateral: Float, heading: Float, target: MapPoint?, loading: Boolean, expanded: Boolean, onToggleExpand: () -> Unit) {
-    val route = remember((distanceM / 8).toInt(), (lateral / 3).toInt(), target, loading) {
-        if (target != null) StreetNavigation.route(MapPoint(distanceM,lateral),target,loading) else emptyList()
-    }
+private fun GpsMinimapCard(distanceM: Float, lateral: Float, heading: Float, target: MapPoint?, route: List<MapPoint>, loading: Boolean, expanded: Boolean, onToggleExpand: () -> Unit) {
     val sizeDp = if (expanded) 160.dp else 98.dp
     Column(
         modifier = Modifier
@@ -1055,7 +1065,7 @@ private fun GpsMinimapCard(distanceM: Float, lateral: Float, heading: Float, tar
                 val px = w * 0.5f + (s.x - centerSample.x) * scale
                 val py = h * 0.65f - (s.z - centerSample.z) * scale
                 if (first) { path.moveTo(px, py); first = false } else path.lineTo(px, py)
-                d += 15f
+                d += 5f
             }
             drawPath(path, color = MasalikAmber, style = Stroke(width = 4f))
             fun point(d: Float, l: Float): Offset {
@@ -1070,7 +1080,7 @@ private fun GpsMinimapCard(distanceM: Float, lateral: Float, heading: Float, tar
                 if (a.d == b.d) { drawLine(color,point(a.d,a.l),point(b.d,b.l),width); return }
                 val begin = a.d.coerceIn(lo,hi)
                 val end = b.d.coerceIn(lo,hi)
-                val count = (kotlin.math.abs(end-begin)/12).toInt()+1
+                val count = (kotlin.math.abs(end-begin)/5).toInt()+1
                 fun sample(d: Float) = point(d, a.l+(b.l-a.l)*(d-a.d)/(b.d-a.d))
                 var last = sample(begin)
                 for (i in 1..count) {

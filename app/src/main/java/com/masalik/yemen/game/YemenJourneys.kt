@@ -34,10 +34,10 @@ object YemenJourneys {
         return trip(
             if (marketStreet) "journey_taiz_market" else "journey_taiz_main",
             if (marketStreet) "سوق تعز" else "صعود صبر",
-            if (marketStreet) "بنّ السوق إلى مطلّ صبر" else "حمولة صبر · الطريق الرئيسي",
+            if (marketStreet) "يوم في تعز · طريق المدرجات" else "يوم في تعز · الطريق الرئيسي",
             if (marketStreet) "اعبر سوق البن ثم اصعد بالحمولة إلى المطلّ. عُد إلى المخزن بعد التسليم."
                 else "خذ الشارع الأوسع إلى المطلّ، ثم جرّب نزول صبر بالصندوق الفارغ.",
-            110f, VehicleId.SAQR, GameModeCategory.CARGO, TimeOfDayPreset.MORNING, WeatherPreset.CLOUDY,
+            110f, VehicleId.LC79_2024, GameModeCategory.CARGO, TimeOfDayPreset.MORNING, WeatherPreset.CLOUDY,
             RoadObjective(TAIZ_MARKET_M, MARKET_LANE, ObjectiveKind.LOAD, "مخزن البن · حمّل الأكياس من الشارع الشرقي. افرمل ولفّ تدريجيًا لحماية الشحنة"),
             route,
             if (marketStreet) RoadObjective(1380f, SabirRoad.offset(1380f)+1.7f, ObjectiveKind.GATE,

@@ -18,7 +18,7 @@ object SabirRoad {
         val t=(d-a.d)/(b.d-a.d)
         return a.l+(b.l-a.l)*t*t*(3f-2f*t)
     }
-    val points = (start.toInt()..end.toInt() step 10).map { MapPoint(it.toFloat(), offset(it.toFloat())) }
+    val points = (start.toInt()..end.toInt() step 4).map { MapPoint(it.toFloat(), offset(it.toFloat())) }
 
     fun overlaps(d: Float, lane: Float, margin: Float = 0f) =
         d in start..end && abs(lane-offset(d)) < halfWidth+margin
