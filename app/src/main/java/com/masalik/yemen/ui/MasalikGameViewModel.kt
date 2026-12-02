@@ -837,6 +837,16 @@ class MasalikGameViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     /** Test-only: park the player just behind a minibus stop and hold a minibus mid-boarding. */
+    @Synchronized fun debugStageGoatScene() {
+        val player = physics.distanceAlongRoadM
+        val herd = livingWorld.goats.minByOrNull { kotlin.math.abs(it.anchorStation - (player + 180f)) } ?: return
+        physics.resetToRoad(herd.anchorStation - 22f)
+        livingWorld.recenterTraffic(herd.anchorStation - 22f, _uiState.value.saveState.hudSettings.trafficDensity)
+        snapToCurrentPose()
+        android.util.Log.i("MasalikGoats", "staged goats anchor=" + herd.anchorStation.toInt() +
+            " totalGoats=" + livingWorld.goats.size + " player=" + physics.distanceAlongRoadM.toInt())
+    }
+
     @Synchronized fun debugStageMinibusStopScene() {
         val station = livingWorld.stageMinibusStopScene(physics.distanceAlongRoadM)
         android.util.Log.i("MasalikMinibusStop", "debugStage: player=" + physics.distanceAlongRoadM.toInt() +

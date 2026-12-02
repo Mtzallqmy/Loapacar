@@ -412,7 +412,10 @@ class MasalikGLRenderer(
         drawSpeedRadars(centerDist, atmo)
         if (!snap.isLobbyOrGarage) {
             drawParkedCars(centerDist, snap.livingWorld)
-            if (!isMirrorPass) drawYemeniPedestrians(centerDist, snap.livingWorld)
+            if (!isMirrorPass) {
+                drawYemeniPedestrians(centerDist, snap.livingWorld)
+                drawYemeniGoats(centerDist, snap.livingWorld)
+            }
             if (!isMirrorPass) drawBoardingGroup(snap)
             drawAiTrafficAndRival(centerDist, snap, atmo)
         }
@@ -1995,6 +1998,52 @@ class MasalikGLRenderer(
             drawOrientedMesh(driverHeadMesh, head.first, head.second, head.third, t.headingRad, 0f, 0f, 1f, 1f, 1f, 1f - i * .05f, .96f - i * .05f, .92f - i * .05f,
                 texId = textures.driverSkinTex, metallic = 0f, roughness = .84f)
         }
+    }
+
+    private fun drawYemeniGoats(centerDistM: Float, livingWorld: LivingWorldSimulation) {
+        if (frameQuality == com.masalik.yemen.game.GraphicsQuality.LOW) return
+        var drawn = 0
+        for (goat in livingWorld.goats) {
+            if (abs(goat.distanceM - centerDistM) > 130f || drawn >= 24) continue
+            drawGoat(goat)
+            drawn++
+        }
+    }
+
+    private fun drawGoat(goat: com.masalik.yemen.game.LivingWorldSimulation.GoatAgent) {
+        val (r, g, b) = when (goat.colorIdx) {
+            0 -> Triple(0.90f, 0.88f, 0.83f) // white
+            1 -> Triple(0.50f, 0.39f, 0.28f) // brown
+            2 -> Triple(0.17f, 0.15f, 0.14f) // black
+            else -> Triple(0.76f, 0.64f, 0.50f) // tan
+        }
+        val legR = r * 0.72f; val legG = g * 0.72f; val legB = b * 0.72f
+        val fx = sin(goat.headingRad); val fz = cos(goat.headingRad)
+        val rx = cos(goat.headingRad); val rz = -sin(goat.headingRad)
+        val bob = sin(goat.phase * 1.9f) * 0.025f
+        // Body: long box, back at ~0.66 m.
+        drawHumanPart(goat.worldX, goat.worldY + 0.46f, goat.worldZ, goat.headingRad,
+            0.34f, 0.40f, 0.74f, r, g, b)
+        // Neck and head, poking forward and nibbling up and down.
+        drawOrientedMesh(humanMesh, goat.worldX + fx * 0.42f, goat.worldY + 0.60f + bob, goat.worldZ + fz * 0.42f,
+            goat.headingRad, -0.35f + bob * 2.4f, 0f, 0.15f, 0.20f, 0.26f, r * 0.94f, g * 0.94f, b * 0.94f,
+            metallic = 0f, roughness = 0.92f)
+        // Four thin legs.
+        for (sx in intArrayOf(-1, 1)) for (sz in intArrayOf(-1, 1)) {
+            drawHumanPart(goat.worldX + rx * sx * 0.11f + fx * sz * 0.24f, goat.worldY + 0.21f,
+                goat.worldZ + rz * sx * 0.11f + fz * sz * 0.24f, goat.headingRad,
+                0.07f, 0.42f, 0.07f, legR, legG, legB)
+        }
+        // Short upright horns on the lighter goats, plus a stub tail.
+        if (goat.colorIdx == 0 || goat.colorIdx == 3) {
+            for (sx in intArrayOf(-1, 1)) {
+                drawHumanPart(goat.worldX + rx * sx * 0.05f + fx * 0.36f, goat.worldY + 0.78f + bob,
+                    goat.worldZ + rz * sx * 0.05f + fz * 0.36f, goat.headingRad,
+                    0.03f, 0.14f, 0.03f, 0.35f, 0.30f, 0.25f)
+            }
+        }
+        drawHumanPart(goat.worldX - fx * 0.40f, goat.worldY + 0.52f, goat.worldZ - fz * 0.40f,
+            goat.headingRad, 0.06f, 0.12f, 0.10f, r, g, b)
     }
 
     private fun drawYemeniPedestrians(centerDistM: Float, livingWorld: LivingWorldSimulation) {

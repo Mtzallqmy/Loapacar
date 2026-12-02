@@ -135,6 +135,24 @@ data class AtmosphereSnapshot(
 /** A curbside spot where passengers wait for a passing minibus. */
 data class MinibusStop(val station: Float, val side: Int)
 
+    // A free-roaming goat on a rural roadside shoulder: drifts a few metres
+    // around its anchor, nibbling. Yemeni mountain and valley roads are full of
+    // small herds; they stay off the tarmac.
+    data class GoatAgent(
+        val id: Int,
+        val anchorStation: Float,
+        var distanceM: Float,
+        val sideSign: Int,
+        val baseLateralM: Float,
+        var lateralOffsetM: Float,
+        var headingRad: Float,
+        var phase: Float,
+        val colorIdx: Int,
+        var worldX: Float = 0f,
+        var worldY: Float = 0f,
+        var worldZ: Float = 0f
+    )
+
 class LivingWorldSimulation {
 
     /** Test-only: freeze a staged minibus boarding scene for smoke captures. */
@@ -154,6 +172,43 @@ class LivingWorldSimulation {
                 d += 620f + (idx % 3) * 130f
                 idx++
             } else d += 120f
+        }
+        list
+    }
+
+    // Goat herds on rural shoulders, roughly every 700 m outside the towns.
+    val goats: List<GoatAgent> by lazy {
+        val list = mutableListOf<GoatAgent>()
+        var d = 420f
+        var herdIdx = 0
+        var gid = 0
+        while (d < RoadSplineNetwork.TOTAL_ROAD_LENGTH_M - 400f) {
+            val smp = RoadSplineNetwork.sampleAt(d)
+            if (!smp.isUrbanStreet && !smp.hasTunnel && !smp.hasBridge &&
+                RoadSplineNetwork.TRAFFIC_INTERSECTIONS.none { abs(it.distanceM - d) < 200f }
+            ) {
+                val side = if (herdIdx % 2 == 0) 1 else -1
+                val halfRoad = smp.widthM * 0.5f
+                val herdSize = 3 + herdIdx % 3
+                for (g in 0 until herdSize) {
+                    val anchor = d + g * 2.3f - herdSize * 1.1f
+                    val lat = halfRoad + 1.4f + (g % 3) * 0.9f
+                    list.add(GoatAgent(
+                        id = gid,
+                        anchorStation = anchor,
+                        distanceM = anchor,
+                        sideSign = side,
+                        baseLateralM = lat,
+                        lateralOffsetM = lat,
+                        headingRad = smp.headingRad + side * 1.2f,
+                        phase = gid * 1.31f,
+                        colorIdx = (gid * 7 + g) % 4
+                    ))
+                    gid++
+                }
+                herdIdx++
+                d += 660f + (herdIdx % 3) * 140f
+            } else d += 150f
         }
         list
     }
@@ -704,6 +759,18 @@ class LivingWorldSimulation {
             ped.worldX = pedSample.x + pedSample.rightX * ped.lateralOffsetM
             ped.worldY = pedSample.y + sidewalkLift
             ped.worldZ = pedSample.z + pedSample.rightZ * ped.lateralOffsetM
+        }
+
+        // 2b. Goats wander a small patch around their anchor, always on the shoulder.
+        for (goat in goats) {
+            goat.phase += dt * 0.45f
+            goat.distanceM = goat.anchorStation + sin(goat.phase * 0.23f + goat.id * 1.7f) * 3.2f
+            goat.lateralOffsetM = goat.sideSign * (goat.baseLateralM + sin(goat.phase * 0.7f + goat.id) * 0.8f)
+            val gs = RoadSplineNetwork.sampleAt(goat.distanceM)
+            goat.headingRad = gs.headingRad + goat.sideSign * 1.15f + sin(goat.phase * 0.5f) * 0.55f
+            goat.worldX = gs.x + gs.rightX * goat.lateralOffsetM
+            goat.worldY = gs.y
+            goat.worldZ = gs.z + gs.rightZ * goat.lateralOffsetM
         }
 
         // 3. Update Rule-Following AI Traffic Cars (including Emergency Police/Ambulance & Turn Signals)

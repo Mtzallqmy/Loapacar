@@ -153,6 +153,24 @@ class MainActivity : ComponentActivity() {
             })
         }
         // Test-only: stage and freeze a minibus-stop boarding scene for smoke captures.
+        if (BuildConfig.DEBUG && intent.getBooleanExtra("masalik_test_goats_hold", false)) {
+            val goatHandler = Handler(Looper.getMainLooper())
+            goatHandler.post(object : Runnable {
+                override fun run() {
+                    if (!viewModel.uiState.value.profileReady) { goatHandler.postDelayed(this, 500L); return }
+                    intent.getStringExtra("masalik_test_graphics")?.let { name ->
+                        runCatching { com.masalik.yemen.game.GraphicsQuality.valueOf(name) }.getOrNull()?.let { viewModel.setGraphicsQuality(it) }
+                    }
+                    goatHandler.postDelayed(object : Runnable {
+                        override fun run() {
+                            if (viewModel.uiState.value.activeModal != ActiveModal.DRIVING) { goatHandler.postDelayed(this, 500L); return }
+                            viewModel.debugStageGoatScene()
+                            for (i in 1..3) goatHandler.postDelayed({ viewModel.debugStageGoatScene() }, i * 2000L)
+                        }
+                    }, 1500L)
+                }
+            })
+        }
         if (BuildConfig.DEBUG && intent.getBooleanExtra("masalik_test_minibus_stop_hold", false)) {
             viewModel.livingWorld.minibusStopHoldForTest = true
             val stopHandler = Handler(Looper.getMainLooper())
