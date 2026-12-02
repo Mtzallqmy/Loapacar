@@ -540,7 +540,12 @@ class LivingWorldSimulation {
     fun stageMinibusStopScene(playerDistanceM: Float): Float? {
         val vans = trafficVehicles.filter { it.type == TrafficVehicleType.MINIBUS }
         if (vans.isEmpty()) return null
-        val rankedStops = minibusStops.indices.sortedBy { abs(minibusStops[it].station - playerDistanceM) }
+        // Prefer stops with open sight lines: no parked car within 15 m to hide
+        // the walkers from the chase camera.
+        val rankedStops = minibusStops.indices.sortedWith(compareBy(
+            { si -> parkedCars.any { pc -> abs(pc.distanceM - minibusStops[si].station) < 15f } },
+            { si -> abs(minibusStops[si].station - playerDistanceM) }
+        ))
         var si = rankedStops.first()
         var van = vans.first()
         var matched = false
@@ -577,14 +582,14 @@ class LivingWorldSimulation {
         // Stagger the frozen walkers: identical coordinates would stack the two
         // boarders into one blob, and a parked car can hide a lone figure.
         pedestrians.filter { it.boardingOfId == van.id }.forEachIndexed { i, ped ->
-            ped.distanceM = stopDef.station - van.direction * (1.2f - i * 2.3f)
+            ped.distanceM = stopDef.station - van.direction * (1.2f + i * 2.3f)
             ped.lateralOffsetM = stopDef.side * (stopSample.widthM * 0.5f - 0.55f)
             ped.headingRad = stopSample.headingRad - stopDef.side * (PI.toFloat() * 0.5f)
             ped.isMoving = true
             ped.activity = CitizenActivity.WALKING
         }
         pedestrians.filter { it.alightingFromStopIdx == si }.forEachIndexed { i, ped ->
-            ped.distanceM = stopDef.station - van.direction * (1.2f + (i + 1) * 2.6f)
+            ped.distanceM = stopDef.station - van.direction * (4.6f + i * 1.8f)
             ped.lateralOffsetM = stopDef.side * (stopSample.widthM * 0.5f + 0.85f)
             ped.headingRad = stopSample.headingRad + stopDef.side * (PI.toFloat() * 0.5f)
             ped.isMoving = true
