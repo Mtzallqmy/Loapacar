@@ -214,8 +214,9 @@ class LivingWorldSimulation {
         list
     }
 
-    val trafficVehicles: MutableList<TrafficVehicleAgent> = mutableListOf()
-    val pedestrians: MutableList<PedestrianAgent> = mutableListOf()
+    // Rebuilt by atomic swap (never mutated in place) so the GL thread can iterate safely.
+    @Volatile var trafficVehicles: List<TrafficVehicleAgent> = emptyList(); private set
+    @Volatile var pedestrians: List<PedestrianAgent> = emptyList(); private set
     var deliveryActive = false
     val parkedCars: List<ParkedCarPlacement>
     val trafficSignals: List<TrafficSignalRuntime> =
@@ -259,7 +260,7 @@ class LivingWorldSimulation {
     }
 
     private fun spawnInitialTraffic(centerDistanceM: Float) {
-        trafficVehicles.clear()
+        val nextVehicles = mutableListOf<TrafficVehicleAgent>()
         val normalTypes = listOf(
             TrafficVehicleType.SEDAN,
             TrafficVehicleType.SUV_LUXURY,
@@ -306,7 +307,7 @@ class LivingWorldSimulation {
                 else -> carColors[(i * 3) % carColors.size]
             }
             val laneOffset = if (dir > 0) 2.75f else -2.75f
-            trafficVehicles.add(
+            nextVehicles.add(
                 TrafficVehicleAgent(
                     id = i,
                     distanceM = dist,
@@ -323,6 +324,7 @@ class LivingWorldSimulation {
                 )
             )
         }
+        trafficVehicles = nextVehicles
     }
 
     fun configureTraffic(newDensity: TrafficDensity, centerDistanceM: Float) {
@@ -338,7 +340,7 @@ class LivingWorldSimulation {
     }
 
     private fun spawnCityPedestrians() {
-        pedestrians.clear()
+        val nextPedestrians = mutableListOf<PedestrianAgent>()
         var nextId = 1
         val styles = PedestrianStyle.entries
         val accents = listOf(
@@ -357,7 +359,7 @@ class LivingWorldSimulation {
                 val acc = accents[(idx + k * 2) % accents.size]
                 val sample = RoadSplineNetwork.sampleAt(sig.distanceM + 2.5f)
                 val lat = side * (sample.widthM * 0.5f + 1.35f)
-                pedestrians.add(
+                nextPedestrians.add(
                     PedestrianAgent(
                         id = nextId++,
                         anchorDistanceM = sig.distanceM + 2.5f,
@@ -383,7 +385,7 @@ class LivingWorldSimulation {
             val side = if (k == 0) -1 else 1
             val sample = RoadSplineNetwork.sampleAt(zebra.d)
             val acc = accents[(zi * 2 + k) % accents.size]
-            pedestrians.add(
+            nextPedestrians.add(
                 PedestrianAgent(
                     id = nextId++, anchorDistanceM = zebra.d,
                     distanceM = zebra.d + (if (k == 0) -0.7f else 0.7f),
@@ -408,7 +410,7 @@ class LivingWorldSimulation {
                 val lat = side * (sample.widthM * 0.5f + 1.65f + (p % 3) * 0.45f)
                 val style = styles[(hubIdx + p) % styles.size]
                 val acc = accents[(hubIdx * 3 + p) % accents.size]
-                pedestrians.add(
+                nextPedestrians.add(
                     PedestrianAgent(
                         id = nextId++,
                         anchorDistanceM = dist,
@@ -436,7 +438,7 @@ class LivingWorldSimulation {
             if (TerrainDriving.blocked(stand.station,lane,.3f)) continue
             val style = styles[(stand.seed+if(vendor) 0 else 1)%styles.size]
             val acc = accents[stand.seed%accents.size]
-            pedestrians.add(PedestrianAgent(id,stand.station,stand.station,lane,false,null,-1,
+            nextPedestrians.add(PedestrianAgent(id,stand.station,stand.station,lane,false,null,-1,
                 1,1.1f,style,acc.first,acc.second,acc.third,isMarketResident=true,market=stand,
                 activity=if(vendor) CitizenActivity.SELLING else CitizenActivity.SHOPPING))
         }
@@ -446,7 +448,7 @@ class LivingWorldSimulation {
             val smp = RoadSplineNetwork.sampleAt(stopDef.station)
             for (k in 0..1) {
                 val acc = accents[(si + k * 2) % accents.size]
-                pedestrians.add(PedestrianAgent(
+                nextPedestrians.add(PedestrianAgent(
                     id = nextId++, anchorDistanceM = stopDef.station,
                     distanceM = stopDef.station + (k - 0.5f) * 2.2f,
                     lateralOffsetM = stopDef.side * (smp.widthM * 0.5f + 1.70f),
@@ -458,6 +460,7 @@ class LivingWorldSimulation {
                     minibusStopIdx = si, walkPhaseRad = si * 0.8f + k))
             }
         }
+        pedestrians = nextPedestrians
     }
 
     private fun generateRoadsideParkedCars(): List<ParkedCarPlacement> {
@@ -1073,10 +1076,8 @@ class LivingWorldSimulation {
         trafficSignals.map { it.copy() })
 
     fun showRecorded(frame: WorldTrafficFrame) {
-        trafficVehicles.clear()
-        trafficVehicles.addAll(frame.cars)
-        pedestrians.clear()
-        pedestrians.addAll(frame.people)
+        trafficVehicles = frame.cars.toList()
+        pedestrians = frame.people.toList()
         for ((signal, saved) in trafficSignals.zip(frame.signals)) {
             signal.phase = saved.phase
             signal.secondsRemaining = saved.secondsRemaining
