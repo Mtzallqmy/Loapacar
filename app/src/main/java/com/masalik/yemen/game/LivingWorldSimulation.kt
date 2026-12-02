@@ -559,6 +559,11 @@ class LivingWorldSimulation {
         van.stopTargetIdx = si
         van.stopDwellSec = 9999f
         beginBoardingAtStop(si, van.id)
+        // One passenger steps off the van as well, so staged captures show
+        // alighting as well as boarding.
+        pedestrians.firstOrNull { it.minibusStopIdx == si && it.visible && it.boardingOfId < 0 }
+            ?.let { it.visible = false }
+        alightAtStop(si, van)
         // Clear the stage: no other vehicle within 120 m, so nothing occludes the
         // van or queues into the parked player (which would topple the chase camera).
         trafficVehicles.filter { it.id != van.id && abs(it.distanceM - stopDef.station) < 120f }
