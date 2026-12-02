@@ -8,7 +8,7 @@ class LivingYemenTest {
     @Test fun approachingTrafficCannotPassThroughAStoppedPlayer() {
         val world=LivingWorldSimulation().apply { trafficVehicles = emptyList(); pedestrians = emptyList() }
         val car=TrafficVehicleAgent(99,1390f,15f,15f,1,2.65f,type=TrafficVehicleType.TRUCK,colorR=.5f,colorG=.5f,colorB=.5f)
-        world.trafficVehicles.add(car)
+        world.trafficVehicles = listOf(car)
         repeat(450) {
             world.update(1f/60f,1420f,2.65f,0f,0f,WeatherPreset.CLEAR,10f,5.24f,1.87f,0f)
             assertTrue(car.distanceM<=1420f-(5.24f+6.35f)*.5f+.01f)
