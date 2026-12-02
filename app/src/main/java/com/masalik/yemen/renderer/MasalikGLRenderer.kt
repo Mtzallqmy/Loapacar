@@ -1586,6 +1586,17 @@ class MasalikGLRenderer(
         if (abs(tb.centerM - centerDistM) > 200f) return
         val low = quality == com.masalik.yemen.game.GraphicsQuality.LOW
         val lift = 0.19f
+        val stop = RoadSplineNetwork.sampleAt(tb.busStopM)
+        val shelterLane = stop.widthM * .5f + 2.8f
+        val sx = stop.x + stop.rightX * shelterLane
+        val sz = stop.z + stop.rightZ * shelterLane
+        drawOrientedBox(sx, stop.y + 2.70f, sz, stop.headingRad, 1.52f, .14f, 4.6f,
+            .12f, .33f, .31f, metallic = .35f)
+        for (end in listOf(-1,1)) {
+            drawOrientedBox(sx + sin(stop.headingRad)*end*1.9f, stop.y + 1.45f,
+                sz + cos(stop.headingRad)*end*1.9f, stop.headingRad, .085f, 2.48f, .085f,
+                .38f, .42f, .40f, metallic = .5f)
+        }
         // Zebra crossings on the carriageway.
         for (z in tb.zebras) {
             if (abs(z.d - centerDistM) > 170f) continue
@@ -2029,7 +2040,7 @@ class MasalikGLRenderer(
         // Stationary male residents near the camera use the image-to-3D standing figure scan.
         val nearCam = (ped.worldX-currentCamX)*(ped.worldX-currentCamX)+(ped.worldZ-currentCamZ)*(ped.worldZ-currentCamZ)<55f*55f
         if (frameQuality!=com.masalik.yemen.game.GraphicsQuality.LOW && nearCam && !ped.isMoving &&
-            ped.style!=PedestrianStyle.ABAYA_CLASSIC && ped.id%3==0) {
+            !ped.isCrosswalkPedestrian && ped.busQueueIndex < 0 && ped.style!=PedestrianStyle.ABAYA_CLASSIC && ped.id%3==0) {
             drawProp("resident_standing_trellis", ped.worldX, ped.worldY, ped.worldZ, ped.headingRad, 1.73f)
             return
         }
@@ -2082,12 +2093,14 @@ class MasalikGLRenderer(
         }
         for(side in intArrayOf(-1,1)) {
             val working=ped.activity==CitizenActivity.SELLING || ped.activity==CitizenActivity.SHOPPING
-            val reaching=if(working) .22f+sin(ped.activityPhaseRad+side)*.08f else swing*side*.7f
+            val signalling = side > 0 && ped.activity == CitizenActivity.WAITING &&
+                (ped.isCrosswalkPedestrian || ped.busQueueIndex >= 0)
+            val reaching=if(signalling) .25f else if(working) .22f+sin(ped.activityPhaseRad+side)*.08f else swing*side*.7f
             val carrying=ped.activity==CitizenActivity.CARRYING && side>0
             val x=ped.worldX+rightX*side*.245f; val z=ped.worldZ+rightZ*side*.245f
             val elbowX=x+fwdX*reaching*.45f; val elbowZ=z+fwdZ*reaching*.45f
             val handX=x+fwdX*reaching; val handZ=z+fwdZ*reaching
-            val handY=ped.worldY+if(working) 1.15f+sin(ped.activityPhaseRad)*.05f else .78f
+            val handY=ped.worldY+if(signalling) 1.30f else if(working) 1.15f+sin(ped.activityPhaseRad)*.05f else .78f
             drawLimbSegment(x,ped.worldY+1.29f,z,elbowX,ped.worldY+1.02f,elbowZ,.13f,robeR*.95f,robeG*.95f,robeB*.95f)
             drawLimbSegment(elbowX,ped.worldY+1.02f,elbowZ,handX,handY,handZ,.105f,robeR*.94f,robeG*.94f,robeB*.94f)
             drawHumanPart(handX,handY,handZ,ped.headingRad,.105f,.13f,.105f,.76f,.56f,.42f)
@@ -2095,7 +2108,7 @@ class MasalikGLRenderer(
         }
         val complexion=(ped.id%5)*.044f
         if(nearDetail) drawOrientedMesh(driverHeadMesh,ped.worldX,ped.worldY+1.43f,ped.worldZ,
-            ped.headingRad+sin(ped.activityPhaseRad*.63f)*.13f,0f,0f,.24f,.29f,.24f,
+            ped.headingRad+sin(ped.activityPhaseRad*.63f)*(if (ped.isCrosswalkPedestrian && !ped.isMoving) .65f else .13f),0f,0f,.24f,.29f,.24f,
             .94f-complexion,.90f-complexion,.86f-complexion,texId=textures.driverSkinTex,metallic=0f,roughness=.78f)
         else drawHumanPart(ped.worldX, ped.worldY + 1.43f, ped.worldZ, ped.headingRad, 0.25f, 0.26f, 0.25f, 0.76f-complexion, 0.56f-complexion, 0.42f-complexion)
         val (hatR, hatG, hatB) = when (ped.style) {
@@ -2469,6 +2482,11 @@ class MasalikGLRenderer(
                     heading, 0.16f, 0.15f, 0.12f, 1f, 0.66f, 0.04f, emR = 2.0f, emG = 1.25f, emB = 0.05f
                 )
             }
+        }
+        if (braking && type in listOf(TrafficVehicleType.MINIBUS, TrafficVehicleType.TAXI_YEMEN, TrafficVehicleType.SEDAN)) {
+            drawOrientedBox(x - fwdX * len * .48f, lightY + cabH * .84f,
+                z - fwdZ * len * .48f, heading, wid * .29f, .065f, .085f,
+                .88f, .06f, .035f, emR = 2.0f, emG = .025f)
         }
         // Full-width sports LED tail light bar on Sports Coupe & Luxury SUV
         if (type == TrafficVehicleType.SPORTS_COUPE || type == TrafficVehicleType.SUV_LUXURY) {

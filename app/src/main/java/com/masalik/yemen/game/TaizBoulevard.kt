@@ -25,6 +25,9 @@ object TaizBoulevard {
         CityStreetNetwork.districtAt(hub.distanceM)?.centerM ?: hub.distanceM
     }
 
+    val busStopM get() = centerM - 47f
+    val parkingStopM get() = centerM + 113f
+
     val zebras: List<Zebra> by lazy { listOf(centerM - 102f, centerM - 32f, centerM + 100f).map { Zebra(it) } }
 
     /** Pocket park on the right side between the first two junctions west of the hub centre. */

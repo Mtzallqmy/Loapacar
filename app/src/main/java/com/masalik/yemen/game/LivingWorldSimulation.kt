@@ -43,6 +43,8 @@ data class TrafficVehicleAgent(
     val colorR: Float,
     val colorG: Float,
     val colorB: Float,
+    var stopDwellSec: Float = 0f,
+    var servedKerb: Boolean = false,
     var braking: Boolean = false,
     var headlightsOn: Boolean = false,
     var wheelSpinRad: Float = 0f,
@@ -82,6 +84,7 @@ data class PedestrianAgent(
     val market: MarketStand? = null,
     var activity: CitizenActivity = CitizenActivity.WALKING,
     var visible: Boolean = true,
+    val busQueueIndex: Int = -1,
     var crossingCycle: Int = -1,
     var activityPhaseRad: Float = 0f
 )
@@ -188,10 +191,14 @@ class LivingWorldSimulation {
             val dir = if (i % 2 == 0) 1 else -1
             val dist = TrafficFlow.spawnStation(centerDistanceM, if (i%4<2) 1 else -1,
                 trafficVehicles.filter { it.direction==dir }.map { it.distanceM }, 38f) ?: continue
-            val type = when (i) {
+            val type = when {
+                i == 0 && abs(centerDistanceM - TaizBoulevard.centerM) < 200f -> TrafficVehicleType.MINIBUS
+                i == 2 && abs(centerDistanceM - TaizBoulevard.centerM) < 200f -> TrafficVehicleType.TAXI_YEMEN
+                else -> when (i) {
                 5, 21 -> TrafficVehicleType.POLICE
                 13, 29 -> TrafficVehicleType.AMBULANCE
                 else -> normalTypes[i % normalTypes.size]
+                }
             }
             val baseSpeed = when (type) {
                 TrafficVehicleType.SPORTS_COUPE -> 17.8f + (i % 3) * 1.2f
@@ -308,6 +315,14 @@ class LivingWorldSimulation {
                     walkPhaseRad = zi * 1.7f + k
                 )
             )
+        }
+
+        for (i in 0..2) {
+            val station = TaizBoulevard.busStopM
+            val road = RoadSplineNetwork.sampleAt(station)
+            pedestrians += PedestrianAgent(nextId++, station, station + i * .85f,
+                road.widthM * .5f + 1.4f, false, null, 1, 1, 1.2f, styles[i],
+                .52f, .35f, .23f, busQueueIndex = i)
         }
 
         // 2. Sidewalk residents strolling through every Yemeni city hub & village market
@@ -490,7 +505,10 @@ class LivingWorldSimulation {
                 val zebra = ped.intersectionId?.startsWith("zebra_") == true
                 val cycle = if (zebra) ((elapsedSec + ped.id * 5f) / 22f).toInt()
                     else ((elapsedSec+(sig?.def?.cycleOffsetSec ?: 0f))/26f).toInt()
-                val trafficTooClose = trafficVehicles.any { abs(it.distanceM-ped.distanceM)<10f && it.speedMs>2f }
+                val trafficTooClose = trafficVehicles.any {
+                    val ahead = (ped.distanceM - it.distanceM) * it.direction
+                    ahead in -2f..maxOf(10f, it.speedMs * 1.8f) && it.speedMs > 2f
+                }
                 // Complete a crossing even if the light changes. Start only once
                 // per red phase, so pedestrians cannot reverse endlessly on the road.
                 val canCross = (zebra || sig?.pedestriansCrossing == true) && cycle!=ped.crossingCycle && !playerVeryClose && !trafficTooClose
@@ -515,6 +533,19 @@ class LivingWorldSimulation {
                     ped.activity = CitizenActivity.WAITING
                     ped.headingRad = sample.headingRad + if (ped.walkDir > 0) (PI.toFloat() * 0.5f) else (-PI.toFloat() * 0.5f)
                 }
+            } else if (ped.busQueueIndex >= 0) {
+                val bus = trafficVehicles.firstOrNull { it.type == TrafficVehicleType.MINIBUS &&
+                    it.direction == 1 && abs(it.distanceM - ped.anchorDistanceM) < 14f }
+                val boarding = bus != null && bus.stopDwellSec > 0f
+                val slot = ped.busQueueIndex
+                val door = ped.anchorDistanceM + 1f
+                val progress = if (boarding) ((bus!!.stopDwellSec - slot * .9f) / 1.4f).coerceIn(0f,1f) else 0f
+                ped.visible = hourOfDay in 5f..22f && progress < 1f && bus?.servedKerb != true
+                ped.isMoving = progress > 0f && progress < 1f
+                ped.activity = if (ped.isMoving) CitizenActivity.WALKING else CitizenActivity.WAITING
+                ped.distanceM = door + (slot + 1) * .8f * (1f - progress)
+                ped.lateralOffsetM = halfRoad + 1.8f - 1.55f * progress
+                ped.headingRad = sample.headingRad - PI.toFloat() * .5f
             } else {
                 val market = ped.market
                 val vendor = market != null && ped.lateralOffsetM < market.lane
@@ -573,6 +604,8 @@ class LivingWorldSimulation {
                 (car.distanceM>=RoadSplineNetwork.TOTAL_ROAD_LENGTH_M-15.1f && car.direction==1)) {
                 TrafficFlow.spawnStation(playerDistanceM,if(deltaToPlayer>0f) -1 else 1,
                     trafficVehicles.filter { it.id!=car.id && it.direction==car.direction }.map { it.distanceM })?.let {
+                    car.servedKerb = false
+                    car.stopDwellSec = 0f
                     car.distanceM=it; car.speedMs=car.baseSpeedMs*.55f
                     car.laneOffsetM=car.direction*2.75f; car.targetLaneOffsetM=car.laneOffsetM
                 }
@@ -628,6 +661,33 @@ class LivingWorldSimulation {
                 car.turnSignalDir = when {
                     abs(laneDelta) > 0.25f -> if (laneDelta * car.direction > 0f) 1 else -1
                     else -> 0
+                }
+            }
+            val kerbStation = when (car.type) {
+                TrafficVehicleType.MINIBUS -> TaizBoulevard.busStopM
+                TrafficVehicleType.TAXI_YEMEN -> TaizBoulevard.parkingStopM
+                else -> null
+            }
+            if (kerbStation != null && car.direction == 1 && hourOfDay in 5f..22f) {
+                val ahead = kerbStation - car.distanceM
+                if (!car.servedKerb && ahead in -2f..48f) {
+                    car.turnSignalDir = 1
+                    val kerbLane = sample.widthM * .5f - car.type.footprint().width * .5f - .22f
+                    if (ahead < 34f) car.targetLaneOffsetM = kerbLane
+                    targetSpeed = minOf(targetSpeed, (ahead - .65f).coerceAtLeast(0f) * .65f)
+                    if (ahead < 1.5f && car.speedMs < .65f) {
+                        targetSpeed = 0f
+                        if (abs(car.laneOffsetM - kerbLane) < .65f) car.stopDwellSec += dt
+                        val dwell = if (car.type == TrafficVehicleType.MINIBUS) 6f else 9f
+                        if (car.stopDwellSec >= dwell) {
+                            car.stopDwellSec = 0f
+                            car.servedKerb = true
+                        }
+                    }
+                } else if (car.servedKerb && ahead in -18f..2f) {
+                    car.targetLaneOffsetM = 2.75f
+                    car.turnSignalDir = if (car.laneOffsetM > 3.0f) -1 else 0
+                    targetSpeed = minOf(targetSpeed, 4.5f)
                 }
             }
             // A target lane must be clear ahead AND behind before merging.
