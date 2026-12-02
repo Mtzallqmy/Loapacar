@@ -532,7 +532,7 @@ class LivingWorldSimulation {
     }
 
     private fun beginBoardingAtStop(idx: Int, minibusId: Int) {
-        pedestrians.filter { it.minibusStopIdx == idx && it.visible && it.boardingOfId < 0 }
+        pedestrians.filter { it.minibusStopIdx == idx && it.visible && it.boardingOfId < 0 && it.alightingFromStopIdx < 0 }
             .take(2).forEach { it.boardingOfId = minibusId }
     }
 
@@ -561,7 +561,7 @@ class LivingWorldSimulation {
         beginBoardingAtStop(si, van.id)
         // One passenger steps off the van as well, so staged captures show
         // alighting as well as boarding.
-        pedestrians.firstOrNull { it.minibusStopIdx == si && it.visible && it.boardingOfId < 0 }
+        pedestrians.firstOrNull { it.minibusStopIdx == si && it.visible && it.boardingOfId < 0 && it.alightingFromStopIdx < 0 }
             ?.let { it.visible = false }
         alightAtStop(si, van)
         // Clear the stage: no other vehicle within 120 m, so nothing occludes the
@@ -578,6 +578,13 @@ class LivingWorldSimulation {
             ped.distanceM = stopDef.station - van.direction * 1.2f
             ped.lateralOffsetM = stopDef.side * (stopSample.widthM * 0.5f - 0.55f)
             ped.headingRad = stopSample.headingRad - stopDef.side * (PI.toFloat() * 0.5f)
+            ped.isMoving = true
+            ped.activity = CitizenActivity.WALKING
+        }
+        pedestrians.filter { it.alightingFromStopIdx == si }.forEach { ped ->
+            ped.distanceM = stopDef.station - van.direction * 1.2f
+            ped.lateralOffsetM = stopDef.side * (stopSample.widthM * 0.5f + 0.85f)
+            ped.headingRad = stopSample.headingRad + stopDef.side * (PI.toFloat() * 0.5f)
             ped.isMoving = true
             ped.activity = CitizenActivity.WALKING
         }
@@ -678,7 +685,9 @@ class LivingWorldSimulation {
                     val targetLat = stopDef.side * (halfRoad + 1.45f)
                     val dLat = targetLat - ped.lateralOffsetM
                     val step = ped.walkSpeedMs * dt
-                    if (abs(dLat) > 0.15f) {
+                    if (minibusStopHoldForTest) {
+                        ped.isMoving = true
+                    } else if (abs(dLat) > 0.15f) {
                         ped.isMoving = true
                         ped.activity = CitizenActivity.WALKING
                         ped.walkPhaseRad = (ped.walkPhaseRad + ped.walkSpeedMs * 4.4f * dt) % (2f * PI.toFloat())
