@@ -449,7 +449,7 @@ class LivingWorldSimulation {
                 pedestrians.add(PedestrianAgent(
                     id = nextId++, anchorDistanceM = stopDef.station,
                     distanceM = stopDef.station + (k - 0.5f) * 2.2f,
-                    lateralOffsetM = stopDef.side * (smp.widthM * 0.5f + 1.45f),
+                    lateralOffsetM = stopDef.side * (smp.widthM * 0.5f + 1.70f),
                     isCrosswalkPedestrian = false, intersectionId = null,
                     sideSign = stopDef.side, walkDir = -stopDef.side, walkSpeedMs = 1.25f,
                     style = styles[(si + k) % styles.size],
@@ -681,7 +681,7 @@ class LivingWorldSimulation {
                 if (!ped.visible) {
                     if (ped.hiddenUntilSec > 0f && elapsedSec >= ped.hiddenUntilSec) {
                         ped.distanceM = stopDef.station + (ped.id % 2 - 0.5f) * 2.2f
-                        ped.lateralOffsetM = stopDef.side * (halfRoad + 1.45f)
+                        ped.lateralOffsetM = stopDef.side * (halfRoad + 1.70f)
                         ped.visible = true
                         ped.hiddenUntilSec = -1f
                         ped.activity = CitizenActivity.WAITING
@@ -689,7 +689,7 @@ class LivingWorldSimulation {
                     }
                 } else if (ped.alightingFromStopIdx >= 0) {
                     // Stepping off a dwelling minibus: walk from the door to the sidewalk.
-                    val targetLat = stopDef.side * (halfRoad + 1.45f)
+                    val targetLat = stopDef.side * (halfRoad + 1.70f)
                     val dLat = targetLat - ped.lateralOffsetM
                     val step = ped.walkSpeedMs * dt
                     if (minibusStopHoldForTest) {
