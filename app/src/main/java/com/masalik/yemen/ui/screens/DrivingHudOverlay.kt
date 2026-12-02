@@ -95,6 +95,7 @@ import com.masalik.yemen.game.HeadlightBeamMode
 import com.masalik.yemen.game.HudWidgetId
 import com.masalik.yemen.game.HudElementId
 import com.masalik.yemen.game.PhotoColorFilter
+import com.masalik.yemen.game.SabirRoad
 import com.masalik.yemen.game.StreetNavigation
 import com.masalik.yemen.game.MapPoint
 import com.masalik.yemen.game.RoadSplineNetwork
@@ -340,7 +341,7 @@ fun DrivingHudOverlay(
                         Text(state.objectiveAr, color = MasalikIvory, fontSize = 11.sp)
                         state.routeViaTerraces?.let { terraces ->
                             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                ToolChip("المدرجات", terraces) { vm.chooseSabirRoute(true) }
+                                ToolChip(if (state.objectiveM < SabirRoad.start) "شارع السوق" else "المدرجات", terraces) { vm.chooseSabirRoute(true) }
                                 ToolChip("الرئيسي", !terraces) { vm.chooseSabirRoute(false) }
                             }
                         }

@@ -57,6 +57,7 @@ android {
             initWith(getByName("preview"))
             applicationIdSuffix = ".sabirtest"
             versionNameSuffix = "-taiz-day"
+            ndk { abiFilters += setOf("armeabi-v7a", "x86", "x86_64") }
         }
         create("journeys") {
             initWith(getByName("preview"))

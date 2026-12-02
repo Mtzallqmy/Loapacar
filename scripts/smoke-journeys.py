@@ -1,4 +1,5 @@
 """Exercise the lobby routes and driving controls through Android accessibility."""
+import os
 import re
 import subprocess
 import sys
@@ -6,7 +7,7 @@ import time
 from pathlib import Path
 from xml.etree import ElementTree
 
-package = "com.masalik.yemen.preview"
+package = os.environ.get("SAYYARATI_PACKAGE", "com.masalik.yemen.preview")
 out = Path("journey-captures")
 out.mkdir(exist_ok=True)
 
@@ -64,6 +65,22 @@ try:
     adb("shell","wm","density","160")
     adb("shell","pm","clear",package)
     adb("shell","am","start","-W","-n",package+"/com.masalik.yemen.MainActivity")
+    if "--taiz-day" in sys.argv:
+        find_label("تعز", click=True)
+        find_label("الشارع الرئيسي", click=True)
+        find_label("غروب ممطر", click=True)
+        find_label("يوم في تعز · الطريق الرئيسي")
+        capture("Taiz-Journey")
+        find_label("انطلق في الرحلة", click=True)
+        find_label("مخزن البن")
+        capture("Taiz-Drive")
+        find_label("أدوات المركبة", click=True)
+        find_label("فلشر الانتظار", click=True)
+        find_label("فتح النافذة", click=True)
+        find_label("إغلاق النافذة", click=True)
+        find_label("فتح النافذة")
+        print("PASS signed APK opened the evening run and operated the cabin controls", flush=True)
+        sys.exit(0)
     find_label("قيادة حرة",click=True)
     find_label("تشغيل السائق الآلي",click=True)
     try:

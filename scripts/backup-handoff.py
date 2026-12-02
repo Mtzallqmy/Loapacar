@@ -97,8 +97,13 @@ new_raw=adb("exec-out","run-as",NEW,"cat","files/migration-test/restored.json")
 new=json.loads(new_raw)
 assert new["schemaVersion"] == 4 and "tripHistory" in new
 for key in ("playerNameAr","selectedVehicleId","masalikCoins","driverXp",
-            "missionCompletions","missionBestTimesSec","playerDistanceM","audioMixer"):
+            "missionCompletions","missionBestTimesSec","playerDistanceM"):
     assert old[key]==new[key],(key,old[key],new[key])
+for key, value in old["audioMixer"].items():
+    assert new["audioMixer"][key] == value, (key, value, new["audioMixer"][key])
+for key, default in (("engineSoundProfile", "SOFT"), ("streetVolume", .78), ("cabinWindowOpen", False)):
+    if key not in old["audioMixer"]:
+        assert new["audioMixer"][key] == default, (key, new["audioMixer"][key])
 assert new["unlockedVehicles"] == list(dict.fromkeys(old["unlockedVehicles"]+["SHAHIQ","SAQR","MADINA","LC79_2024"]))
 assert all(new["customizations"].get(k)==v for k,v in old["customizations"].items())
 with (Path(__file__).resolve().parents[1]/"art/fleet/shapes.csv").open() as fleet:

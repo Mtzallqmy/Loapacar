@@ -33,7 +33,7 @@ internal fun JourneySelector(onStart: (MissionDefinition) -> Unit, modifier: Mod
     val m = if (selected == 0 && evening) journey.mission.copy(timeOfDayPreset = TimeOfDayPreset.SUNSET)
         else journey.mission
     val accent = when (selected) {
-        0 -> Color(0xFFE8B88B)
+        0 -> if (evening) Color(0xFF9BD4DC) else Color(0xFFE8B88B)
         1 -> Color(0xFFA4D49C)
         2 -> Color(0xFFF0BB85)
         else -> Color(0xFF92DADD)
@@ -55,21 +55,9 @@ internal fun JourneySelector(onStart: (MissionDefinition) -> Unit, modifier: Mod
                 }
             }
         }
-        if (selected == 0) Row(Modifier.fillMaxWidth().selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            for (useMainRoad in listOf(false, true)) {
-                val active = mainRoad == useMainRoad
-                Box(Modifier.weight(1f).clip(RoundedCornerShape(8.dp))
-                    .background(if (active) accent.copy(alpha = .22f) else Color.White.copy(alpha = .07f))
-                    .selectable(active, role = Role.Tab) { mainRoad = useMainRoad }
-                    .padding(6.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
-                    Text(if (useMainRoad) "الشارع الرئيسي" else "شارع السوق", color = MasalikIvory, fontSize = 11.sp)
-                }
-            }
-        }
-        if (selected == 0) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = !evening, onClick = { evening = false }, label = { Text("صباح السوق") })
-            FilterChip(selected = evening, onClick = { evening = true }, label = { Text("غروب ممطر") })
+        if (selected == 0) {
+            JourneyChoices(listOf("شارع السوق", "الشارع الرئيسي"), if (mainRoad) 1 else 0, accent) { mainRoad = it == 1 }
+            JourneyChoices(listOf("صباح السوق", "غروب ممطر"), if (evening) 1 else 0, accent) { evening = it == 1 }
         }
         Text(m.titleAr, color=accent, fontSize=20.sp, fontWeight=FontWeight.Bold)
         Text(m.descriptionAr, color=MasalikIvory, fontSize=12.sp, lineHeight=17.sp)
@@ -94,6 +82,24 @@ internal fun JourneySelector(onStart: (MissionDefinition) -> Unit, modifier: Mod
         Button(onClick={ onStart(m) }, modifier=Modifier.fillMaxWidth(),
             colors=ButtonDefaults.buttonColors(containerColor=accent,contentColor=Color(0xFF10201A))) {
             Text("انطلق في الرحلة",fontWeight=FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+private fun JourneyChoices(labels: List<String>, selected: Int, accent: Color, choose: (Int) -> Unit) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp))
+        .background(Color.Black.copy(alpha=.24f)).padding(2.dp).selectableGroup(),
+        horizontalArrangement=Arrangement.spacedBy(2.dp)) {
+        labels.forEachIndexed { index, label ->
+            val active = selected == index
+            Box(Modifier.weight(1f).clip(RoundedCornerShape(7.dp))
+                .background(if (active) accent.copy(alpha=.20f) else Color.Transparent)
+                .selectable(active, role=Role.RadioButton) { choose(index) }.padding(vertical=6.dp),
+                contentAlignment=androidx.compose.ui.Alignment.Center) {
+                Text(label, color=if (active) accent else MasalikIvory, fontSize=12.sp,
+                    fontWeight=if (active) FontWeight.Bold else FontWeight.Normal)
+            }
         }
     }
 }
