@@ -486,6 +486,10 @@ class LivingWorldSimulation {
         van.stopTargetIdx = si
         van.stopDwellSec = 9999f
         beginBoardingAtStop(si, van.id)
+        // Clear the stage: no other vehicle within 120 m, so nothing occludes the
+        // van or queues into the parked player (which would topple the chase camera).
+        trafficVehicles.filter { it.id != van.id && abs(it.distanceM - stopDef.station) < 120f }
+            .forEach { it.distanceM += 240f }
         android.util.Log.i("MasalikMinibusStop", "staged stop=" + si + " station=" + stopDef.station.toInt() +
             " side=" + stopDef.side + " van=" + van.id + " dir=" + van.direction +
             " boarding=" + pedestrians.count { it.boardingOfId == van.id } +

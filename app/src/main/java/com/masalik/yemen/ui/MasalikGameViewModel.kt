@@ -842,9 +842,9 @@ class MasalikGameViewModel(application: Application) : AndroidViewModel(applicat
         android.util.Log.i("MasalikMinibusStop", "debugStage: player=" + physics.distanceAlongRoadM.toInt() +
             " firstStation=" + (station?.toInt() ?: -1))
         if (station == null) return
-        physics.resetToRoad(station - 45f)
-        livingWorld.recenterTraffic(station - 45f, _uiState.value.saveState.hudSettings.trafficDensity)
-        livingWorld.stageMinibusStopScene(station - 45f)
+        physics.resetToRoad(station - 30f)
+        livingWorld.recenterTraffic(station - 30f, _uiState.value.saveState.hudSettings.trafficDensity)
+        livingWorld.stageMinibusStopScene(station - 30f)
         snapToCurrentPose()
     }
 
