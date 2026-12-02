@@ -19,7 +19,7 @@ class CitiesDriveTest {
     @Test fun followsTerracesAndStopsAtSelectedDestination() {
         val car=VehiclePhysicsEngine()
         car.resetToRoad(1300f,SabirRoad.offset(1300f)+1.65f)
-        val world=LivingWorldSimulation().apply { trafficVehicles.clear(); pedestrians.clear() }
+        val world=LivingWorldSimulation().apply { trafficVehicles = emptyList(); pedestrians = emptyList() }
         val target=DriveDestinations.all.first { it.label=="استراحة المدرجات" }.point
         val route=DriverRoute(MapPoint(car.distanceAlongRoadM,car.lateralOffsetM),target)
         val driver=AutoDriver()

@@ -215,8 +215,8 @@ class LivingWorldSimulation {
     }
 
     // Rebuilt by atomic swap (never mutated in place) so the GL thread can iterate safely.
-    @Volatile var trafficVehicles: List<TrafficVehicleAgent> = emptyList(); private set
-    @Volatile var pedestrians: List<PedestrianAgent> = emptyList(); private set
+    @Volatile var trafficVehicles: List<TrafficVehicleAgent> = emptyList()
+    @Volatile var pedestrians: List<PedestrianAgent> = emptyList()
     var deliveryActive = false
     val parkedCars: List<ParkedCarPlacement>
     val trafficSignals: List<TrafficSignalRuntime> =

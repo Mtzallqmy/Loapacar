@@ -7,8 +7,8 @@ class AutoDriverTest {
     private val driver = AutoDriver()
     private val car = VehiclePhysicsEngine()
     private val world = LivingWorldSimulation().apply {
-        trafficVehicles.clear()
-        pedestrians.clear()
+        trafficVehicles = emptyList()
+        pedestrians = emptyList()
     }
 
     @Test fun acceptsOpposingLaneReverseParkAndManualModes() {
@@ -75,7 +75,7 @@ class AutoDriverTest {
 
     private fun topSpeedKmh(style: AutoDriveStyle, startM: Float, seconds: Int): Float {
         val c = VehiclePhysicsEngine()
-        val w = LivingWorldSimulation().apply { trafficVehicles.clear(); pedestrians.clear() }
+        val w = LivingWorldSimulation().apply { trafficVehicles = emptyList(); pedestrians = emptyList() }
         val d = AutoDriver()
         c.resetToRoad(startM, 2.65f)
         var top = 0f

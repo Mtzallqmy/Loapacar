@@ -6,7 +6,7 @@ import kotlin.math.abs
 
 class LivingYemenTest {
     @Test fun approachingTrafficCannotPassThroughAStoppedPlayer() {
-        val world=LivingWorldSimulation().apply { trafficVehicles.clear();pedestrians.clear() }
+        val world=LivingWorldSimulation().apply { trafficVehicles = emptyList(); pedestrians = emptyList() }
         val car=TrafficVehicleAgent(99,1390f,15f,15f,1,2.65f,type=TrafficVehicleType.TRUCK,colorR=.5f,colorG=.5f,colorB=.5f)
         world.trafficVehicles.add(car)
         repeat(450) {
@@ -79,7 +79,7 @@ class LivingYemenTest {
             assertFalse(stand.open(23f))
         }
         val stand=CityLife.stands.first()
-        val sim=LivingWorldSimulation().apply { trafficVehicles.clear() }
+        val sim=LivingWorldSimulation().apply { trafficVehicles = emptyList() }
         sim.update(.1f,stand.station,2.65f,0f,0f,WeatherPreset.CLEAR,10f)
         assertTrue(sim.pedestrians.any { it.market==stand && it.visible && it.activity==CitizenActivity.SELLING })
         sim.update(.1f,stand.station,2.65f,0f,1f,WeatherPreset.CLEAR,23f)
@@ -96,7 +96,7 @@ class LivingYemenTest {
     }
 
     @Test fun crossingCompletesAndDoesNotImmediatelyRepeatDuringTheSameSignalCycle() {
-        val sim=LivingWorldSimulation().apply { trafficVehicles.clear() }
+        val sim=LivingWorldSimulation().apply { trafficVehicles = emptyList() }
         val signal=sim.trafficSignals.first()
         val ped=sim.pedestrians.first { it.intersectionId==signal.def.id }
         var last=ped.walkDir

@@ -34,7 +34,7 @@ class OffRoadRecoveryTest {
     }
 
     @Test fun offRoadAutopilotRejoinsAndFollowsItsLaneFromEitherShoulder() {
-        val world=LivingWorldSimulation().apply { trafficVehicles.clear(); pedestrians.clear(); trafficSignals.forEach { it.phase=TrafficSignalPhase.GREEN } }
+        val world=LivingWorldSimulation().apply { trafficVehicles = emptyList(); pedestrians = emptyList(); trafficSignals.forEach { it.phase=TrafficSignalPhase.GREEN } }
         for (side in listOf(-1,1)) for (mode in DrivingRealismMode.entries) {
             val car=VehiclePhysicsEngine()
             val driver=AutoDriver()
@@ -88,8 +88,8 @@ class OffRoadRecoveryTest {
         car.resetToRoad(start.d,start.l,-2.4f)
         val driver=AutoDriver()
         val world=LivingWorldSimulation().apply {
-            trafficVehicles.clear()
-            pedestrians.clear()
+            trafficVehicles = emptyList()
+            pedestrians = emptyList()
             trafficSignals.forEach { it.phase=TrafficSignalPhase.GREEN }
         }
         var consecutive=0

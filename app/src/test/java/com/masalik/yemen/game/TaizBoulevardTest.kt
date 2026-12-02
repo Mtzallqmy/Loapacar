@@ -65,7 +65,7 @@ class TaizBoulevardTest {
     }
 
     @Test fun zebraWalkersCrossAndCarsYield() {
-        val sim = LivingWorldSimulation().apply { trafficVehicles.clear() }
+        val sim = LivingWorldSimulation().apply { trafficVehicles = emptyList() }
         val zebra = TaizBoulevard.zebras[0]
         val walkers = sim.pedestrians.filter { it.intersectionId?.startsWith("zebra_taiz_0") == true }
         assertEquals(2, walkers.size)
@@ -77,7 +77,7 @@ class TaizBoulevardTest {
         }
         assertTrue("a zebra walker should step onto the carriageway when no car is near", crossed)
         // a player close and moving suppresses a new crossing start
-        val sim2 = LivingWorldSimulation().apply { trafficVehicles.clear() }
+        val sim2 = LivingWorldSimulation().apply { trafficVehicles = emptyList() }
         val w2 = sim2.pedestrians.filter { it.intersectionId == "zebra_taiz_0" }
         repeat(300) {
             sim2.update(.1f, zebra.d - 5f, 2.65f, 12f, 0f, WeatherPreset.CLEAR, 10f)
