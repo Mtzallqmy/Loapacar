@@ -16,6 +16,7 @@ import com.masalik.yemen.game.HeadlightBeamMode
 import com.masalik.yemen.game.LivingWorldSimulation
 import com.masalik.yemen.game.PaintFinishType
 import com.masalik.yemen.game.PedestrianAgent
+import com.masalik.yemen.game.GoatAgent
 import com.masalik.yemen.game.PedestrianStyle
 import com.masalik.yemen.game.CityLife
 import com.masalik.yemen.game.CitizenActivity
@@ -2010,7 +2011,7 @@ class MasalikGLRenderer(
         }
     }
 
-    private fun drawGoat(goat: com.masalik.yemen.game.LivingWorldSimulation.GoatAgent) {
+    private fun drawGoat(goat: GoatAgent) {
         val (r, g, b) = when (goat.colorIdx) {
             0 -> Triple(0.90f, 0.88f, 0.83f) // white
             1 -> Triple(0.50f, 0.39f, 0.28f) // brown

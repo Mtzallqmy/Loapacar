@@ -135,23 +135,23 @@ data class AtmosphereSnapshot(
 /** A curbside spot where passengers wait for a passing minibus. */
 data class MinibusStop(val station: Float, val side: Int)
 
-    // A free-roaming goat on a rural roadside shoulder: drifts a few metres
-    // around its anchor, nibbling. Yemeni mountain and valley roads are full of
-    // small herds; they stay off the tarmac.
-    data class GoatAgent(
-        val id: Int,
-        val anchorStation: Float,
-        var distanceM: Float,
-        val sideSign: Int,
-        val baseLateralM: Float,
-        var lateralOffsetM: Float,
-        var headingRad: Float,
-        var phase: Float,
-        val colorIdx: Int,
-        var worldX: Float = 0f,
-        var worldY: Float = 0f,
-        var worldZ: Float = 0f
-    )
+// A free-roaming goat on a rural roadside shoulder: drifts a few metres
+// around its anchor, nibbling. Yemeni mountain and valley roads are full of
+// small herds; they stay off the tarmac.
+data class GoatAgent(
+    val id: Int,
+    val anchorStation: Float,
+    var distanceM: Float,
+    val sideSign: Int,
+    val baseLateralM: Float,
+    var lateralOffsetM: Float,
+    var headingRad: Float,
+    var phase: Float,
+    val colorIdx: Int,
+    var worldX: Float = 0f,
+    var worldY: Float = 0f,
+    var worldZ: Float = 0f
+)
 
 class LivingWorldSimulation {
 
