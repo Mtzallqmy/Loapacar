@@ -1909,6 +1909,11 @@ class MasalikGLRenderer(
                 drawProp("truck_trellis", car.worldX, car.worldY, car.worldZ, car.headingRad, 4.89f, 5.48f, 6.35f)
                 continue
             }
+            // White police Land-Cruiser-style SUV scan with light bar (1.90 x 1.95 x 4.95 m once scaled), hood faces +Z.
+            if (car.type == TrafficVehicleType.POLICE && frameQuality != com.masalik.yemen.game.GraphicsQuality.LOW) {
+                drawProp("suv_trellis", car.worldX, car.worldY, car.worldZ, car.headingRad, 4.12f, 4.30f, 4.95f)
+                continue
+            }
             drawTrafficVehicleBody(
                 car.worldX, car.worldY, car.worldZ, car.headingRad,
                 car.type, car.colorR, car.colorG, car.colorB,
@@ -2224,6 +2229,10 @@ class MasalikGLRenderer(
             }
             if (car.type == TrafficVehicleType.TRUCK && frameQuality != com.masalik.yemen.game.GraphicsQuality.LOW) {
                 drawProp("truck_trellis", car.worldX, car.worldY, car.worldZ, car.headingRad, 4.89f, 5.48f, 6.35f)
+                continue
+            }
+            if (car.type == TrafficVehicleType.POLICE && frameQuality != com.masalik.yemen.game.GraphicsQuality.LOW) {
+                drawProp("suv_trellis", car.worldX, car.worldY, car.worldZ, car.headingRad, 4.12f, 4.30f, 4.95f)
                 continue
             }
             drawTrafficVehicleBody(
