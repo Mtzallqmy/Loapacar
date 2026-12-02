@@ -1904,6 +1904,11 @@ class MasalikGLRenderer(
                 drawProp("sedan_trellis", car.worldX, car.worldY, car.worldZ, car.headingRad, 3.41f, 4.02f, 4.30f)
                 continue
             }
+            // Weathered cab-over box-truck scan (2.20 x 2.90 x 6.35 m once scaled), cab faces +Z.
+            if (car.type == TrafficVehicleType.TRUCK && frameQuality != com.masalik.yemen.game.GraphicsQuality.LOW) {
+                drawProp("truck_trellis", car.worldX, car.worldY, car.worldZ, car.headingRad, 4.89f, 5.48f, 6.35f)
+                continue
+            }
             drawTrafficVehicleBody(
                 car.worldX, car.worldY, car.worldZ, car.headingRad,
                 car.type, car.colorR, car.colorG, car.colorB,
@@ -2215,6 +2220,10 @@ class MasalikGLRenderer(
             }
             if (car.type == TrafficVehicleType.SEDAN && frameQuality != com.masalik.yemen.game.GraphicsQuality.LOW) {
                 drawProp("sedan_trellis", car.worldX, car.worldY, car.worldZ, car.headingRad, 3.41f, 4.02f, 4.30f)
+                continue
+            }
+            if (car.type == TrafficVehicleType.TRUCK && frameQuality != com.masalik.yemen.game.GraphicsQuality.LOW) {
+                drawProp("truck_trellis", car.worldX, car.worldY, car.worldZ, car.headingRad, 4.89f, 5.48f, 6.35f)
                 continue
             }
             drawTrafficVehicleBody(
