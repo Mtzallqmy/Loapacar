@@ -38,9 +38,7 @@ internal fun JourneySelector(onStart: (MissionDefinition) -> Unit, modifier: Mod
         2 -> Color(0xFFF0BB85)
         else -> Color(0xFF92DADD)
     }
-    val elevations = remember(m.id) {
-        List(72) { i -> RoadSplineNetwork.sampleAt(m.startDistanceM + (m.finishDistanceM-m.startDistanceM)*i/71f).y }
-    }
+    val profile = remember(journey) { journey.elevationProfile() }
     Column(modifier.clip(RoundedCornerShape(18.dp)).background(Color(0xEF14201F)).padding(13.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Text("رحلات اليمن", color = MasalikIvory, fontSize = 15.sp, fontWeight = FontWeight.Bold)
@@ -76,26 +74,22 @@ internal fun JourneySelector(onStart: (MissionDefinition) -> Unit, modifier: Mod
         Text(m.titleAr, color=accent, fontSize=20.sp, fontWeight=FontWeight.Bold)
         Text(m.descriptionAr, color=MasalikIvory, fontSize=12.sp, lineHeight=17.sp)
         Canvas(Modifier.fillMaxWidth().height(38.dp)) {
-            val low=elevations.min(); val range=(elevations.max()-low).coerceAtLeast(4f)
-            fun x(f: Float) = size.width*(1f-f)
+            val low = profile.samples.minOf { it.second }
+            val range = (profile.samples.maxOf { it.second } - low).coerceAtLeast(4f)
+            fun x(metres: Float) = size.width * (1f - metres / profile.length.coerceAtLeast(1f))
             fun y(v: Float) = size.height*(.87f-.70f*(v-low)/range)
-            val path=Path()
-            elevations.forEachIndexed { i,v ->
-                val px=x(i.toFloat()/elevations.lastIndex)
-                if (i==0) path.moveTo(px,y(v)) else path.lineTo(px,y(v))
+            val path = Path()
+            profile.samples.forEachIndexed { i, (metres, height) ->
+                if (i == 0) path.moveTo(x(metres), y(height)) else path.lineTo(x(metres), y(height))
             }
             drawPath(path,accent,style=Stroke(width=2.dp.toPx()))
             path.lineTo(0f,size.height); path.lineTo(size.width,size.height); path.close()
             drawPath(path,Brush.verticalGradient(listOf(accent.copy(alpha=.32f),Color.Transparent)))
-            for (stop in journey.stops) {
-                val fraction=(stop.distance-m.startDistanceM)/(m.finishDistanceM-m.startDistanceM)
-                val idx=(fraction*elevations.lastIndex).toInt().coerceIn(elevations.indices)
-                drawCircle(accent,3.dp.toPx(),Offset(x(fraction).coerceIn(3.dp.toPx(), size.width-3.dp.toPx()),y(elevations[idx])))
+            for ((metres, height) in profile.stops) {
+                drawCircle(accent, 3.dp.toPx(), Offset(x(metres).coerceIn(3.dp.toPx(), size.width-3.dp.toPx()), y(height)))
             }
         }
-        val distance = if (selected == 0) (m.finishDistanceM - m.startDistanceM) +
-            (m.finishDistanceM - journey.stops.last().distance) else m.finishDistanceM - m.startDistanceM
-        Text("ارتفاع الطريق · ${distance.toInt()} م · ${m.timeOfDayPreset.labelAr} · ${RegionalEconomy.quote(m, save)} ر.ي",
+        Text("طول الرحلة · ${profile.length.toInt()} م · ${m.timeOfDayPreset.labelAr} · ${RegionalEconomy.quote(m, save)} ر.ي",
             color=MasalikMuted,fontSize=10.sp)
         Button(onClick={ onStart(m) }, modifier=Modifier.fillMaxWidth(),
             colors=ButtonDefaults.buttonColors(containerColor=accent,contentColor=Color(0xFF10201A))) {

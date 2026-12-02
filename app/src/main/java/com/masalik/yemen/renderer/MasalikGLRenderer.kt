@@ -857,7 +857,7 @@ class MasalikGLRenderer(
         var d = startM
         while (d <= endM) {
             samples.add(RoadSplineNetwork.sampleAt(d))
-            d += step
+            d += if (d in SabirRoad.start..<SabirRoad.end) step * .5f else step
         }
         check(samples.size >= 2)
 
@@ -1180,6 +1180,15 @@ class MasalikGLRenderer(
                             drawOrientedBox(bx, sample.y + buildingH + .04f, bz, sample.headingRad,
                                 buildingW * 1.012f, .19f, buildingD * 1.015f,
                                 cap, cap * .96f, cap * .87f, roughness = .91f)
+                            if (sample.regionId == RegionId.TAIZ_HIGHLANDS && bHash % 3 != 0) {
+                                val roofX = bx + sample.rightX * side * buildingW * .19f
+                                val roofZ = bz + sample.rightZ * side * buildingW * .19f
+                                drawOrientedBox(roofX,sample.y+buildingH+.47f,roofZ,sample.headingRad,
+                                    2.3f,.68f,1.15f,.41f,.40f,.35f,roughness=.9f)
+                                drawOrientedMesh(cubeMesh,roofX,sample.y+buildingH+.90f,roofZ,
+                                    sample.headingRad,16f,0f,3.1f,.09f,1.7f,1f,1f,1f,
+                                    texId=textures.solarPanelTex,metallic=.28f,roughness=.30f)
+                            }
                             val parapetLane = -side * (buildingW * .5f - .19f)
                             drawOrientedBox(bx + sample.rightX * parapetLane, sample.y + buildingH + .34f,
                                 bz + sample.rightZ * parapetLane, sample.headingRad,
@@ -2154,6 +2163,7 @@ class MasalikGLRenderer(
                 turnSignalDir = if (snap.blinkerOn) car.turnSignalDir else 0,
                 steerAngleRad = car.steerAngleRad,
                 pitchDeg = car.bodyPitchDeg,
+                stopDwellSec = car.stopDwellSec,
                 rollDeg = car.bodyRollDeg
             )
         }
@@ -2184,6 +2194,7 @@ class MasalikGLRenderer(
         wheelSpin: Float,
         turnSignalDir: Int = 0,
         steerAngleRad: Float = 0f,
+        stopDwellSec: Float = 0f,
         pitchDeg: Float = 0f,
         rollDeg: Float = 0f
     ) {
@@ -2372,6 +2383,22 @@ class MasalikGLRenderer(
                 )
             }
             TrafficVehicleType.MINIBUS -> {
+                // The door slides aft as the boarding group reaches the kerb.
+                val rightSide = wid * .515f
+                val opening = minOf(stopDwellSec/.7f, (6f-stopDwellSec)/.8f).coerceIn(0f,1f)
+                val doorAlong = .70f - opening*.88f
+                val doorX = x + rightX * rightSide
+                val doorZ = z + rightZ * rightSide
+                drawOrientedMesh(cubeMesh,doorX + fwdX*.70f,y+1.14f,doorZ + fwdZ*.70f,
+                    heading,pitchDeg,rollDeg,.048f,1.49f,.93f,.09f,.11f,.12f)
+                drawOrientedMesh(roundedMesh,doorX + rightX*.043f + fwdX*doorAlong,y+1.16f,
+                    doorZ + rightZ*.043f + fwdZ*doorAlong,heading,pitchDeg,rollDeg,
+                    .065f,1.48f,.90f,r,g,b,metallic=.32f)
+                drawOrientedMesh(roundedMesh,doorX + rightX*.086f + fwdX*doorAlong,y+1.52f,
+                    doorZ + rightZ*.086f + fwdZ*doorAlong,heading,pitchDeg,rollDeg,
+                    .035f,.54f,.74f,.22f,.36f,.40f,texId=textures.autoGlassTex)
+                drawOrientedMesh(cubeMesh,x + fwdX*len*.401f,roofY+.045f,z + fwdZ*len*.401f,
+                    heading,pitchDeg,rollDeg,1.10f,.25f,.095f,1f,1f,1f,texId=textures.busRouteSign)
                 // Classic Yemeni Passenger Dabab Teal/Emerald Side Stripe
                 drawOrientedMesh(
                     cubeMesh,

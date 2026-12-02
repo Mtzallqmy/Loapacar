@@ -91,7 +91,7 @@ try:
     find_label("تعز",click=True)
     find_label("الشارع الرئيسي",click=True)
     find_label("انطلق في الرحلة",click=True)
-    find_label("مخزن البن · ادخل الشارع الشرقي الموازي وحمّل الأكياس")
+    find_label("مخزن البن · حمّل الأكياس من الشارع الشرقي. افرمل ولفّ تدريجيًا لحماية الشحنة")
     time.sleep(1)
     capture("mission-boarding")
     print("Captured the frozen boarding intro at a mission start",flush=True)
@@ -114,8 +114,8 @@ try:
     cockpit("cockpit-pickup-rain","SAQR","HEAVY_RAIN","city_ibb_green")
     cockpit("cockpit-sedan","MADINA","CLEAR","city_sanaa_old")
     for slug, place, objective in [
-        ("taiz-market","تعز","مخزن البن · ادخل الشارع الشرقي الموازي وحمّل الأكياس"),
-        ("taiz-main","تعز","مخزن البن · ادخل الشارع الشرقي الموازي وحمّل الأكياس"),
+        ("taiz-market","تعز","مخزن البن · حمّل الأكياس من الشارع الشرقي. افرمل ولفّ تدريجيًا لحماية الشحنة"),
+        ("taiz-main","تعز","مخزن البن · حمّل الأكياس من الشارع الشرقي. افرمل ولفّ تدريجيًا لحماية الشحنة"),
         ("ibb","إب","عند المدرجات · ثبّت السيارة وحمّل أكياس البن"),
         ("sanaa","صنعاء","توقّف في الشارع الشرقي الموازي لصعود الركاب"),
         ("aden","عدن","تابع السير بمحاذاة البحر"),
@@ -128,7 +128,7 @@ try:
         find_label(place,click=True)
         if slug == "taiz-main":
             find_label("الشارع الرئيسي",click=True)
-            find_label("حمولة صبر · الطريق الرئيسي")
+            find_label("يوم في تعز · الطريق الرئيسي")
         find_label("انطلق في الرحلة")
         capture("menu-"+slug)
         find_label("انطلق في الرحلة",click=True)

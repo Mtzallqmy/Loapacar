@@ -7,6 +7,35 @@ import kotlin.math.cos
 /** Authored itineraries share coordinates with the road, scenery, and mission runner. */
 data class YemenJourney(val place: String, val mission: MissionDefinition, val stops: List<RoadObjective>)
 
+internal data class JourneyProfile(val samples: List<Pair<Float,Float>>, val stops: List<Pair<Float,Float>>,
+                                   val length: Float)
+
+internal fun YemenJourney.elevationProfile(): JourneyProfile {
+    var from = MapPoint(mission.startDistanceM, 2.55f)
+    var length = 0f
+    val samples = mutableListOf(0f to TerrainDriving.height(from.d, from.l))
+    val stopHeights = mutableListOf<Pair<Float,Float>>()
+    for (stop in stops) {
+        val to = MapPoint(stop.distance, stop.lane)
+        val path = StreetNavigation.route(from, to)
+        for (i in 1 until path.size) {
+            val a = path[i - 1]
+            val b = path[i]
+            val metres = StreetNavigation.distanceMetres(a, b)
+            if (metres < .01f) continue
+            val count = kotlin.math.ceil(metres / 28f).toInt()
+            for (j in 1..count) {
+                val f = j.toFloat() / count
+                samples += (length + metres * f) to TerrainDriving.height(a.d + (b.d-a.d)*f, a.l + (b.l-a.l)*f)
+            }
+            length += metres
+        }
+        stopHeights += samples.last()
+        from = to
+    }
+    return JourneyProfile(samples, stopHeights, length)
+}
+
 object YemenJourneys {
     const val GATE_M = 15450f
     const val HARBOUR_M = 21640f

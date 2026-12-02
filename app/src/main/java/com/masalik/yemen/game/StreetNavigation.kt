@@ -60,12 +60,18 @@ object StreetNavigation {
             val lane = a.l + (b.l - a.l) * f
             val px = road.x + road.rightX * lane
             val pz = road.z + road.rightZ * lane
-            if (i > 0) length += hypot(hypot(px - x, pz - z), road.y - y)
+            val py = RoadSplineNetwork.terrainHeightAt(px, pz, road, lane)
+            if (i > 0) length += hypot(hypot(px - x, pz - z), py - y)
             x = px
-            y = road.y
+            y = py
             z = pz
         }
         return length
+    }
+
+    fun distanceMetres(a: MapPoint, b: MapPoint): Float {
+        if (a == b) return 0f
+        return segmentLengths[MapStreet(a,b)] ?: segmentLengths[MapStreet(b,a)] ?: measuredLength(a,b)
     }
 
     fun distanceMetres(path: List<MapPoint>): Float {
@@ -73,11 +79,22 @@ object StreetNavigation {
         for (i in 1 until path.size) {
             val a = path[i - 1]
             val b = path[i]
-            if (a != b) total += segmentLengths[MapStreet(a,b)] ?: segmentLengths[MapStreet(b,a)]
-                ?: measuredLength(a,b)
+            total += distanceMetres(a,b)
         }
         return total
     }
+
+    private fun adjacency(delivery: Boolean): Map<MapPoint,List<MapPoint>> {
+        val graph = mutableMapOf<MapPoint,MutableList<MapPoint>>()
+        for (edge in streets) {
+            if (delivery && MarketDelivery.blocks(edge)) continue
+            graph.getOrPut(edge.a) { mutableListOf() }.add(edge.b)
+            graph.getOrPut(edge.b) { mutableListOf() }.add(edge.a)
+        }
+        return graph
+    }
+    private val openGraph by lazy { adjacency(false) }
+    private val deliveryGraph by lazy { adjacency(true) }
 
     fun route(start: MapPoint, goal: MapPoint, deliveryActive: Boolean=false): List<MapPoint> {
         if (!start.d.isFinite() || !start.l.isFinite() || !goal.d.isFinite() || !goal.l.isFinite()) return emptyList()
@@ -95,7 +112,7 @@ object StreetNavigation {
             edges.getOrPut(a) { mutableListOf() }.add(b)
             edges.getOrPut(b) { mutableListOf() }.add(a)
         }
-        streets.forEach { link(it.a,it.b) }
+        val graph = if (deliveryActive) deliveryGraph else openGraph
         link(from,source.a); link(from,source.b); link(to,dest.a); link(to,dest.b)
         val cost = mutableMapOf(from to 0f)
         val prev = mutableMapOf<MapPoint,MapPoint>()
@@ -105,12 +122,14 @@ object StreetNavigation {
             val (p,g) = queue.remove()
             if (p == to) break
             if (g > cost.getValue(p)) continue
-            for (q in edges[p].orEmpty()) {
-                val next = g + p.distance(q)
+            fun relax(q: MapPoint) {
+                val next = g + distanceMetres(p,q)
                 if (next < (cost[q] ?: Float.POSITIVE_INFINITY)) {
                     cost[q]=next; prev[q]=p; queue.add(q to next)
                 }
             }
+            graph[p]?.forEach(::relax)
+            edges[p]?.forEach(::relax)
         }
         val reverse = mutableListOf(goal,to)
         var point = to

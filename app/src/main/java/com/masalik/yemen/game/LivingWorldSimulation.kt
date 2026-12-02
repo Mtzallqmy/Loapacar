@@ -85,6 +85,7 @@ data class PedestrianAgent(
     var activity: CitizenActivity = CitizenActivity.WALKING,
     var visible: Boolean = true,
     val busQueueIndex: Int = -1,
+    var nextQueueArrivalSec: Float = 0f,
     var crossingCycle: Int = -1,
     var activityPhaseRad: Float = 0f
 )
@@ -536,14 +537,16 @@ class LivingWorldSimulation {
             } else if (ped.busQueueIndex >= 0) {
                 val bus = trafficVehicles.firstOrNull { it.type == TrafficVehicleType.MINIBUS &&
                     it.direction == 1 && abs(it.distanceM - ped.anchorDistanceM) < 14f }
-                val boarding = bus != null && bus.stopDwellSec > 0f
                 val slot = ped.busQueueIndex
-                val door = ped.anchorDistanceM + 1f
-                val progress = if (boarding) ((bus!!.stopDwellSec - slot * .9f) / 1.4f).coerceIn(0f,1f) else 0f
-                ped.visible = hourOfDay in 5f..22f && progress < 1f && bus?.servedKerb != true
+                val door = (bus?.distanceM ?: ped.anchorDistanceM) + .70f
+                val progress = (((bus?.stopDwellSec ?: 0f) - slot * .9f) / 1.4f).coerceIn(0f,1f)
+                if (progress >= 1f && ped.nextQueueArrivalSec <= elapsedSec)
+                    ped.nextQueueArrivalSec = elapsedSec + 40f + slot * 6f
+                ped.visible = hourOfDay in 5f..22f && elapsedSec >= ped.nextQueueArrivalSec
                 ped.isMoving = progress > 0f && progress < 1f
                 ped.activity = if (ped.isMoving) CitizenActivity.WALKING else CitizenActivity.WAITING
-                ped.distanceM = door + (slot + 1) * .8f * (1f - progress)
+                val waitingAt = ped.anchorDistanceM + (slot + 1) * .8f
+                ped.distanceM = waitingAt + (door - waitingAt) * progress
                 ped.lateralOffsetM = halfRoad + 1.8f - 1.55f * progress
                 ped.headingRad = sample.headingRad - PI.toFloat() * .5f
             } else {

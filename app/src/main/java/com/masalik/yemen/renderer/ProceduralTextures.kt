@@ -28,6 +28,8 @@ class ProceduralTextures(private val assets: android.content.res.AssetManager) {
 
     val quarterFacades: Map<com.masalik.yemen.game.RegionId,Int>
     val districtSigns: Map<com.masalik.yemen.game.RegionId,Int>
+    val solarPanelTex: Int
+    val busRouteSign: Int
     val taizBusSign: Int
     val storefrontSigns: Map<StreetFront,Int>
     val whiteTex: Int
@@ -81,6 +83,8 @@ class ProceduralTextures(private val assets: android.content.res.AssetManager) {
         )
         val elevations = streets.values.map { it.first }.distinct().associateWith { uploadBitmap(photo("quarter_"+it), false) }
         quarterFacades = streets.mapValues { elevations.getValue(it.value.first) }
+        solarPanelTex = uploadBitmap(solarPanel(), false)
+        busRouteSign = uploadBitmap(districtSign("حافلة الخط", Color.rgb(22,53,51)), false)
         taizBusSign = uploadBitmap(districtSign("موقف السوق  •  تعز"), false)
         districtSigns = streets.mapValues { uploadBitmap(districtSign(it.value.second), false) }
         storefrontSigns=StreetFront.entries.filter { it!=StreetFront.HOME }.associateWith { front ->
@@ -123,6 +127,20 @@ class ProceduralTextures(private val assets: android.content.res.AssetManager) {
     /** Uploads a bundled JPEG (e.g. a CC0 scanned prop texture) as a repeating, mip-mapped texture. */
     fun uploadPhotoAsset(path: String): Int =
         uploadBitmap(assets.open(path).use { android.graphics.BitmapFactory.decodeStream(it) }, repeat = true)
+
+    private fun solarPanel(): Bitmap {
+        val bitmap = Bitmap.createBitmap(192, 104, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(Color.rgb(153,163,163))
+        val pen = Paint(Paint.ANTI_ALIAS_FLAG)
+        for (row in 0..3) for (column in 0..7) {
+            pen.color = Color.rgb(29+row*2, 52+column%3*3, 72+row*3)
+            val x = 3f + column*23.3f
+            val y = 3f + row*24.6f
+            canvas.drawRoundRect(x,y,x+22.5f,y+23.7f,1.5f,1.5f,pen)
+        }
+        return bitmap
+    }
 
     private fun districtSign(label: String,background: Int=Color.rgb(28,65,58)): Bitmap {
         val image = Bitmap.createBitmap(512, 96, Bitmap.Config.ARGB_8888)
