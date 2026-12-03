@@ -1914,6 +1914,11 @@ class MasalikGLRenderer(
                 drawProp("suv_trellis", car.worldX, car.worldY, car.worldZ, car.headingRad, 4.12f, 4.30f, 4.95f)
                 continue
             }
+            // White HiAce-style ambulance scan with red stripe and crosses (1.88 x 2.28 x 4.84 m once scaled), front faces +Z.
+            if (car.type == TrafficVehicleType.AMBULANCE && frameQuality != com.masalik.yemen.game.GraphicsQuality.LOW) {
+                drawProp("ambulance_trellis", car.worldX, car.worldY, car.worldZ, car.headingRad, 3.84f, 4.11f, 4.84f)
+                continue
+            }
             drawTrafficVehicleBody(
                 car.worldX, car.worldY, car.worldZ, car.headingRad,
                 car.type, car.colorR, car.colorG, car.colorB,
@@ -2233,6 +2238,10 @@ class MasalikGLRenderer(
             }
             if (car.type == TrafficVehicleType.POLICE && frameQuality != com.masalik.yemen.game.GraphicsQuality.LOW) {
                 drawProp("suv_trellis", car.worldX, car.worldY, car.worldZ, car.headingRad, 4.12f, 4.30f, 4.95f)
+                continue
+            }
+            if (car.type == TrafficVehicleType.AMBULANCE && frameQuality != com.masalik.yemen.game.GraphicsQuality.LOW) {
+                drawProp("ambulance_trellis", car.worldX, car.worldY, car.worldZ, car.headingRad, 3.84f, 4.11f, 4.84f)
                 continue
             }
             drawTrafficVehicleBody(
