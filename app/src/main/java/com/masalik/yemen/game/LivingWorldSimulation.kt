@@ -275,7 +275,7 @@ class LivingWorldSimulation {
         for (i in 0 until density.vehicleCount) {
             val dir = if (i % 2 == 0) 1 else -1
             val dist = TrafficFlow.spawnStation(centerDistanceM, if (i%4<2) 1 else -1,
-                trafficVehicles.filter { it.direction==dir }.map { it.distanceM }, 38f) ?: continue
+                nextVehicles.filter { it.direction==dir }.map { it.distanceM }, 38f) ?: continue
             val type = when (i) {
                 5, 21 -> TrafficVehicleType.POLICE
                 13, 29 -> TrafficVehicleType.AMBULANCE
