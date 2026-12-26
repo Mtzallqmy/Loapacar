@@ -396,8 +396,7 @@ class VehiclePhysicsEngine {
         driveForceN = forces[0]
         brakeForceN = forces[1]
         // Gravity slope + Aero drag + Surface rolling resistance
-        val slopeSin = (sample.gradePct / 100f).coerceIn(-0.28f, 0.28f)
-        val gravityForceN = -effectiveMassKg * 9.81f * slopeSin * cos(headingOffsetFromRoadRad)
+        val gravityForceN = GradeDynamics.gravityN(effectiveMassKg, sample.gradePct, headingOffsetFromRoadRad)
         val surfaceRollMult = when (surface) {
             SurfaceType.ASPHALT -> 1.0f
             SurfaceType.DIRT -> 1.45f
@@ -410,23 +409,9 @@ class VehiclePhysicsEngine {
         val rollingN = spec.rollingResistance * surfaceRollMult * (if (abs(forwardSpeedMs) > 0.05f) sign(forwardSpeedMs) else 0f)
         val engineBrakeN = if (throttle < 0.05f && driveDir != 0) forwardSpeedMs * 110f * coupling else 0f
 
-        var netForceN = driveForceN + gravityForceN - aeroDragN - rollingN - engineBrakeN
-        val speedSign = if (abs(forwardSpeedMs) > 0.04f) sign(forwardSpeedMs) else 0f
-
-        if (brakeForceN > 0f) {
-            if (abs(forwardSpeedMs) < 0.35f && abs(driveForceN) < brakeForceN) {
-                forwardSpeedMs = 0f
-                netForceN = 0f
-            } else {
-                netForceN -= speedSign * brakeForceN
-            }
-        }
-
+        val netForceN = driveForceN + gravityForceN - aeroDragN - rollingN - engineBrakeN
         val prevSpeed = forwardSpeedMs
-        forwardSpeedMs += (netForceN / effectiveMassKg) * dt
-        if (brake > 0.15f && prevSpeed * forwardSpeedMs < 0f && throttle < 0.05f) {
-            forwardSpeedMs = 0f
-        }
+        forwardSpeedMs = GradeDynamics.brakedSpeed(prevSpeed, netForceN, brakeForceN, effectiveMassKg, dt)
         forwardSpeedMs = forwardSpeedMs.coerceIn(-16f, maxSpeedMs * 1.08f)
 
         // Kinematic + dynamic bicycle steering relative to road heading

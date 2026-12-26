@@ -378,6 +378,24 @@ object RoadSplineNetwork {
             ys[i] = y + elevation
         }
 
+        // Join the separate elevation functions with a tangent-matched curve.
+        // Keep the designed climbs and the road plan outside each 240 m transition.
+        for (boundary in floatArrayOf(2600f, 5200f, 7600f, 10600f, 16200f, 18000f, 19600f, 20800f)) {
+            val left = ((boundary - 120f) / SAMPLE_STEP_M).toInt()
+            val right = ((boundary + 120f) / SAMPLE_STEP_M).toInt()
+            val span = right - left
+            val a = ys[left]
+            val b = ys[right]
+            val startSlope = (a - ys[left - 1]) * span
+            val endSlope = (ys[right + 1] - b) * span
+            for (j in 1 until span) {
+                val t = j.toFloat() / span
+                val u = 1f - t
+                ys[left + j] = a + (b - a) * t * t * (3f - 2f * t) +
+                    t * u * (u * startSlope - t * endSlope)
+            }
+        }
+
         return Array(count) { i ->
             val d = i * SAMPLE_STEP_M
             val nextIdx = (i + 1).coerceAtMost(count - 1)

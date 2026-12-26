@@ -43,4 +43,23 @@ class MountainCupTest {
         assertTrue(cues.any { it.startsWith("يمين") })
         assertTrue(cues.any { it.startsWith("يسار") })
     }
+
+    @Test fun brakesHoldOnlyWithEnoughForceAndNeverReverseMotion() {
+        val downhill = GradeDynamics.gravityN(1600f, -10f, 0f)
+        assertEquals(1561.8f, downhill, 1f)
+        assertEquals(-downhill, GradeDynamics.gravityN(1600f, -10f, kotlin.math.PI.toFloat()), .1f)
+        assertEquals(0f, GradeDynamics.brakedSpeed(0f, downhill, 2000f, 1600f, .02f), 0f)
+        assertTrue(GradeDynamics.brakedSpeed(0f, downhill, 400f, 1600f, .02f) > 0f)
+        for (v in listOf(.1f, -.1f)) {
+            assertEquals(0f, GradeDynamics.brakedSpeed(v, 0f, 12000f, 1600f, .02f), 0f)
+        }
+    }
+
+    @Test fun heightAndGradeChangeSmoothlyAcrossRegionalJoins() {
+        val samples = RoadSplineNetwork.getAllSamples()
+        for ((a, b) in samples.asList().zipWithNext()) {
+            assertTrue("height step at ${a.distanceM}", kotlin.math.abs(a.y - b.y) < .8f)
+            assertTrue("grade step at ${a.distanceM}", kotlin.math.abs(a.gradePct - b.gradePct) < 1f)
+        }
+    }
 }
