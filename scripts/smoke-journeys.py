@@ -100,6 +100,7 @@ try:
         print(f"Opened {slug} from lobby and observed its first objective",flush=True)
     for slug,car,station,camera in [
         ("ascent","SHAHIQ",3870,"CHASE_FAR"),
+        ("ascent-gps","SHAHIQ",4140,"COCKPIT"),
         ("ascent-pickup","SAQR",5680,"CHASE_NEAR"),
         ("summit","SHAHIQ",10200,"CINEMATIC_FRONT"),
         ("bend","BARQ",9570,"CHASE_NEAR"),

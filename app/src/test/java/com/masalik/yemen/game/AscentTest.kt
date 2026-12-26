@@ -29,4 +29,17 @@ class AscentTest {
             assertTrue(mesh.isNotEmpty() && mesh.size % 24 == 0 && mesh.all { it.isFinite() })
         }
     }
+    @Test fun separateNavigationAndMovingTraffic() {
+        val city=MapPoint(100f,0f)
+        val summit=MapPoint(Ascent.END-32f,0f)
+        assertTrue(StreetNavigation.route(city,summit).isEmpty())
+        assertFalse(StreetNavigation.route(MapPoint(Ascent.START+50f,0f),summit).isEmpty())
+        val world=LivingWorldSimulation()
+        assertTrue(world.pedestrians.any { it.distanceM>Ascent.START })
+        for (d in listOf(Ascent.START+26f,Ascent.START+5100f,Ascent.END-35f)) {
+            repeat(600) { world.update(.05f,d,2.1f,0f,0f) }
+            assertTrue(world.trafficVehicles.all { it.distanceM in Ascent.START..Ascent.END })
+            assertTrue(world.trafficVehicles.count { it.distanceM>=Ascent.END-15f }<=1)
+        }
+    }
 }

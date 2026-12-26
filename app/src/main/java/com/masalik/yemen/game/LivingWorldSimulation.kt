@@ -293,6 +293,19 @@ class LivingWorldSimulation {
                 )
             }
         }
+        // Local walkers stay on the inner shoulder at village bends.
+        for ((i,station) in listOf(230,490,780,1170,1450,2090,3100,4060,5620,8380,9780).withIndex()) {
+            for (offset in listOf(-12,12)) {
+                val d=Ascent.START+station+offset
+                val a=RoadSplineNetwork.sampleAt(d)
+                val side=if(Ascent.ground(a.x+a.rightX*14f,a.z+a.rightZ*14f) >
+                    Ascent.ground(a.x-a.rightX*14f,a.z-a.rightZ*14f)) 1 else -1
+                val color=accents[nextId%accents.size]
+                pedestrians.add(PedestrianAgent(nextId++,d,d,side*(a.widthM*.5f+.29f),false,null,
+                    side, if(offset>0) 1 else -1,1.08f,styles[i%styles.size],
+                    color.first,color.second,color.third,isMarketResident=true))
+            }
+        }
     }
 
     private fun generateRoadsideParkedCars(): List<ParkedCarPlacement> {
@@ -433,7 +446,6 @@ class LivingWorldSimulation {
                 if (canCross || onRoad) {
                     ped.isMoving = true
                     ped.lateralOffsetM += ped.walkDir * ped.walkSpeedMs * dt
-                    val targetEdge = -ped.sideSign * (halfRoad + 1.45f)
                     if ((ped.walkDir > 0 && ped.lateralOffsetM >= halfRoad + 1.45f) ||
                         (ped.walkDir < 0 && ped.lateralOffsetM <= -(halfRoad + 1.45f))
                     ) {
@@ -460,6 +472,7 @@ class LivingWorldSimulation {
                 ped.walkPhaseRad = (ped.walkPhaseRad + ped.walkSpeedMs * 4.4f * dt) % (2f * PI.toFloat())
             }
             val pedSample = RoadSplineNetwork.sampleAt(ped.distanceM)
+            if (ped.distanceM >= Ascent.START) ped.lateralOffsetM=ped.sideSign*(pedSample.widthM*.5f+.29f)
             val sidewalkLift = if (abs(ped.lateralOffsetM) > halfRoad && pedSample.isUrbanStreet) 0.18f else 0f
             ped.worldX = pedSample.x + pedSample.rightX * ped.lateralOffsetM
             ped.worldY = pedSample.y + sidewalkLift
@@ -472,17 +485,35 @@ class LivingWorldSimulation {
             val previousLaneOffset = car.laneOffsetM
             // Respawn far-away cars ahead/behind the player to keep every city street bustling
             if (Ascent.lower(car.distanceM) != Ascent.lower(playerDistanceM)) {
-                val ahead = if (playerDistanceM + 360f <= Ascent.upper(playerDistanceM)) 1 else -1
-                car.distanceM = playerDistanceM + ahead*(32f+car.id*9f)
-                car.incidentSeconds = 0f
+                val side=if (playerDistanceM+360f<=Ascent.upper(playerDistanceM)) 1 else -1
+                car.distanceM=playerDistanceM+side*(38f+car.id*9f)
+                car.laneOffsetM=car.direction*(if (playerDistanceM>=Ascent.START) 2.1f else 2.75f)
+                car.targetLaneOffsetM=car.laneOffsetM
+                car.incidentSeconds=0f
             }
-            val deltaToPlayer = car.distanceM - playerDistanceM
-            if (deltaToPlayer > 380f) {
-                car.distanceM = (playerDistanceM - 240f - (car.id % 5) * 18f)
-                    .coerceIn(Ascent.lower(playerDistanceM)+20f, Ascent.upper(playerDistanceM)-25f)
-            } else if (deltaToPlayer < -290f) {
-                car.distanceM = (playerDistanceM + 260f + (car.id % 5) * 20f)
-                    .coerceIn(Ascent.lower(playerDistanceM)+20f, Ascent.upper(playerDistanceM)-25f)
+            val gapToCamera = car.distanceM - playerDistanceM
+            val lower = Ascent.lower(playerDistanceM)
+            val upper = Ascent.upper(playerDistanceM)
+            if (gapToCamera !in -390f..390f || car.distanceM <= lower+15f || car.distanceM >= upper-15f) {
+                // Use distinct slots outside the car draw distance. At the stage ends
+                // recycle departing traffic instead of queueing on the last gate.
+                val ahead = when {
+                    playerDistanceM < lower+405f -> true
+                    playerDistanceM > upper-405f -> false
+                    else -> car.direction < 0
+                }
+                val side = if (ahead) 1f else -1f
+                val lane = car.direction * (if (lower == Ascent.START) 2.1f else 2.75f)
+                for (slot in 0..16) {
+                    val d = playerDistanceM + side * (223f + 9.5f * ((car.id/2 + slot) % 17))
+                    if (trafficVehicles.none { it.id!=car.id && it.direction==car.direction && abs(it.distanceM-d)<8f }) {
+                        car.distanceM=d
+                        break
+                    }
+                }
+                car.laneOffsetM=lane
+                car.targetLaneOffsetM=lane
+                car.incidentSeconds=0f
             }
 
             if (car.type == TrafficVehicleType.POLICE || car.type == TrafficVehicleType.AMBULANCE) {

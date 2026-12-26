@@ -85,6 +85,24 @@ class MasalikGLRenderer(
     private var lastCabinMirrorDistance = -1000f
     private val cabinShells = mutableMapOf<Pair<CabinLayout, Int>, Map<CabinGeometry.Material, GpuMesh>>()
     private val windshields = mutableMapOf<CabinLayout, GpuMesh>()
+    private lateinit var navigatorPanel: GpuMesh
+    private val rigidPose = FloatArray(16)
+    private val posedModel = FloatArray(16)
+    private var posing = false
+
+    // Rotate all parts around one shared axle-centre pivot. Do not rotate each
+    // light, badge, grille and window independently around its own origin.
+    private fun incline(x: Float, y: Float, z: Float, heading: Float, pitch: Float, roll: Float) {
+        Matrix.setIdentityM(rigidPose,0)
+        Matrix.translateM(rigidPose,0,x,y,z)
+        Matrix.rotateM(rigidPose,0,heading*57.29578f,0f,1f,0f)
+        Matrix.rotateM(rigidPose,0,pitch,1f,0f,0f)
+        Matrix.rotateM(rigidPose,0,roll,0f,0f,1f)
+        Matrix.rotateM(rigidPose,0,-heading*57.29578f,0f,1f,0f)
+        Matrix.translateM(rigidPose,0,-x,-y,-z)
+        posing = true
+    }
+
     private val instrumentPanels = mutableMapOf<CabinLayout, GpuMesh>()
     private lateinit var shaders: ShaderLibrary
     private lateinit var textures: ProceduralTextures
@@ -160,6 +178,7 @@ class MasalikGLRenderer(
         cabinShells.clear()
         windshields.clear()
         instrumentPanels.clear()
+        navigatorPanel = GpuMesh(CabinGeometry.panel(.302f,.156f))
         bodies.clear()
         canopies.clear()
         palmMeshes = JourneyScenery.roadsideTree(true).mapValues { GpuMesh(it.value) }
@@ -1529,6 +1548,8 @@ class MasalikGLRenderer(
     ) {
         for (car in snap.livingWorld.trafficVehicles) {
             if (abs(car.distanceM - centerDistM) > (if (frameQuality == com.masalik.yemen.game.GraphicsQuality.LOW) 95f else 210f)) continue
+            val grade = RoadSplineNetwork.sampleAt(car.distanceM).gradePct * car.direction * .01f
+            incline(car.worldX,car.worldY,car.worldZ,car.headingRad,-kotlin.math.atan(grade)*57.29578f,0f)
             drawTrafficVehicleBody(
                 x = car.worldX,
                 y = car.worldY,
@@ -1546,6 +1567,7 @@ class MasalikGLRenderer(
                 pitchDeg = car.bodyPitchDeg,
                 rollDeg = car.bodyRollDeg
             )
+            posing = false
         }
 
         val rivalDist = snap.telemetry.aiRivalDistanceM
@@ -1921,14 +1943,14 @@ class MasalikGLRenderer(
         val hgt = spec.bodyHeightM
         // Include subtle drift slip yaw so cornering looks authentically dynamic!
         val visualHeading = t.headingRad + (t.driftSlipAngleDeg * PI.toFloat() / 180f) * 0.35f
-        val pitchDeg = t.pitchDeg
-        val rollDeg = t.rollDeg
+        val pitchDeg = 0f
+        val rollDeg = 0f
         val fwdX = sin(visualHeading); val fwdZ = cos(visualHeading)
         val rightX = cos(visualHeading); val rightZ = -sin(visualHeading)
         val baseY = t.posY + spec.wheelRadiusM * 0.90f + t.suspensionBounceM
 
         // 1. Soft Ground Contact Shadow
-        drawContactShadow(t.posX, t.posY + 0.06f, t.posZ, visualHeading, wid * 1.24f, len * 1.12f)
+        drawContactShadow(t.posX, t.posY + 0.06f, t.posZ, visualHeading, wid * 1.24f, len * 1.12f, slope = t.pitchDeg)
 
         if (atmo.sunDirY > .05f && !t.inTunnel && frameQuality != com.masalik.yemen.game.GraphicsQuality.LOW) {
             val reach = (hgt * .48f / atmo.sunDirY).coerceAtMost(2.8f)
@@ -1942,6 +1964,7 @@ class MasalikGLRenderer(
                 .38f*atmo.sunIntensity.coerceIn(0f,1f),-grade*57.3f*cos(visualHeading-road.headingRad))
         }
 
+        incline(t.posX,baseY,t.posZ,visualHeading,t.pitchDeg,t.rollDeg)
         // 2. Sculpted Aerodynamic Lower Body + Dark Metallic Lower Valance/Skirt
         val lowerH = hgt * 0.43f
         val isPickup = vehicleId in listOf(VehicleId.SAQR, VehicleId.BADIYA, VehicleId.MUNQIDH, VehicleId.NIMR)
@@ -2161,6 +2184,7 @@ class MasalikGLRenderer(
                 drawOrientedBox(x,baseY+lowerH+.44f,z,visualHeading,wid*.38f,.035f,.09f,.24f,.21f,.15f)
             }
         }
+        posing = false // wheels follow independent suspension contacts
         // 7. 4 High-Detail 24-Segment Alloy Wheels with Red Brake Calipers & Steering Angle
         val wb = spec.wheelbaseM * 0.5f
         val tr = spec.trackWidthM * 0.5f
@@ -2179,6 +2203,7 @@ class MasalikGLRenderer(
             )
         }
 
+        posing = true
         // 8. Signature LED DRLs, High/Low Beam Headlights, Full-Width Rear LED Taillight Bar & Blinkers
         val hlOn = t.headlightsOn || atmo.nightFactor > 0.32f || t.inTunnel
         val hlEm = when {
@@ -2260,6 +2285,7 @@ class MasalikGLRenderer(
                 if(isBlinkerLit) .62f else .33f,.12f,glow=if(isBlinkerLit) 1.6f else .02f)
 
         }
+        posing = false
     }
 
     private fun drawCockpitInterior(
@@ -2309,6 +2335,9 @@ class MasalikGLRenderer(
         }
         mount(seatX, cabin.clusterY, cabin.clusterZ - .057f)
         drawCabinTexture(cluster, cabinDisplays.cluster(cabin, t, blinker, weatherAnimTime), opaque = true)
+
+        mount(0f,cabin.cowl+.118f,cabin.dashDepth+.043f)
+        drawCabinTexture(navigatorPanel, cabinDisplays.navigation(t,weatherAnimTime), opaque=true)
 
         val wheel = if (wheelStyle == SteeringWheelStyle.EUROPEAN_LUXURY) steerRingFlat else steerRingRound
         val timber = wheelStyle == SteeringWheelStyle.GULF_YEMENI || wheelStyle == SteeringWheelStyle.CLASSIC_HERITAGE
@@ -2531,8 +2560,12 @@ class MasalikGLRenderer(
         roughness: Float,
         alpha: Float = 1f
     ) {
-        Matrix.multiplyMM(mvpMatrix, 0, vpMatrix, 0, modelMatrix, 0)
-        GLES30.glUniformMatrix4fv(shaders.uModelMatrix, 1, false, modelMatrix, 0)
+        val model = if (posing) {
+            Matrix.multiplyMM(posedModel,0,rigidPose,0,modelMatrix,0)
+            posedModel
+        } else modelMatrix
+        Matrix.multiplyMM(mvpMatrix, 0, vpMatrix, 0, model, 0)
+        GLES30.glUniformMatrix4fv(shaders.uModelMatrix, 1, false, model, 0)
         GLES30.glUniformMatrix4fv(shaders.uMvpMatrix, 1, false, mvpMatrix, 0)
         GLES30.glUniform4f(shaders.uBaseColor, r, g, b, alpha)
         GLES30.glUniform3f(shaders.uEmissive, emR, emG, emB)

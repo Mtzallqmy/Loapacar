@@ -98,6 +98,10 @@ internal object CabinGeometry {
             part(Material.STITCH, i * width / 38f, cowl + .025f, dash - .066f, .021f, .0037f, .008f)
         }
 
+        // Raised navigation display with a machined surround and anti-glare lip.
+        part(Material.RUBBER,0f,cowl+.10f,dash+.117f,.346f,.221f,.119f)
+        part(trim,0f,cowl+.118f,dash+.058f,.324f,.178f,.016f)
+        part(Material.HIDE,0f,cowl+.213f,dash+.084f,.347f,.018f,.116f)
         // Console families each have their own silhouette, vents and tactile controls.
         val stackX = if (sporty) driverSign * .047f else 0f
         val stackY = cowl - if (tall) .12f else .15f

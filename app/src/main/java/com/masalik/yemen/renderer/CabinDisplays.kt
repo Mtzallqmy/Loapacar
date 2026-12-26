@@ -9,6 +9,8 @@ import android.graphics.Typeface
 import android.opengl.GLES30
 import android.opengl.GLUtils
 import com.masalik.yemen.game.VehicleTelemetry
+import com.masalik.yemen.game.RoadSplineNetwork
+import com.masalik.yemen.game.Ascent
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.min
@@ -17,6 +19,68 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 internal class CabinDisplays {
+    private val navigator = CanvasTexture(444,228)
+    private var lastNav = -1f
+    private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap=Paint.Cap.ROUND }
+    private val route = android.graphics.Path()
+
+    // Heading-up road preview. Refresh at 5 Hz independently from the gauge.
+    fun navigation(t: VehicleTelemetry, clock: Float): Int {
+        if (lastNav >= 0f && clock-lastNav in 0f..0.2f) return navigator.id
+        lastNav = clock
+        val d=t.distanceAlongRoadM
+        val c=navigator.canvas
+        c.drawColor(Color.rgb(12,23,31))
+        line.style=Paint.Style.STROKE
+        line.strokeWidth=1.6f
+        line.color=Color.rgb(33,51,59)
+        for (i in 0..8) c.drawLine(i*32f,0f,i*32f,228f,line)
+        for (i in 0..7) c.drawLine(0f,i*32f,254f,i*32f,line)
+        val co=cos(t.headingRad)
+        val si=sin(t.headingRad)
+        route.rewind()
+        c.save()
+        c.clipRect(0,0,254,228)
+        for(i in -8..46) {
+            val s=RoadSplineNetwork.sampleAt((d+i*5f).coerceIn(Ascent.lower(d),Ascent.upper(d)))
+            val dx=s.x-t.posX
+            val dz=s.z-t.posZ
+            val x=127f+(dx*co-dz*si)*1.26f
+            val y=177f-(dx*si+dz*co)*1.26f
+            if(i == -8) route.moveTo(x,y) else route.lineTo(x,y)
+        }
+        line.strokeWidth=20f
+        line.color=Color.rgb(38,84,88)
+        c.drawPath(route,line)
+        line.strokeWidth=9f
+        line.color=Color.rgb(87,237,197)
+        c.drawPath(route,line)
+        c.restore()
+        line.style=Paint.Style.FILL
+        line.color=Color.rgb(248,181,75)
+        route.rewind()
+        route.moveTo(127f,149f)
+        route.lineTo(149f,196f)
+        route.lineTo(127f,188f)
+        route.lineTo(105f,196f)
+        route.close()
+        c.drawPath(route,line)
+        line.textAlign=Paint.Align.CENTER
+        line.typeface=Typeface.DEFAULT_BOLD
+        fun reading(label:String,value:String,y:Float) {
+            line.color=Color.rgb(147,197,198)
+            line.textSize=30f
+            c.drawText(label,347f,y,line)
+            line.color=Color.WHITE
+            line.textSize=42f
+            c.drawText(value,347f,y+50f,line)
+        }
+        reading("الارتفاع",t.altitudeM.roundToInt().toString()+" m",42f)
+        reading("الميل",t.slopeGradePct.roundToInt().toString()+"%",150f)
+        navigator.upload()
+        return navigator.id
+    }
+
     private val gauge = CanvasTexture(704, 256)
     private val glass = CanvasTexture(640, 304)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND }

@@ -527,7 +527,7 @@ class VehiclePhysicsEngine {
         suspension.step(dt, spec, RoadSplineNetwork.sampleAt(distanceAlongRoadM), lateralOffsetM,
             headingOffsetFromRoadRad, effectiveMassKg, suspMult)
         val contact = suspension.contacts
-        val targetPitch = (-kotlin.math.atan(contact.along / spec.wheelbaseM) - accelMs2 * 0.0095f / suspMult).coerceIn(-0.095f, 0.095f)
+        val targetPitch = (-kotlin.math.atan(contact.along / spec.wheelbaseM) - accelMs2 * 0.0095f / suspMult).coerceIn(-0.22f, 0.22f)
         val targetRoll = (kotlin.math.atan(contact.across / spec.trackWidthM) - cornerLatG * 0.0135f / suspMult + sample.bankAngleRad * 0.45f).coerceIn(-0.135f, 0.135f)
         chassisPitchRad += (targetPitch - chassisPitchRad) * (dt * 7.5f).coerceAtMost(1f)
         chassisRollRad += (targetRoll - chassisRollRad) * (dt * 7.5f).coerceAtMost(1f)

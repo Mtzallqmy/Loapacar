@@ -18,8 +18,9 @@ data class MapStreet(val a: MapPoint, val b: MapPoint) {
 /** The cross streets, service lanes and regional road share the collision network's coordinates. */
 object StreetNavigation {
     val streets: List<MapStreet> by lazy {
-        val main = sortedSetOf(0f, RoadSplineNetwork.TOTAL_ROAD_LENGTH_M)
+        val main = sortedSetOf(0f, Ascent.CITY_END)
         buildList {
+            add(MapStreet(MapPoint(Ascent.START,0f),MapPoint(Ascent.END,0f)))
             for (district in CityStreetNetwork.districts) {
                 main.addAll(district.junctionsM)
                 for (side in listOf(-CityStreetNetwork.SIDE_STREET_OFFSET_M,CityStreetNetwork.SIDE_STREET_OFFSET_M)) {
