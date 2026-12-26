@@ -349,9 +349,20 @@ class ShaderLibrary {
                 float a = atan(ray.z,ray.x);
                 float farRidge = uRelief*(.65+.27*sin(3.0*a)+.18*cos(9.0*a)+.07*sin(23.0*a));
                 float nearRidge = uRelief*(.38+.22*cos(4.0*a)+.13*sin(11.0*a)+.05*cos(31.0*a));
-                vec3 haze = mix(uHorizonColor,vec3(.12,.15,.21),.33);
+                // Break up the distant silhouettes with several scales of angular detail.
+                vec2 ridgeDir = normalize(ray.xz + vec2(.00001));
+                float ledges = .103*(noise(ridgeDir*31.0)-.5)
+                             + .055*(noise(ridgeDir*84.0)-.5)
+                             + .023*(noise(ridgeDir*192.0)-.5);
+                farRidge += uRelief*ledges;
+                nearRidge += uRelief*(ledges*1.48+.13*(noise(ridgeDir*16.0)-.5));
+                vec3 haze = mix(uHorizonColor,vec3(.27,.30,.36),.33);
                 col = mix(col,haze,1.0-smoothstep(farRidge-.002,farRidge+.002,elevation));
                 vec3 rock = mix(uHorizonColor,vec3(.16,.16,.18)*(1.0-.64*uNightFactor),.59);
+                vec2 strata = ridgeDir*48.0+elevation*vec2(9.0,21.0);
+                float relief = noise(strata)*.54+noise(strata*2.74)*.29+noise(strata*6.2)*.17;
+                rock *= .83+.32*relief;
+                rock = mix(rock,uHorizonColor,.17+.20*smoothstep(.0,.26,nearRidge-elevation));
                 col = mix(col,rock,1.0-smoothstep(nearRidge-.001,nearRidge+.001,elevation));
                 fragColor = vec4(col, 1.0);
             }

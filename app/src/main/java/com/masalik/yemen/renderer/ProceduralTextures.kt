@@ -27,6 +27,7 @@ class ProceduralTextures(private val assets: android.content.res.AssetManager) {
     val whiteTex: Int
     val naturalRoads: Map<SurfaceType, Int>
     val mountainRoadTex: Int
+    val masonryTex: Int
     val tankTex: Int
     val roadAsphaltTex: Int
     val modernBoulevardTex: Int
@@ -56,6 +57,29 @@ class ProceduralTextures(private val assets: android.content.res.AssetManager) {
         naturalRoads = SurfaceType.entries.filter { it != SurfaceType.ASPHALT }.associateWith { surface ->
             uploadBitmap(photo("route_" + surface.name.lowercase(java.util.Locale.ROOT)), repeat = true)
         }
+        masonryTex = uploadBitmap(Bitmap.createBitmap(512,512,Bitmap.Config.ARGB_8888).also { b ->
+            val c=Canvas(b)
+            val p=Paint(Paint.ANTI_ALIAS_FLAG)
+            val rng=Random(71)
+            c.drawColor(Color.rgb(67,59,55))
+            for(row in 0..15) {
+                var x=-rng.nextInt(12,77)
+                val y=row*32f
+                while(x<512) {
+                    val w=rng.nextInt(39,87)
+                    val v=rng.nextInt(95,168)
+                    p.color=Color.rgb(v,v-10,v-19)
+                    c.drawRoundRect(x+1f,y+1f,x+w-1f,y+30f,5f,4f,p)
+                    p.color=Color.argb(79,235,224,194)
+                    c.drawLine(x+4f,y+2f,x+w-5f,y+2f,p)
+                    repeat(48) {
+                        p.color=Color.argb(48,53,41,35)
+                        c.drawCircle(x+rng.nextFloat()*w,y+rng.nextFloat()*31,rng.nextFloat()*2.3f,p)
+                    }
+                    x+=w
+                }
+            }
+        },repeat=true)
         mountainRoadTex = uploadBitmap(mountainAsphalt(), repeat = true)
         tankTex = uploadBitmap(Bitmap.createBitmap(32,64,Bitmap.Config.ARGB_8888).also { b ->
             val c=Canvas(b)
@@ -131,6 +155,15 @@ class ProceduralTextures(private val assets: android.content.res.AssetManager) {
                 p.color=Color.argb(noise.nextInt(60,165),214,205,184)
                 c.drawLine(edge+dir*37,y.toFloat(),edge+dir*45,y.toFloat(),p)
             }
+        }
+        // Weathered centre paint and a worn patch at the wheel paths.
+        p.color=Color.argb(137,208,163,79)
+        c.drawRect(506f,0f,518f,426f,p)
+        p.color=Color.argb(100,51,45,41)
+        repeat(430) {
+            val x=noise.nextInt(505,518).toFloat()
+            val y=noise.nextInt(0,426).toFloat()
+            c.drawRect(x,y,x+noise.nextInt(1,6),y+noise.nextInt(1,7),p)
         }
         p.strokeWidth=1.4f
         repeat(9) {

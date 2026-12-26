@@ -508,9 +508,9 @@ class MasalikGLRenderer(
             when (snap.cameraMode) {
                 CameraMode.CHASE_NEAR -> {
                     val speedBack = (t.speedKmh / 160f).coerceIn(0f, 1f) * 0.9f
-                    val desiredX = t.posX - fwdX * (6.9f + speedBack) - rightX * (t.driftSlipAngleDeg * 0.035f)
-                    val desiredY = t.posY + 2.65f
-                    val desiredZ = t.posZ - fwdZ * (6.9f + speedBack) - rightZ * (t.driftSlipAngleDeg * 0.035f)
+                    val desiredX = t.posX - fwdX * (7.65f + speedBack) - rightX * (t.driftSlipAngleDeg * 0.035f)
+                    val desiredY = t.posY + 2.76f - roadRise*3.9f
+                    val desiredZ = t.posZ - fwdZ * (7.65f + speedBack) - rightZ * (t.driftSlipAngleDeg * 0.035f)
                     if (!camInitialized) {
                         smoothCamX = desiredX; smoothCamY = desiredY; smoothCamZ = desiredZ; camInitialized = true
                     } else {
@@ -521,7 +521,7 @@ class MasalikGLRenderer(
                     }
                     eyeX = smoothCamX; eyeY = smoothCamY; eyeZ = smoothCamZ
                     targetX = t.posX + fwdX * 16f + rightX * steerApexLook
-                    targetY = t.posY + 1.25f + roadRise*13f
+                    targetY = t.posY + .63f + roadRise*9.2f
                     targetZ = t.posZ + fwdZ * 16f + rightZ * steerApexLook
                     // Subtle dynamic cornering camera horizon tilt
                     val bankTilt = (t.rollDeg * 0.0045f).coerceIn(-0.045f, 0.045f)
@@ -540,10 +540,10 @@ class MasalikGLRenderer(
                 }
                 CameraMode.CHASE_FAR -> {
                     eyeX = t.posX - fwdX * 10.6f
-                    eyeY = t.posY + 4.1f
+                    eyeY = t.posY + 4.25f - roadRise*4f
                     eyeZ = t.posZ - fwdZ * 10.6f
                     targetX = t.posX + fwdX * 20f + rightX * steerApexLook
-                    targetY = t.posY + 1.35f + roadRise*17f
+                    targetY = t.posY + .90f + roadRise*13.5f
                     targetZ = t.posZ + fwdZ * 20f + rightZ * steerApexLook
                     camInitialized = false
                 }
@@ -602,9 +602,9 @@ class MasalikGLRenderer(
                     upX = rightX * orbitTilt; upZ = rightZ * orbitTilt
                 }
                 CameraMode.CINEMATIC_FRONT -> {
-                    eyeX = t.posX + fwdX * 7.8f + rightX * 2.2f
-                    eyeY = t.posY + 2.0f
-                    eyeZ = t.posZ + fwdZ * 7.8f + rightZ * 2.2f
+                    eyeX = t.posX + fwdX * 6.4f - rightX * 2.6f
+                    eyeY = t.posY + 1.92f + roadRise*6.4f
+                    eyeZ = t.posZ + fwdZ * 6.4f - rightZ * 2.6f
                     targetX = t.posX
                     targetY = t.posY + 1.05f
                     targetZ = t.posZ
@@ -744,6 +744,15 @@ class MasalikGLRenderer(
                         val vx=cx-ax; val vy=cy-ay; val vz=cz-az
                         val nx=uy*vz-uz*vy; val ny=uz*vx-ux*vz; val nz=ux*vy-uy*vx
                         val sign=if (ny<0f) -1f else 1f
+                        if(finish.mountain) {
+                            // Station and actual vertical height, so stone courses stay level.
+                            val u=s0.distanceM*.21f
+                            val v=s1.distanceM*.21f
+                            val middle=if (ax==ax0 && az==az0 && bx==bx0 && bz==bz0) u else v
+                            pushTri(terrainVerts, ax,ay,az,u,ay*.21f,bx,by,bz,middle,by*.21f,
+                                cx,cy,cz,v,cy*.21f,nx*sign,ny*sign,nz*sign)
+                            return
+                        }
                         pushTri(terrainVerts,ax,ay,az,ax*.13f,az*.13f,bx,by,bz,bx*.13f,bz*.13f,
                             cx,cy,cz,cx*.13f,cz*.13f,nx*sign,ny*sign,nz*sign)
                     }
@@ -768,6 +777,8 @@ class MasalikGLRenderer(
         GLES30.glUniform4f(shaders.uBaseColor, .98f, .97f, .95f, 1f)
         for ((finish, mesh) in roadMeshes) {
             if (mesh.vertexCount == 0) continue
+            if (finish.mountain) GLES30.glUniform4f(shaders.uBaseColor,.53f,.55f,.58f,1f)
+            else GLES30.glUniform4f(shaders.uBaseColor,.98f,.97f,.95f,1f)
             val paved = finish.surface == SurfaceType.ASPHALT
             val tex = when {
                 finish.mountain -> textures.mountainRoadTex
@@ -791,6 +802,7 @@ class MasalikGLRenderer(
         GLES30.glUniform2f(shaders.uUvScale, 1f, 2.5f)
         GLES30.glUniform1f(shaders.uRoughness, .9f)
         GLES30.glUniform1f(shaders.uWetness, wetness*.4f)
+        GLES30.glUniform4f(shaders.uBaseColor,.98f,.97f,.95f,1f)
         shoulderMesh.draw()
 
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, textures.sidewalkStoneTex)
@@ -818,6 +830,11 @@ class MasalikGLRenderer(
         GLES30.glUniform1f(shaders.uRoughness, 0.94f)
         GLES30.glUniform1f(shaders.uWetness, 0f)
         GLES30.glUniform4f(shaders.uBaseColor, tr, tg, tb, 1f)
+        if (lastStreamCenterDistM>=Ascent.START) {
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, textures.masonryTex)
+            GLES30.glUniform1f(shaders.uUseTexture,1f)
+            GLES30.glUniform4f(shaders.uBaseColor,.78f,.75f,.72f,1f)
+        }
         terrainDynamicMesh.draw()
     }
 
@@ -1099,10 +1116,10 @@ class MasalikGLRenderer(
             } else {
                 // Mountain / Wadi / Desert Scenery + Reflective Curve Chevron Warning Signs on sharp bends!
                 val side = if (hash % 2 == 0) 1 else -1
-                val lat = side * (sample.widthM * 0.5f + 5.5f + (hash % 7))
+                val lat = side * (sample.widthM * 0.5f + (if(d>=Ascent.START) 14f+hash%29 else 5.5f+hash%7))
                 val tx = sample.x + sample.rightX * lat
                 val tz = sample.z + sample.rightZ * lat
-                val ty = if (d >= Ascent.START) Ascent.ground(tx,tz) else RoadSplineNetwork.terrainHeightAt(tx, tz, sample, lat)
+                val ty = if (d >= Ascent.START) AscentLandscape.heightAt(tx,tz)-.24f else RoadSplineNetwork.terrainHeightAt(tx, tz, sample, lat)
 
                 val tree = when (sample.regionId) {
                     RegionId.MASALIK_DESERT, RegionId.SHIBAM_HADRAMOUT,
@@ -1112,6 +1129,25 @@ class MasalikGLRenderer(
                 val scale = .76f + (hash%13)*.043f
                 for ((m, mesh) in tree) drawOrientedMesh(mesh,tx,ty,tz,sample.headingRad+hash%11,
                     0f,0f,scale,scale,scale,m.r,m.g,m.b,roughness=.93f)
+
+                // Houses are placed on the cut terrain with masonry foundations.
+                if (d>=Ascent.START && hash%3!=0 && abs(sample.curvatureRadPerM)<.028f) {
+                    val slopeSide=if(Ascent.ground(sample.x+sample.rightX*28f,sample.z+sample.rightZ*28f)>
+                        Ascent.ground(sample.x-sample.rightX*28f,sample.z-sample.rightZ*28f)) 1 else -1
+                    val offset=slopeSide*(19f+hash%17)
+                    val sx=sample.x+sample.rightX*offset
+                    val sz=sample.z+sample.rightZ*offset
+                    val floor=AscentLandscape.heightAt(sx,sz)
+                    val top=floor+14f+hash%10
+                    val heading=sample.headingRad
+                    if (AscentLandscape.clearOfRoad(sx,sz)) {
+                        drawOrientedBox(sx,top-16f,sz,heading,9.5f,32f,10.8f,
+                            .85f+(hash%4)*.04f,.84f,.79f,texId=textures.taizStoneTex,uvScaleX=1.6f,uvScaleY=3f)
+                        drawOrientedBox(sx,top+.15f,sz,heading,9.98f,.3f,11.2f,.75f,.71f,.66f)
+                        drawOrientedMesh(wheelMesh,sx,top+1.11f,sz,heading,0f,90f,
+                            1.65f,1.55f,1.55f,.9f,.91f,.9f,texId=textures.tankTex)
+                    }
+                }
 
                 // Reflective Curve Chevron Signs (>>>) on outside of sharp mountain switchbacks!
                 if (abs(sample.curvatureRadPerM) > 0.0046f) {
@@ -1988,6 +2024,20 @@ class MasalikGLRenderer(
             metallic = 0.38f, roughness = 0.45f
         )
 
+        // Recessed grille surround, projector housings and lower air dam.
+        fun nose(a:Float,height:Float,depth:Float,w:Float,h:Float,thickness:Float,
+                 r:Float,g:Float,b:Float,metal:Float=.28f) {
+            drawOrientedMesh(roundedMesh,t.posX+rightX*a+fwdX*depth,baseY+height,t.posZ+rightZ*a+fwdZ*depth,
+                visualHeading,0f,0f,w,h,thickness,r,g,b,metallic=metal,roughness=.27f)
+        }
+        nose(0f,lowerH*.54f,len*.503f,wid*.548f,lowerH*.48f,.084f,.43f,.46f,.49f,.8f)
+        nose(0f,lowerH*.54f,len*.511f,wid*.51f,lowerH*.42f,.063f,.024f,.029f,.034f)
+        nose(0f,lowerH*.14f,len*.501f,wid*.92f,.143f,.133f,pr,pg,pb,paintMet)
+        nose(0f,.035f,len*.506f,wid*.59f,.106f,.141f,.047f,.053f,.059f)
+        for(side in intArrayOf(-1,1)) {
+            nose(side*wid*.356f,lowerH*.56f,len*.505f,.443f,.205f,.088f,.036f,.047f,.059f)
+            nose(side*wid*.356f,lowerH*.61f,len*.517f,.372f,.021f,.035f,.72f,.84f,.89f,.66f)
+        }
         // 3. Sculpted Front Chrome/Dark Grille & Hood Crease
         drawOrientedMesh(
             roundedMesh,
@@ -2015,9 +2065,9 @@ class MasalikGLRenderer(
                     wid*.13f,if(coupe).08f else .13f,.065f,.04f,.05f,.07f,roughness=.41f)
             }
             for (row in intArrayOf(-1,1)) {
-                drawOrientedMesh(roundedMesh,t.posX+fwdX*len*.51f,baseY+lowerH*(.49f+row*.13f),
-                    t.posZ+fwdZ*len*.51f,visualHeading,pitchDeg,rollDeg,
-                    wid*.55f,.023f,.035f,.41f,.46f,.5f,metallic=.85f,roughness=.21f)
+                drawOrientedMesh(roundedMesh,t.posX+fwdX*len*.519f,baseY+lowerH*(.54f+row*.118f),
+                    t.posZ+fwdZ*len*.519f,visualHeading,pitchDeg,rollDeg,
+                    wid*.50f,.023f,.035f,.41f,.46f,.5f,metallic=.85f,roughness=.21f)
             }
         }
         // Chrome Grille Horizontal Slats + Emblem Badge
@@ -2030,7 +2080,7 @@ class MasalikGLRenderer(
         )
         drawOrientedMesh(
             roundedMesh,
-            t.posX + fwdX * (len * 0.512f), baseY + lowerH * 0.50f, t.posZ + fwdZ * (len * 0.512f),
+            t.posX + fwdX * (len * 0.523f), baseY + lowerH * 0.53f, t.posZ + fwdZ * (len * 0.523f),
             visualHeading, pitchDeg, rollDeg,
             0.22f, 0.16f, 0.06f, 0.96f, 0.72f, 0.16f,
             metallic = 0.90f, roughness = 0.12f
@@ -2129,7 +2179,12 @@ class MasalikGLRenderer(
             )
         }
         if (custom.bullbarStyle != BullbarStyle.NONE) {
-            drawOrientedMesh(cubeMesh, t.posX + fwdX * (len * 0.53f), baseY + 0.32f, t.posZ + fwdZ * (len * 0.53f), visualHeading, pitchDeg, rollDeg, wid * 0.94f, 0.34f, 0.24f, 0.14f, 0.15f, 0.18f, metallic = 0.72f, roughness = 0.25f)
+            nose(0f,.075f,len*.533f,wid*.89f,.092f,.11f,.16f,.17f,.18f,.75f)
+            for (side in intArrayOf(-1,1)) {
+                nose(side*wid*.209f,.237f,len*.537f,.061f,.34f,.085f,.26f,.29f,.31f,.78f)
+                nose(side*wid*.339f,.186f,len*.534f,.19f,.064f,.08f,.61f,.58f,.48f,.69f)
+            }
+            nose(0f,.393f,len*.538f,wid*.447f,.048f,.065f,.28f,.32f,.36f,.79f)
         }
         if (custom.roofRackInstalled) {
             val roofY = baseY + lowerH + cabH + 0.04f
@@ -2263,11 +2318,11 @@ class MasalikGLRenderer(
         for (sx in intArrayOf(-1, 1)) {
             drawOrientedMesh(
                 cubeMesh,
-                t.posX + fwdX * (len * 0.505f) + rightX * (sx * wid * 0.36f),
-                baseY + lowerH * 0.54f,
-                t.posZ + fwdZ * (len * 0.505f) + rightZ * (sx * wid * 0.36f),
+                t.posX + fwdX * (len * 0.516f) + rightX * (sx * wid * 0.36f),
+                baseY + lowerH * 0.52f,
+                t.posZ + fwdZ * (len * 0.516f) + rightZ * (sx * wid * 0.36f),
                 visualHeading, pitchDeg, rollDeg,
-                0.42f, 0.16f, 0.09f, 0.96f, 0.98f, 1.0f,
+                0.348f, 0.083f, 0.044f, 0.96f, 0.98f, 1.0f,
                 emR = hlEm, emG = hlEm * 0.96f, emB = hlEm * 0.88f
             )
             val isBlinkerLit = blinkerOn && ((sx < 0 && t.leftIndicatorOn) || (sx > 0 && t.rightIndicatorOn))
@@ -2408,10 +2463,10 @@ class MasalikGLRenderer(
         val wheelX = seatX + forwardX * cabin.wheelZ
         val wheelZ = seatZ + forwardZ * cabin.wheelZ
         val wheelY = bodyY + cabin.wheelY
-        val grip = cabin.wheelSize * .439f
+        val grip = cabin.wheelSize * .465f
         val rotation = (-t.steeringWheelAngleDeg * PI.toFloat() / 180f).coerceIn(-1.1f, 1.1f)
         for (side in intArrayOf(-1, 1)) {
-            val offset = side * .74f
+            val offset = side * .42f
             val angle = rotation + offset
             val localX = side * grip * cos(angle)
             val localY = side * grip * sin(angle)

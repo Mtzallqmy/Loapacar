@@ -42,4 +42,15 @@ class AscentTest {
             assertTrue(world.trafficVehicles.count { it.distanceM>=Ascent.END-15f }<=1)
         }
     }
+    @Test fun placementUsesCutHillsideAndProtectsTheRoad() {
+        val a=RoadSplineNetwork.sampleAt(Ascent.START+2580f)
+        assertFalse(AscentLandscape.clearOfRoad(a.x,a.z))
+        assertTrue(AscentLandscape.heightAt(a.x,a.z)<a.y)
+        val mesh=AscentLandscape.terrain()
+        for(i in mesh.indices step 24*43) {
+            if(i+23>=mesh.size) break
+            fun average(offset:Int)=(mesh[i+offset]+mesh[i+8+offset]+mesh[i+16+offset])/3f
+            assertEquals(average(1),AscentLandscape.heightAt(average(0),average(2)),.006f)
+        }
+    }
 }

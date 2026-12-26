@@ -21,13 +21,35 @@ internal object AscentLandscape {
                 if(j !in 0 until H || i !in 0 until W) continue
                 val gap=hypot(x(i)-s.x,z(j)-s.z)
                 val k=i+j*W
-                map[k]=min(map[k],s.y-9f+max(0f,gap-38f)*.8f)
+                map[k]=min(map[k],s.y-6.9f+max(0f,gap-36f)*.86f)
             }
         }
         map
     }
+    private val elevation by lazy {
+        FloatArray(W*H){ min(bed[it],Ascent.ground(x(it%W),z(it/W))) }
+    }
+
+    // Match the two rendered triangles rather than the uncut bilinear DEM.
+    fun heightAt(east: Float, north: Float): Float {
+        val u=((east-x(0))/STEP).coerceIn(0f,W-1f)
+        val v=((north-z(0))/STEP).coerceIn(0f,H-1f)
+        val i=min(W-2,u.toInt())
+        val j=min(H-2,v.toInt())
+        val f=u-i
+        val g=v-j
+        val k=i+j*W
+        return if(f+g<=1f) elevation[k]*(1-f-g)+elevation[k+1]*f+elevation[k+W]*g
+        else elevation[k+W+1]*(f+g-1)+elevation[k+1]*(1-g)+elevation[k+W]*(1-f)
+    }
+
+    private val lots=mutableMapOf<Pair<Float,Float>,Boolean>()
+    fun clearOfRoad(x: Float,z: Float):Boolean = lots.getOrPut(x to z) {
+        RoadSplineNetwork.getAllSamples().none {
+            it.distanceM>=Ascent.START && (it.x-x)*(it.x-x)+(it.z-z)*(it.z-z)<16f*16f
+        }
+    }
     fun terrain():FloatArray {
-        val elevation=FloatArray(W*H){min(bed[it],Ascent.ground(x(it%W),z(it/W)))}
         val mesh=FloatArray((W-1)*(H-1)*48)
         var k=0
         fun v(i:Int,j:Int) {

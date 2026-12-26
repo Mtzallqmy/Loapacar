@@ -109,6 +109,10 @@ class MainActivity : ComponentActivity() {
                 intent.getStringExtra("masalik_test_city")?.let { id ->
                     com.masalik.yemen.game.RoadSplineNetwork.YEMEN_CITY_HUBS.firstOrNull { it.id == id }?.let { viewModel.fastTravelToCity(it) }
                 }
+                if (intent.getBooleanExtra("masalik_test_trial", false)) {
+                    viewModel.startMission(com.masalik.yemen.game.MountainCup.tracks.single { it.id == "cup_sabir_long" })
+                    return
+                }
                 val station = intent.getFloatExtra("masalik_test_ascent", -1f)
                 if (station in 30f..10400f) {
                     val town = com.masalik.yemen.game.RoadSplineNetwork.YEMEN_CITY_HUBS.first()
