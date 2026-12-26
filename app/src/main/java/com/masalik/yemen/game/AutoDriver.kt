@@ -29,7 +29,7 @@ internal class AutoDriver {
             car.autoShifter == AutomaticShifterState.D && car.forwardSpeedMs >= -3.5f &&
             abs(car.lateralOffsetM) < sample.widthM * .5f - .8f &&
             car.lateralOffsetM > .25f && abs(car.headingOffsetFromRoadRad) < .75f &&
-            car.distanceAlongRoadM < RoadSplineNetwork.TOTAL_ROAD_LENGTH_M - 29f
+            car.distanceAlongRoadM < Ascent.upper(car.distanceAlongRoadM) - 29f
     }
 
     fun step(car: VehiclePhysicsEngine, world: LivingWorldSimulation, style: AutoDriveStyle): AutoDriveCommand {
@@ -79,7 +79,7 @@ internal class AutoDriver {
             }
         }
 
-        limit(RoadSplineNetwork.TOTAL_ROAD_LENGTH_M - 28f - distance, 0f, AutoDriveStatus.ARRIVING)
+        limit(Ascent.upper(distance) - 28f - distance, 0f, AutoDriveStatus.ARRIVING)
         for (signal in world.trafficSignals) {
             val gap = signal.def.distanceM - distance
             if (gap in 0f..85f && (signal.phase != TrafficSignalPhase.GREEN || signal.pedestriansCrossing)) {
@@ -115,6 +115,7 @@ internal class AutoDriver {
     }
 
     private fun laneAt(distance: Float): Float {
+        if (distance >= Ascent.START) return 2.1f
         for (junction in RoadSplineNetwork.ROUNDABOUTS) {
             val weight = ((22f - abs(distance - junction.distanceM)) / 12f).coerceIn(0f, 1f)
             if (weight > 0f) return 2.65f + 2.1f * weight

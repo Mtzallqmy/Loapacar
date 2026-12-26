@@ -46,7 +46,7 @@ internal fun MountainCupCard(save: SaveGameSchema, start: (MissionDefinition) ->
             Text("الذهبية · ${track.targetTimeSec} ث", color = MasalikAmber, fontSize = 12.sp)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            listOf("صبر", "وادي ريحان", "سمارة").forEachIndexed { index, name ->
+            listOf("صبر", "ريحان", "سمارة", "الصعود").forEachIndexed { index, name ->
                 val active = selected == index
                 Box(Modifier.weight(1f).height(48.dp)
                     .background(if (active) MasalikSky else MasalikBorder, RoundedCornerShape(10.dp))
@@ -77,7 +77,7 @@ internal fun MountainCupCard(save: SaveGameSchema, start: (MissionDefinition) ->
             drawPath(line, Brush.verticalGradient(listOf(MasalikSky.copy(alpha = .38f), MasalikSky.copy(alpha = 0f))))
             for (i in 0..80 step 20) drawCircle(if (i == 0) MasalikEmerald else MasalikAmber, 3.dp.toPx(), point(i))
         }
-        if (selected == 0) {
+        if (selected == 0 || selected == 3) {
             Text("طريق صبر · © OpenStreetMap contributors · ODbL 1.0", color = MasalikIvory, fontSize = 10.sp)
             Text("openstreetmap.org/copyright · Mapzen Terrain", color = MasalikMuted, fontSize = 10.sp)
         }

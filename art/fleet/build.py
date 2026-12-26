@@ -18,9 +18,20 @@ def rings(p, count):
         offset = (abs(z) - p['arch_center']) / p['arch_radius']
         arch = math.sqrt(max(0, 1 - offset * offset)) * .63
         shoulder = p['shoulder']
-        section = [(0,crown),(.85*w,crown-.025),(w,crown-shoulder),(w*.995,-.49+arch),
-                   (w*.77,-.5+arch),(-w*.77,-.5+arch),(-w*.995,-.49+arch),
-                   (-w,crown-shoulder),(-.85*w,crown-.025)]
+        # Curved shoulder, inset door waist, sill and a raised wheel-arch lip.
+        # The bonnet pinch and crown are driven by each vehicle's station table.
+        bulge = min(1., arch * 2.5)
+        belt = crown - shoulder
+        sill = -.49 + arch
+        lip = .014 * bulge
+        side = [(.44*w,crown-.006),(.73*w,crown-.016),
+                (.83*w,crown-.032),(.94*w,crown-.041),
+                (.987*w,belt+.015), (w+lip,belt),
+                (.986*w+lip,belt*.82+sill*.18),
+                (.972*w+lip,belt*.36+sill*.64),
+                (.996*w+lip,belt*.12+sill*.88),
+                (.97*w+lip,sill),(.77*w,sill-.012)]
+        section = [(0,crown)] + side + [(-a,b) for a,b in reversed(side)]
         yield [(x, y, z) for x, y in section]
 
 def triangles(p, steps):
@@ -57,7 +68,7 @@ def main():
         for row in csv.DictReader(table):
             name = row.pop('id')
             params = {k:float(v) for k,v in row.items()}
-            for lod,steps in [('high',40),('low',14)]:
+            for lod,steps in [('high',64),('low',20)]:
                 faces = list(triangles(params,steps))
                 (OUT/f'{name}_{lod}.mesh').write_bytes(encode(faces))
                 if args.obj:

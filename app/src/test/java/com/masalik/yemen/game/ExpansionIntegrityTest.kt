@@ -22,9 +22,9 @@ class ExpansionIntegrityTest {
 
     @Test fun missionsHaveUniqueIdsAndValidRoutes() {
         val missions = MissionsCatalog.ALL_OFFLINE_MISSIONS
-        assertEquals(79, missions.size)
+        assertEquals(80, missions.size)
         assertEquals(76, missions.count { !MountainCup.includes(it) })
-        assertEquals(3, missions.count { MountainCup.includes(it) })
+        assertEquals(4, missions.count { MountainCup.includes(it) })
         assertEquals(missions.size, missions.map { it.id }.distinct().size)
         missions.forEach {
             assertTrue(it.startDistanceM >= 0f)

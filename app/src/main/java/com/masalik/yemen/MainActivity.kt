@@ -109,6 +109,12 @@ class MainActivity : ComponentActivity() {
                 intent.getStringExtra("masalik_test_city")?.let { id ->
                     com.masalik.yemen.game.RoadSplineNetwork.YEMEN_CITY_HUBS.firstOrNull { it.id == id }?.let { viewModel.fastTravelToCity(it) }
                 }
+                val station = intent.getFloatExtra("masalik_test_ascent", -1f)
+                if (station in 30f..10400f) {
+                    val town = com.masalik.yemen.game.RoadSplineNetwork.YEMEN_CITY_HUBS.first()
+                    viewModel.fastTravelToCity(town.copy(distanceM = com.masalik.yemen.game.Ascent.START + station))
+                    viewModel.inputHandbrake = true
+                }
                 intent.getStringExtra("masalik_test_weather")?.let { name ->
                     runCatching { com.masalik.yemen.game.WeatherPreset.valueOf(name) }.getOrNull()?.let { viewModel.setWeather(it) }
                 }

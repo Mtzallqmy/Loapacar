@@ -4,6 +4,7 @@ import android.graphics.Color
 import android.opengl.GLES30
 import android.opengl.GLSurfaceView
 import android.opengl.Matrix
+import com.masalik.yemen.game.Ascent
 import com.masalik.yemen.game.YemenJourneys
 import com.masalik.yemen.game.QuayHumps
 import com.masalik.yemen.game.AtmosphereSnapshot
@@ -94,6 +95,8 @@ class MasalikGLRenderer(
     private lateinit var marketMeshes: Map<JourneyScenery.Finish, GpuMesh>
     private lateinit var sabirMeshes: Map<JourneyScenery.Finish, GpuMesh>
     private var sceneFog = .0022f
+    private var ascentGround:GpuMesh? = null
+    private var ascentHouses:GpuMesh? = null
     private lateinit var taizRelief: GpuMesh
     private lateinit var taizBuildings: GpuMesh
     private lateinit var fortMeshes: Map<JourneyScenery.Finish, GpuMesh>
@@ -111,7 +114,7 @@ class MasalikGLRenderer(
     private lateinit var steerRingRound: GpuMesh
     private lateinit var steerRingFlat: GpuMesh
 
-    private data class RoadFinish(val surface: SurfaceType, val boulevard: Boolean)
+    private data class RoadFinish(val surface: SurfaceType, val boulevard: Boolean, val mountain: Boolean)
     private val roadMeshes = mutableMapOf<RoadFinish, DynamicMesh>()
     private lateinit var shoulderMesh: DynamicMesh
     private lateinit var sidewalkDynamicMesh: DynamicMesh
@@ -152,6 +155,8 @@ class MasalikGLRenderer(
         cabinDisplays = CabinDisplays()
         lastCabinMirrorSeconds = -1f
         mirrorGlass = GpuMesh(CabinGeometry.panel(.299f, .095f, mirror = true))
+        ascentGround=null
+        ascentHouses=null
         cabinShells.clear()
         windshields.clear()
         instrumentPanels.clear()
@@ -278,7 +283,7 @@ class MasalikGLRenderer(
             snap.cameraMode == CameraMode.COCKPIT || (snap.isReplayMode && snap.replayCameraAngle == ReplayCameraAngle.COCKPIT) -> snap.controls.cockpitFov + speedFovBoost * .45f * snap.controls.cameraMotion
             else -> 58f + speedFovBoost
         }
-        Matrix.perspectiveM(projMatrix, 0, fov, aspectRatio, 0.16f, if (centerDist < 2700f) 1850f else 440f)
+        Matrix.perspectiveM(projMatrix, 0, fov, aspectRatio, 0.16f, if (centerDist < 2700f || centerDist >= Ascent.START) 1850f else 440f)
         updateCameraMatrix(snap, dt)
         Matrix.multiplyMM(vpMatrix, 0, projMatrix, 0, viewMatrix, 0)
 
@@ -413,6 +418,9 @@ class MasalikGLRenderer(
         val rightX = cos(t.headingRad)
         val rightZ = -sin(t.headingRad)
         val steerApexLook = t.steeringInputNorm * 2.1f
+        val aheadSample = RoadSplineNetwork.sampleAt(t.distanceAlongRoadM+12f)
+        val localSample = RoadSplineNetwork.sampleAt(t.distanceAlongRoadM)
+        val roadRise = (aheadSample.y-localSample.y)/12f * cos(t.headingRad-localSample.headingRad)
 
         var eyeX: Float
         var eyeY: Float
@@ -494,7 +502,7 @@ class MasalikGLRenderer(
                     }
                     eyeX = smoothCamX; eyeY = smoothCamY; eyeZ = smoothCamZ
                     targetX = t.posX + fwdX * 16f + rightX * steerApexLook
-                    targetY = t.posY + 1.25f
+                    targetY = t.posY + 1.25f + roadRise*13f
                     targetZ = t.posZ + fwdZ * 16f + rightZ * steerApexLook
                     // Subtle dynamic cornering camera horizon tilt
                     val bankTilt = (t.rollDeg * 0.0045f).coerceIn(-0.045f, 0.045f)
@@ -516,7 +524,7 @@ class MasalikGLRenderer(
                     eyeY = t.posY + 4.1f
                     eyeZ = t.posZ - fwdZ * 10.6f
                     targetX = t.posX + fwdX * 20f + rightX * steerApexLook
-                    targetY = t.posY + 1.35f
+                    targetY = t.posY + 1.35f + roadRise*17f
                     targetZ = t.posZ + fwdZ * 20f + rightZ * steerApexLook
                     camInitialized = false
                 }
@@ -530,7 +538,7 @@ class MasalikGLRenderer(
                         t.suspensionBounceM * .72f * snap.controls.cameraMotion
                     eyeZ = t.posZ + fwdZ * fore + rightZ * (driver * cabin.driverX)
                     targetX = eyeX + fwdX * 28f + rightX * steerApexLook
-                    targetY = eyeY - 2.70f + t.pitchDeg * .084f
+                    targetY = eyeY - 2.35f + roadRise*25f + t.pitchDeg * .025f
                     targetZ = eyeZ + fwdZ * 28f + rightZ * steerApexLook
                     val cockpitRoll = (t.rollDeg * 0.0085f * snap.controls.cameraMotion).coerceIn(-0.075f, 0.075f)
                     upX = rightX * cockpitRoll; upZ = rightZ * cockpitRoll
@@ -542,7 +550,7 @@ class MasalikGLRenderer(
                     eyeY = t.posY + 1.42f + t.suspensionBounceM * 0.85f
                     eyeZ = t.posZ + fwdZ * 0.62f
                     targetX = eyeX + fwdX * 26f + rightX * (steerApexLook * 1.1f)
-                    targetY = eyeY - 0.62f + t.pitchDeg * 0.035f
+                    targetY = eyeY - 0.62f + roadRise*21f + t.pitchDeg * 0.035f
                     targetZ = eyeZ + fwdZ * 26f + rightZ * (steerApexLook * 1.1f)
                     val hoodRoll = (t.rollDeg * 0.006f).coerceIn(-0.055f, 0.055f)
                     upX = rightX * hoodRoll; upZ = rightZ * hoodRoll
@@ -633,8 +641,8 @@ class MasalikGLRenderer(
     }
 
     private fun buildCorridor(centerDistM: Float): Corridor {
-        val startM = kotlin.math.floor((centerDistM - 340f).coerceAtLeast(0f) / 5f) * 5f
-        val endM = (centerDistM + 340f).coerceAtMost(RoadSplineNetwork.TOTAL_ROAD_LENGTH_M)
+        val startM = kotlin.math.floor((centerDistM - 340f).coerceAtLeast(Ascent.lower(centerDistM)) / 5f) * 5f
+        val endM = (centerDistM + 340f).coerceAtMost(Ascent.upper(centerDistM))
         val step = 5f
         val samples = mutableListOf<RoadSample>()
         var d = startM
@@ -664,7 +672,7 @@ class MasalikGLRenderer(
         for (i in 0 until samples.lastIndex) {
             val s0 = samples[i]
             val s1 = samples[i + 1]
-            val finish = RoadFinish(s0.surface, s0.isModernBoulevard && s0.surface == SurfaceType.ASPHALT)
+            val finish = RoadFinish(s0.surface, s0.isModernBoulevard && s0.surface == SurfaceType.ASPHALT,s0.distanceM >= Ascent.START)
             val roadVerts = roads.getOrPut(finish) { ArrayList() }
             val shoulder = if (s0.isUrbanStreet) sidewalkVerts else shoulderVerts
             val hw0 = s0.widthM * 0.5f
@@ -682,7 +690,7 @@ class MasalikGLRenderer(
 
             val swLift0 = if (s0.isUrbanStreet) 0.19f else 0.02f
             val swLift1 = if (s1.isUrbanStreet) 0.19f else 0.02f
-            val swW = 3.6f
+            val swW = if (finish.mountain) .78f else 3.6f
             for (side in intArrayOf(-1, 1)) {
                 val in0 = side * hw0
                 val out0 = side * (hw0 + swW)
@@ -696,20 +704,20 @@ class MasalikGLRenderer(
                 pushTri(shoulder, p0x, s0.y + swLift0, p0z, 0f, v0, p2x, s1.y + swLift1, p2z, 1f, v1, p3x, s1.y + swLift1, p3z, 0f, v1, 0f, 1f, 0f)
             }
 
-            val offsets = floatArrayOf(hw0 + swW, hw0 + 18f, hw0 + 46f, hw0 + 88f)
+            val offsets = if (finish.mountain) floatArrayOf(hw0+swW, hw0+1.1f, hw0+2.4f) else floatArrayOf(hw0 + swW, hw0 + 18f, hw0 + 46f, hw0 + 88f)
             for (side in intArrayOf(-1, 1)) {
                 for (band in 0 until offsets.lastIndex) {
                     val latA = side * offsets[band]
-                    val latB = side * offsets[band + 1]
+                    val latB = side * (offsets[band + 1] + if (finish.mountain) hw1-hw0 else 0f)
                     val ax0 = s0.x + s0.rightX * latA; val az0 = s0.z + s0.rightZ * latA
-                    val bx0 = s0.x + s0.rightX * latB; val bz0 = s0.z + s0.rightZ * latB
-                    val ax1 = s1.x + s1.rightX * latA; val az1 = s1.z + s1.rightZ * latA
-                    val bx1 = s1.x + s1.rightX * latB; val bz1 = s1.z + s1.rightZ * latB
+                    val bx0 = s0.x + s0.rightX * (side*offsets[band+1]); val bz0 = s0.z + s0.rightZ * (side*offsets[band+1])
+                    val ax1 = s1.x + s1.rightX * (latA + if (finish.mountain) side*(hw1-hw0) else 0f); val az1 = s1.z + s1.rightZ * (latA + if (finish.mountain) side*(hw1-hw0) else 0f)
+                    val bx1 = s1.x + s1.rightX * (latB); val bz1 = s1.z + s1.rightZ * (latB)
 
-                    val ay0 = RoadSplineNetwork.terrainHeightAt(ax0, az0, s0, latA)
-                    val by0 = RoadSplineNetwork.terrainHeightAt(bx0, bz0, s0, latB)
-                    val ay1 = RoadSplineNetwork.terrainHeightAt(ax1, az1, s1, latA)
-                    val by1 = RoadSplineNetwork.terrainHeightAt(bx1, bz1, s1, latB)
+                    val ay0 = if (finish.mountain) s0.y - when (band) {0 -> 0f;1 -> 1.1f;else -> 67f} else RoadSplineNetwork.terrainHeightAt(ax0, az0, s0, latA)
+                    val by0 = if (finish.mountain) s0.y - when (band+1) {0 -> 0f;1 -> 1.1f;else -> 67f} else RoadSplineNetwork.terrainHeightAt(bx0, bz0, s0, latB)
+                    val ay1 = if (finish.mountain) s1.y - when (band) {0 -> 0f;1 -> 1.1f;else -> 67f} else RoadSplineNetwork.terrainHeightAt(ax1, az1, s1, latA)
+                    val by1 = if (finish.mountain) s1.y - when (band+1) {0 -> 0f;1 -> 1.1f;else -> 67f} else RoadSplineNetwork.terrainHeightAt(bx1, bz1, s1, latB)
 
                     fun terrainTri(ax: Float, ay: Float, az: Float, bx: Float, by: Float, bz: Float,
                                    cx: Float, cy: Float, cz: Float) {
@@ -743,6 +751,7 @@ class MasalikGLRenderer(
             if (mesh.vertexCount == 0) continue
             val paved = finish.surface == SurfaceType.ASPHALT
             val tex = when {
+                finish.mountain -> textures.mountainRoadTex
                 finish.boulevard -> textures.modernBoulevardTex
                 paved -> textures.roadAsphaltTex
                 else -> textures.naturalRoads.getValue(finish.surface)
@@ -807,7 +816,8 @@ class MasalikGLRenderer(
         var dInt = minD
         while (dInt <= maxD) {
             val d = dInt.toFloat()
-            if (d >= RoadSplineNetwork.TOTAL_ROAD_LENGTH_M - 20f) break
+            if (d >= Ascent.upper(centerDistM) - 20f) break
+            if (d < Ascent.lower(centerDistM)) { dInt+=22;continue }
             val sample = RoadSplineNetwork.sampleAt(d)
             if (snap.isLobbyOrGarage && abs(d - centerDistM) < 45f) { dInt += 22; continue }
             val hash = ((dInt * 2654435761L) ushr 16).toInt() and 0x7FFFFFFF
@@ -846,7 +856,21 @@ class MasalikGLRenderer(
                         isModern && (bHash % 7 == 0) -> textures.modernTowerTex
                         sample.regionId == RegionId.SANAA_HIGHLANDS -> textures.sanaaFacadeTex
                         sample.regionId == RegionId.SHIBAM_HADRAMOUT -> textures.shibamMudTex
-                        else -> if (bHash % 3 == 0) textures.sanaaFacadeTex else textures.taizStoneTex
+                        else -> if (sample.regionId!=RegionId.TAIZ_HIGHLANDS && bHash % 3 == 0) textures.sanaaFacadeTex else textures.taizStoneTex
+                    }
+                    if (sample.regionId==RegionId.TAIZ_HIGHLANDS && abs(d-centerDistM)<150f) {
+                        val top=sample.y+buildingH
+                        drawOrientedBox(bx,top+.1f,bz,sample.headingRad,buildingW+.35f,.23f,buildingD+.35f,.53f,.51f,.48f)
+                        val roofX=bx-sample.rightX*side*buildingW*.28f
+                        val roofZ=bz-sample.rightZ*side*buildingW*.28f
+                        for (i in 0..(bHash%2)) {
+                            val px=roofX+sin(sample.headingRad)*i*1.9f
+                            val pz=roofZ+cos(sample.headingRad)*i*1.9f
+                            drawOrientedMesh(wheelMesh,px,top+1f,pz,sample.headingRad,0f,90f,
+                                1.6f,1.38f,1.38f,.94f,.94f,.91f,texId=textures.tankTex)
+                            drawOrientedMesh(roundedMesh,px,top+1.8f,pz,sample.headingRad,0f,0f,
+                                .51f,.09f,.51f,.27f,.28f,.25f)
+                        }
                     }
                     val isGlassTower = facadeTex == textures.modernTowerTex || facadeTex == textures.adenCoastalTowerTex
                     val winGlow = nightGlow * (if (isGlassTower) 0.42f else if (isMosqueLandmark) 0.38f else 0.28f)
@@ -1059,7 +1083,7 @@ class MasalikGLRenderer(
                 val lat = side * (sample.widthM * 0.5f + 5.5f + (hash % 7))
                 val tx = sample.x + sample.rightX * lat
                 val tz = sample.z + sample.rightZ * lat
-                val ty = RoadSplineNetwork.terrainHeightAt(tx, tz, sample, lat)
+                val ty = if (d >= Ascent.START) Ascent.ground(tx,tz) else RoadSplineNetwork.terrainHeightAt(tx, tz, sample, lat)
 
                 val tree = when (sample.regionId) {
                     RegionId.MASALIK_DESERT, RegionId.SHIBAM_HADRAMOUT,
@@ -1085,8 +1109,26 @@ class MasalikGLRenderer(
                     )
                 }
 
+                // Low parapets on the valley side. Each section follows the centreline slope.
+                if (d >= Ascent.START) {
+                    for (part in 0..4) {
+                        val dist=d+part*4.4f
+                        val a=RoadSplineNetwork.sampleAt(dist)
+                        val b=RoadSplineNetwork.sampleAt(dist+4.4f)
+                        val side=if (Ascent.ground(a.x+a.rightX*14f,a.z+a.rightZ*14f) <
+                            Ascent.ground(a.x-a.rightX*14f,a.z-a.rightZ*14f)) 1f else -1f
+                        val u=side*(a.widthM*.5f+.47f)
+                        val v=side*(b.widthM*.5f+.47f)
+                        val ax=a.x+a.rightX*u; val az=a.z+a.rightZ*u
+                        val bx=b.x+b.rightX*v; val bz=b.z+b.rightZ*v
+                        val span=kotlin.math.hypot(bx-ax,bz-az)
+                        if (span>.25f) drawOrientedMesh(cubeMesh,(ax+bx)*.5f,(a.y+b.y)*.5f+.31f,(az+bz)*.5f,
+                            kotlin.math.atan2(bx-ax,bz-az),-kotlin.math.atan2(b.y-a.y,span)*57.29578f,0f,
+                            .33f,.72f,kotlin.math.hypot(span,b.y-a.y)-.08f,.69f,.65f,.57f,roughness=.91f)
+                    }
+                }
                 // Steel guardrail posts with amber night reflectors
-                for (gSide in intArrayOf(-1, 1)) {
+                if (d<Ascent.START) for (gSide in intArrayOf(-1, 1)) {
                     val gLat = gSide * (sample.widthM * 0.5f + 0.60f)
                     drawOrientedBox(
                         sample.x + sample.rightX * gLat, sample.y + 0.46f, sample.z + sample.rightZ * gLat,
@@ -1225,11 +1267,18 @@ class MasalikGLRenderer(
             val s = RoadSplineNetwork.sampleAt(YemenJourneys.SABIR_LOOKOUT_M)
             model(sabirMeshes, s, s.widthM * .5f + 1.9f, s.y)
         }
-        if (center < 2680f) {
+        if (center < 2680f || center >= Ascent.START) {
             // Render the distant relief separately so local rain and fog stay dense.
             val density = sceneFog
             GLES30.glUniform1f(shaders.uFogDensity, if (density < .003f) .00089f else density)
-            drawOrientedMesh(taizRelief,0f,0f,0f,0f,0f,0f,1f,1f,1f,.62f,.56f,.4f,
+            val ascent=center>=Ascent.START
+            if (ascent && ascentGround==null) {
+                ascentGround=GpuMesh(AscentLandscape.terrain())
+                ascentHouses=GpuMesh(AscentLandscape.houses())
+            }
+            if (ascent) drawOrientedMesh(requireNotNull(ascentHouses),0f,0f,0f,0f,0f,0f,1f,1f,1f,.83f,.80f,.77f,
+                texId=textures.taizStoneTex,roughness=.92f)
+            drawOrientedMesh(if (ascent) requireNotNull(ascentGround) else taizRelief,0f,0f,0f,0f,0f,0f,1f,1f,1f,.62f,.56f,.4f,
                 texId=textures.naturalRoads.getValue(SurfaceType.ROCK),roughness=.94f)
             drawOrientedMesh(taizBuildings,0f,0f,0f,0f,0f,0f,1f,1f,1f,.96f,.91f,.82f,
                 texId=textures.taizStoneTex,roughness=.85f)
@@ -1516,6 +1565,14 @@ class MasalikGLRenderer(
         }
     }
 
+    private fun fleetShell(vehicleId:VehicleId, lowDetail:Boolean):GpuMesh = bodies.getOrPut(vehicleId to lowDetail) {
+            val lod = if (lowDetail) "low" else "high"
+            val bytes = assets.open("fleet/${vehicleId.name.lowercase()}_${lod}.mesh").use { it.readBytes() }
+            val floats = FloatArray(bytes.size / 4)
+            ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer().get(floats)
+            GpuMesh(floats)
+        }
+
     private fun drawTrafficVehicleBody(
         x: Float, y: Float, z: Float, heading: Float,
         type: TrafficVehicleType,
@@ -1562,10 +1619,20 @@ class MasalikGLRenderer(
             else -> 0.18f
         }
 
+        val close = kotlin.math.abs(x-currentCamX)+kotlin.math.abs(z-currentCamZ)<56f
+        val shell = when(type) {
+            TrafficVehicleType.PICKUP -> VehicleId.SAQR
+            TrafficVehicleType.SPORTS_COUPE -> VehicleId.BARQ
+            TrafficVehicleType.MINIBUS, TrafficVehicleType.AMBULANCE -> VehicleId.HAFILAT
+            TrafficVehicleType.TRUCK -> VehicleId.JABAL
+            TrafficVehicleType.SUV_LUXURY -> VehicleId.RAHHAL
+            TrafficVehicleType.HATCHBACK -> VehicleId.SAHIL
+            else -> VehicleId.MADINA
+        }
         // Sculpted metallic lower chassis with real dynamic suspension pitch & cornering body roll!
         val lowerY = y + wheelRad * 0.92f + bodyH * 0.5f
         drawOrientedMesh(
-            roundedMesh,
+            if (close) fleetShell(shell,true) else roundedMesh,
             x, lowerY, z, heading, pitchDeg, rollDeg,
             wid, bodyH, len, r, g, b, metallic = paintMet, roughness = paintRough
         )
@@ -1598,26 +1665,34 @@ class MasalikGLRenderer(
             TrafficVehicleType.TRUCK -> 1.82f
             else -> len * 0.56f
         }
-        // Aerodynamic sloped cabin glasshouse
-        drawOrientedMesh(
-            if (type in listOf(TrafficVehicleType.TRUCK, TrafficVehicleType.PICKUP, TrafficVehicleType.MINIBUS, TrafficVehicleType.AMBULANCE, TrafficVehicleType.SUV_LUXURY)) utilityCabinMesh else cabinMesh,
-            x + fwdX * cabZOff, y + wheelRad * 0.92f + bodyH + cabH * 0.44f, z + fwdZ * cabZOff,
-            heading, pitchDeg, rollDeg, wid * 0.90f, cabH, cabLen,
-            0.07f, 0.13f, 0.21f, metallic = 0.90f, roughness = 0.07f
-        )
-        // Painted or contrasting gloss-black roof cap
         val roofY = y + wheelRad * 0.92f + bodyH + cabH * 0.90f
-        val darkRoof = type == TrafficVehicleType.SPORTS_COUPE || type == TrafficVehicleType.HATCHBACK
-        val whiteRoof = type == TrafficVehicleType.MINIBUS || type == TrafficVehicleType.AMBULANCE
-        drawOrientedMesh(
-            cubeMesh,
-            x + fwdX * (cabZOff - 0.06f), roofY, z + fwdZ * (cabZOff - 0.06f),
-            heading, pitchDeg, rollDeg, wid * 0.72f, 0.09f, cabLen * 0.64f,
-            if (whiteRoof) 0.96f else if (darkRoof) 0.09f else r,
-            if (whiteRoof) 0.96f else if (darkRoof) 0.10f else g,
-            if (whiteRoof) 0.98f else if (darkRoof) 0.13f else b,
-            metallic = paintMet, roughness = paintRough
-        )
+        if (close) {
+            val profile = when(type) {
+                TrafficVehicleType.PICKUP -> Coachwork.Profile.PICKUP
+                TrafficVehicleType.SPORTS_COUPE -> Coachwork.Profile.COUPE
+                TrafficVehicleType.SUV_LUXURY,TrafficVehicleType.HATCHBACK -> Coachwork.Profile.WAGON
+                TrafficVehicleType.AMBULANCE,TrafficVehicleType.MINIBUS,TrafficVehicleType.TRUCK -> Coachwork.Profile.COMMERCIAL
+                else -> Coachwork.Profile.SALOON
+            }
+            val parts=canopies.getOrPut(profile){Coachwork.build(profile).mapValues { GpuMesh(it.value) }}
+            for ((m,mesh) in parts) {
+                val coat=m==Coachwork.Material.PAINT
+                val glass=m==Coachwork.Material.GLAZING
+                val tint=if (glass) .81f else if (m==Coachwork.Material.BRIGHTWORK) .62f else .05f
+                drawOrientedMesh(mesh,x+fwdX*cabZOff,lowerY+bodyH*.5f+cabH*.44f,z+fwdZ*cabZOff,
+                    heading,pitchDeg,rollDeg,wid*.93f,cabH,cabLen,
+                    if(coat)r else tint,if(coat)g else tint,if(coat)b else tint,
+                    texId=if(glass) textures.autoGlassTex else textures.whiteTex,
+                    metallic=if(glass).51f else paintMet,roughness=if(glass).14f else paintRough)
+            }
+            drawOrientedBox(x-fwdX*len*.506f,lowerY-.04f,z-fwdZ*len*.506f,heading,
+                .44f,.13f,.04f,1f,1f,1f,texId=textures.rearPlateTex)
+        } else {
+            drawOrientedMesh(utilityCabinMesh,x+fwdX*cabZOff,lowerY+bodyH*.5f+cabH*.44f,
+                z+fwdZ*cabZOff,heading,pitchDeg,rollDeg,wid*.90f,cabH,cabLen,
+                .16f,.23f,.29f,metallic=.54f,roughness=.19f)
+            drawOrientedBox(x+fwdX*cabZOff,roofY,z+fwdZ*cabZOff,heading,wid*.73f,.09f,cabLen*.65f,r,g,b)
+        }
 
         // Body-colored pillars divide the glasshouse; handles and mirror housings provide scale.
         for (side in intArrayOf(-1, 1)) {
@@ -1873,14 +1948,7 @@ class MasalikGLRenderer(
         val isTruck = vehicleId == VehicleId.JABAL
         val isBus = vehicleId in listOf(VehicleId.HAFILAT, VehicleId.QAFILA)
         val lowDetail = frameQuality == com.masalik.yemen.game.GraphicsQuality.LOW
-        val bodyMesh = bodies.getOrPut(vehicleId to lowDetail) {
-            val lod = if (lowDetail) "low" else "high"
-            val bytes = assets.open("fleet/${vehicleId.name.lowercase()}_${lod}.mesh").use { it.readBytes() }
-            val floats = FloatArray(bytes.size / 4)
-            ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer().get(floats)
-            GpuMesh(floats)
-        }
-
+        val bodyMesh = fleetShell(vehicleId,lowDetail)
         drawOrientedMesh(
             bodyMesh,
             t.posX, baseY + lowerH * 0.52f, t.posZ,
@@ -2125,6 +2193,34 @@ class MasalikGLRenderer(
             drawOrientedMesh(mesh,t.posX+rightX*x-fwdX*d,baseY+height,t.posZ+rightZ*x-fwdZ*d,
                 visualHeading,pitchDeg,rollDeg,w,h,depth,r,g,b,texId=tex,emR=glow,roughness=.36f)
         }
+        // Class-specific trailing edges, high brake lamp and recessed tailgate handle.
+        if (!lowDetail) {
+            val wagon=profile==Coachwork.Profile.WAGON
+            val deck=profile==Coachwork.Profile.SALOON || profile==Coachwork.Profile.COUPE
+            if (wagon || isBus) {
+                val zRear=cabLen*.415f-cabOffset
+                rear(roundedMesh,0f,lowerH+cabH*.97f,zRear,wid*.76f,.069f,.21f,pr,pg,pb)
+                rear(roundedMesh,0f,lowerH+cabH*.94f,zRear+.112f,wid*.41f,.037f,.026f,.83f,.019f,.01f,glow=blEm)
+                rear(roundedMesh,-.10f,lowerH+cabH*.24f,cabLen*.485f-cabOffset,
+                    wid*.36f,.028f,.054f,.036f,.039f,.044f)
+                for (side in intArrayOf(-1,1)) {
+                    drawOrientedMesh(roundedMesh,t.posX+rightX*side*wid*.31f+fwdX*cabOffset,
+                        baseY+lowerH+cabH+ .048f,t.posZ+rightZ*side*wid*.31f+fwdZ*cabOffset,
+                        visualHeading,pitchDeg,rollDeg,.058f,.072f,cabLen*.62f,.24f,.28f,.32f,metallic=.65f)
+                }
+            }
+            if (deck) {
+                rear(roundedMesh,0f,lowerH*.81f,len*.477f,wid*.76f,.054f,.17f,pr,pg,pb)
+                rear(roundedMesh,0f,lowerH*.69f,len*.505f,wid*.64f,.025f,.035f,.52f,.56f,.6f)
+            }
+            if (isPickup) {
+                rear(roundedMesh,0f,lowerH*.59f,len*.502f,wid*.59f,.16f,.025f,pr*.78f,pg*.78f,pb*.78f)
+                rear(roundedMesh,0f,lowerH*.81f,len*.505f,.255f,.055f,.052f,.09f,.10f,.12f)
+            }
+            for (side in intArrayOf(-1,1)) {
+                rear(roundedMesh,side*wid*.326f,lowerH*.21f,len*.515f,.14f,.044f,.024f,.59f,.032f,.015f)
+            }
+        }
         val pickupTail = isPickup && custom.pickupAccessory == PickupAccessoryType.NONE
         if (pickupTail) {
             rear(roundedMesh,0f,lowerH+.085f,len*.466f,wid*.83f,.26f,.105f,pr,pg,pb)
@@ -2134,7 +2230,7 @@ class MasalikGLRenderer(
         val plateX = if (profile==Coachwork.Profile.WAGON) -wid*.31f else 0f
         val plateY = if (profile==Coachwork.Profile.WAGON) lowerH*.30f else lowerH*.43f
         rear(roundedMesh,plateX,plateY,len*.507f,.47f,.148f,.052f,.10f,.105f,.11f)
-        rear(cubeMesh,plateX,plateY,len*.515f,.422f,.115f,.023f,1f,1f,1f,textures.rearPlateTex)
+        rear(cubeMesh,plateX,plateY,len*.515f,.422f,.115f,.023f,1f,1f,1f,textures.plate(custom.licensePlateCode))
         if (profile==Coachwork.Profile.COUPE) {
             rear(roundedMesh,0f,lowerH*.66f,len*.503f,wid*.81f,.032f,.042f,.58f,.025f,.02f,glow=blEm*.42f)
         }

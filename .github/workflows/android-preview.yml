@@ -1,7 +1,7 @@
 name: Android preview
 on:
   push:
-    paths: ["app/**", "gradle/**", "*.kts", "gradle.properties", ".github/workflows/android-preview.yml"]
+    paths: ["app/**", "art/fleet/**", "scripts/smoke-journeys.py", "gradle/**", "*.kts", "gradle.properties", ".github/workflows/android-preview.yml"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -25,6 +25,8 @@ jobs:
         run: |
           keytool -genkeypair -keystore "$RUNNER_TEMP/mycar-ci.p12" -storetype PKCS12 -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 7 -dname "CN=Ephemeral CI Preview"
           echo "MASALIK_KEYSTORE=$RUNNER_TEMP/mycar-ci.p12" >> "$GITHUB_ENV"
+      - name: Generate player and traffic shells
+        run: python3 art/fleet/build.py
       - name: Exercise physics, verify Android assets and assemble
         run: ./gradlew :app:testDebugUnitTest :app:assembleJourneys :app:lintJourneys
       - name: Verify packaged native code and certificate
@@ -36,7 +38,7 @@ jobs:
           sha256sum "$apk" > app/build/outputs/apk/journeys/SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
-          name: MyCar-3.4-Cockpit-Android8Plus-ARM64
+          name: MyCar-3.6-Ascent-Android8Plus-ARM64
           path: |
             app/build/outputs/apk/journeys/*.apk
             app/build/outputs/apk/journeys/SHA256SUMS

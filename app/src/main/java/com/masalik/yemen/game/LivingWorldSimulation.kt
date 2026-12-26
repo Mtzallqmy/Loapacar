@@ -471,13 +471,18 @@ class LivingWorldSimulation {
         for (car in trafficVehicles) {
             val previousLaneOffset = car.laneOffsetM
             // Respawn far-away cars ahead/behind the player to keep every city street bustling
+            if (Ascent.lower(car.distanceM) != Ascent.lower(playerDistanceM)) {
+                val ahead = if (playerDistanceM + 360f <= Ascent.upper(playerDistanceM)) 1 else -1
+                car.distanceM = playerDistanceM + ahead*(32f+car.id*9f)
+                car.incidentSeconds = 0f
+            }
             val deltaToPlayer = car.distanceM - playerDistanceM
             if (deltaToPlayer > 380f) {
                 car.distanceM = (playerDistanceM - 240f - (car.id % 5) * 18f)
-                    .coerceIn(20f, RoadSplineNetwork.TOTAL_ROAD_LENGTH_M - 25f)
+                    .coerceIn(Ascent.lower(playerDistanceM)+20f, Ascent.upper(playerDistanceM)-25f)
             } else if (deltaToPlayer < -290f) {
                 car.distanceM = (playerDistanceM + 260f + (car.id % 5) * 20f)
-                    .coerceIn(20f, RoadSplineNetwork.TOTAL_ROAD_LENGTH_M - 25f)
+                    .coerceIn(Ascent.lower(playerDistanceM)+20f, Ascent.upper(playerDistanceM)-25f)
             }
 
             if (car.type == TrafficVehicleType.POLICE || car.type == TrafficVehicleType.AMBULANCE) {
@@ -524,6 +529,11 @@ class LivingWorldSimulation {
                     abs(laneDelta) > 0.25f -> if (laneDelta * car.direction > 0f) 1 else -1
                     else -> 0
                 }
+            }
+            if (playerDistanceM >= Ascent.START) {
+                car.targetLaneOffsetM=car.direction*2.1f
+                car.turnSignalDir=0
+                targetSpeed=minOf(targetSpeed, 14f)
             }
             // A target lane must be clear ahead AND behind before merging.
             val unsafeMerge = trafficVehicles.any { other ->
@@ -598,7 +608,7 @@ class LivingWorldSimulation {
             car.headlightsOn = isEmergency || nightFactor > 0.32f || sample.hasTunnel || visibilityFactor < 0.85f
 
             car.distanceM = (car.distanceM + car.direction * car.speedMs * dt)
-                .coerceIn(15f, RoadSplineNetwork.TOTAL_ROAD_LENGTH_M - 15f)
+                .coerceIn(Ascent.lower(playerDistanceM)+15f, Ascent.upper(playerDistanceM)-15f)
             car.wheelSpinRad = (car.wheelSpinRad + (car.speedMs / 0.38f) * dt) % (2f * PI.toFloat())
 
             val updatedSample = RoadSplineNetwork.sampleAt(car.distanceM)

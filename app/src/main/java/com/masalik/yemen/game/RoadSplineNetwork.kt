@@ -10,7 +10,7 @@ import kotlin.math.sqrt
 
 object RoadSplineNetwork {
 
-    const val TOTAL_ROAD_LENGTH_M: Float = 22000f
+    const val TOTAL_ROAD_LENGTH_M: Float = Ascent.END
     private const val SAMPLE_STEP_M: Float = 5f
 
     val REGIONS: List<RegionMeta> = listOf(
@@ -22,7 +22,8 @@ object RoadSplineNetwork {
         RegionMeta(RegionId.MASALIK_DESERT, "صحراء مأرب التاريخية", 16200f, 18000f, 1120f, SurfaceType.SAND),
         RegionMeta(RegionId.SHIBAM_HADRAMOUT, "شبام حضرموت — ناطحات الطين", 18000f, 19600f, 720f, SurfaceType.DIRT),
         RegionMeta(RegionId.TIHAMA_PLAINS, "سهول تهامة وزبيد", 19600f, 20800f, 160f, SurfaceType.SAND),
-        RegionMeta(RegionId.COASTAL_ROAD, "طريق عدن والمخا الساحلي", 20800f, 22000f, 22f, SurfaceType.ASPHALT)
+        RegionMeta(RegionId.COASTAL_ROAD, "طريق عدن والمخا الساحلي", 20800f, 22000f, 22f, SurfaceType.ASPHALT),
+        RegionMeta(RegionId.TAIZ_HIGHLANDS,"صعود جبل صبر · تعز", Ascent.CITY_END, Ascent.END, 1300f, SurfaceType.ASPHALT)
     )
 
     private val ORIGINAL_CITY_HUBS: List<YemenCityHub> = listOf(
@@ -275,6 +276,10 @@ object RoadSplineNetwork {
 
         val distOut = (absLat - roadHalf).coerceAtLeast(0f)
         val blend = (distOut / 14f).coerceIn(0f, 1f)
+        if (roadSample.distanceM >= Ascent.START) {
+            val y=Ascent.ground(worldX,worldZ)
+            return roadSample.y + (y-roadSample.y).coerceIn(-distOut*.75f,distOut*.75f)*blend
+        }
         if (roadSample.distanceM <= TaizSector.END) {
             val weight = ((distOut-3f)/42f).coerceIn(0f,1f) * ((TaizSector.END-roadSample.distanceM)/90f).coerceIn(0f,1f)
             return roadSample.y + (TaizSector.ground(worldX,worldZ)-roadSample.y)*weight
@@ -401,14 +406,15 @@ object RoadSplineNetwork {
         }
 
         TaizSector.apply(xs, ys, zs, curvatures)
+        Ascent.install(xs,ys,zs,curvatures)
         return Array(count) { i ->
             val d = i * SAMPLE_STEP_M
-            val nextIdx = (i + 1).coerceAtMost(count - 1)
-            val prevIdx = (i - 1).coerceAtLeast(0)
+            val nextIdx = if (d == Ascent.CITY_END) i else (i + 1).coerceAtMost(count - 1)
+            val prevIdx = if (d == Ascent.START) i else (i - 1).coerceAtLeast(0)
             val dx = xs[nextIdx] - xs[prevIdx]
             val dz = zs[nextIdx] - zs[prevIdx]
             val dy = ys[nextIdx] - ys[prevIdx]
-            val horiz = sqrt(dx * dx + dz * dz).coerceAtLeast(0.01f)
+            val horiz = if (d > Ascent.CITY_END) (nextIdx-prevIdx)*SAMPLE_STEP_M else sqrt(dx * dx + dz * dz).coerceAtLeast(0.01f)
             val hRad = atan2(dx, dz)
             val gradePct = ((dy / horiz) * 100f).coerceIn(-16f, 16f)
 
@@ -427,6 +433,7 @@ object RoadSplineNetwork {
 
             val nearRoundabout = ROUNDABOUTS.any { abs(it.distanceM - d) < 22f }
             val width = when {
+                d >= Ascent.START -> 8.6f + minOf(1.2f,abs(curvatures[i])*12f)
                 nearRoundabout -> 18.4f
                 modern -> 13.4f
                 urban -> 11.6f

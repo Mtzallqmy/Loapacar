@@ -98,6 +98,19 @@ try:
         find_label(objective)
         capture(slug)
         print(f"Opened {slug} from lobby and observed its first objective",flush=True)
+    for slug,car,station,camera in [
+        ("ascent","SHAHIQ",3870,"CHASE_FAR"),
+        ("ascent-pickup","SAQR",5680,"CHASE_NEAR"),
+        ("summit","SHAHIQ",10200,"CINEMATIC_FRONT"),
+        ("bend","BARQ",9570,"CHASE_NEAR"),
+        ("valley","MADINA",3200,"CINEMATIC_FRONT")]:
+        adb("shell","pm","clear",package)
+        adb("shell","am","start","-W","-n",package+"/com.masalik.yemen.MainActivity",
+            "--ez","masalik_test_cockpit","true","--es","masalik_test_vehicle",car,
+            "--ef","masalik_test_ascent",str(station),"--es","masalik_test_camera",camera,
+            "--es","masalik_test_graphics","MEDIUM","--ez","masalik_test_clean","true")
+        time.sleep(12)
+        capture(slug)
 finally:
     logs=adb("logcat","-d","MasalikShader:E","AndroidRuntime:E","*:S")
     (out/"android.log").write_bytes(logs)

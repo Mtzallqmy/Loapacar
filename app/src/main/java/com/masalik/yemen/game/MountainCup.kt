@@ -3,7 +3,7 @@ package com.masalik.yemen.game
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/** Short time trials on the existing fictional road. Gold is the target, not a timeout. */
+/** Timed stages on the city network and the mapped Sabir ascent. Gold is the target, not a timeout. */
 object MountainCup {
     private fun trial(key: String, title: String, start: Float, finish: Float, gold: Int,
                       weather: WeatherPreset, time: TimeOfDayPreset, reward: Int) =
@@ -20,7 +20,8 @@ object MountainCup {
     val tracks = listOf(
         trial("sabir_osm", "طريق جبل صبر", 15f, 2400f, 180, WeatherPreset.CLEAR, TimeOfDayPreset.SUNSET, 850),
         trial("rayhan", "نزول وادي ريحان", 5300f, 7450f, 135, WeatherPreset.LIGHT_RAIN, TimeOfDayPreset.MORNING, 1650),
-        trial("samara", "ضباب سمارة", 7700f, 10500f, 185, WeatherPreset.MOUNTAIN_FOG, TimeOfDayPreset.DAWN, 2250)
+        trial("samara", "ضباب سمارة", 7700f, 10500f, 185, WeatherPreset.MOUNTAIN_FOG, TimeOfDayPreset.DAWN, 2250),
+        trial("sabir_long", "صعود صبر الكبير", Ascent.START+25f, Ascent.END-25f, 1100, WeatherPreset.CLEAR, TimeOfDayPreset.MORNING, 6200)
     )
 
     fun includes(m: MissionDefinition) = tracks.any { it.id == m.id }
@@ -50,7 +51,8 @@ object MountainCup {
         val end = (minOf(distance + 160f, finish) / step).toInt().coerceAtMost(road.lastIndex)
         val span = (40f / step).roundToInt()
         for (i in start..(end - span)) {
-            val turn = road[i + span].headingRad - road[i].headingRad
+            val diff = road[i + span].headingRad - road[i].headingRad
+            val turn = kotlin.math.atan2(kotlin.math.sin(diff),kotlin.math.cos(diff))
             if (abs(turn) < .16f) continue
             val side = if (turn > 0) "يمين" else "يسار"
             val ahead = ((i - start) * step).roundToInt()

@@ -89,6 +89,7 @@ import com.masalik.yemen.game.HudWidgetId
 import com.masalik.yemen.game.PhotoColorFilter
 import com.masalik.yemen.game.StreetNavigation
 import com.masalik.yemen.game.MapPoint
+import com.masalik.yemen.game.Ascent
 import com.masalik.yemen.game.MountainCup
 import com.masalik.yemen.game.RoadSplineNetwork
 import com.masalik.yemen.game.TimeOfDayPreset
@@ -979,7 +980,7 @@ private fun GpsMinimapCard(distanceM: Float, lateral: Float, heading: Float, tar
             .testTag("gps_minimap")
     ) {
         Text(
-            "GPS · ${"%.1f".format(distanceM / 1000f)} كم",
+            "GPS · ${"%.1f".format(Ascent.local(distanceM) / 1000f)} كم",
             color = MasalikAmberSoft,
             fontFamily = JetBrainsMonoFontFamily,
             fontSize = 9.sp,
@@ -992,8 +993,8 @@ private fun GpsMinimapCard(distanceM: Float, lateral: Float, heading: Float, tar
             val scale = if (expanded) 0.22f else 0.34f
             val path = Path()
             var first = true
-            var d = (distanceM - 160f).coerceAtLeast(0f)
-            val maxD = (distanceM + 260f).coerceAtMost(RoadSplineNetwork.TOTAL_ROAD_LENGTH_M)
+            var d = (distanceM - 160f).coerceAtLeast(Ascent.lower(distanceM))
+            val maxD = (distanceM + 260f).coerceAtMost(Ascent.upper(distanceM))
             while (d <= maxD) {
                 val s = RoadSplineNetwork.sampleAt(d)
                 val px = w * 0.5f + (s.x - centerSample.x) * scale

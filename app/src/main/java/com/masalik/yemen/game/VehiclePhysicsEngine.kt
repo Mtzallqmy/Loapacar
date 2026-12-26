@@ -413,6 +413,10 @@ class VehiclePhysicsEngine {
         val prevSpeed = forwardSpeedMs
         forwardSpeedMs = GradeDynamics.brakedSpeed(prevSpeed, netForceN, brakeForceN, effectiveMassKg, dt)
         forwardSpeedMs = forwardSpeedMs.coerceIn(-16f, maxSpeedMs * 1.08f)
+        // Hill-start assist on the long climb. Manual clutch users retain rollback.
+        if (distanceAlongRoadM >= Ascent.START && driveDir > 0 && engineRunning &&
+            steeringAssistEnabled && abs(prevSpeed) < .08f && forwardSpeedMs < 0f &&
+            gravityForceN < 0f && input.clutch < .1f) forwardSpeedMs = 0f
 
         // Kinematic + dynamic bicycle steering relative to road heading
         val yawRate = SurfaceDynamics.yawRate(forwardSpeedMs, currentFrontSteerRad,
@@ -444,20 +448,23 @@ class VehiclePhysicsEngine {
         posZ += dz
         // Project against the nearby centerline only. Overlapping segments at different
         // elevations keep their identity because the search starts on the current deck.
+        val roadStart = Ascent.lower(prevDist)+8f
+        val roadEnd = Ascent.upper(prevDist)-15f
         var navigationD = prevDist
         repeat(2) {
             val s = RoadSplineNetwork.sampleAt(navigationD)
             val parallel = (posX-s.x)*sin(s.headingRad)+(posZ-s.z)*cos(s.headingRad)
-            navigationD = (navigationD + parallel).coerceIn(8f,RoadSplineNetwork.TOTAL_ROAD_LENGTH_M-15f)
+            navigationD = (navigationD + parallel).coerceIn(roadStart,roadEnd)
         }
         val nearbyRoad = RoadSplineNetwork.sampleAt(navigationD)
         distanceAlongRoadM = navigationD
         lateralOffsetM = (posX-nearbyRoad.x)*nearbyRoad.rightX+(posZ-nearbyRoad.z)*nearbyRoad.rightZ
-        headingOffsetFromRoadRad = worldAngle-nearbyRoad.headingRad
+        val residual = worldAngle-nearbyRoad.headingRad
+        headingOffsetFromRoadRad = kotlin.math.atan2(sin(residual),cos(residual))
         totalDistanceDrivenM += kotlin.math.hypot(dx,dz)
 
         // Soft road/sidewalk boundary + guardrail collision
-        val maxLat = (sample.widthM * 0.5f) + if (sample.isUrbanStreet) 0.55f else 1.65f
+        val maxLat = if (distanceAlongRoadM >= Ascent.START) sample.widthM*.5f - spec.bodyWidthM*.5f+.32f else (sample.widthM * 0.5f) + if (sample.isUrbanStreet) 0.55f else 1.65f
         val streetPosition = CityStreetNetwork.constrain(distanceAlongRoadM, lateralOffsetM, maxLat)
         if (streetPosition.hitBoundary) {
             val impactSpeed = abs(forwardSpeedMs * sin(headingOffsetFromRoadRad)) + abs(forwardSpeedMs) * 0.18f
@@ -583,7 +590,7 @@ class VehiclePhysicsEngine {
 
         val roadHere = RoadSplineNetwork.sampleAt(distanceAlongRoadM)
         if (streetPosition.hitBoundary || kotlin.math.abs(lateralOffsetM - streetPosition.lateralM) > .01f ||
-            distanceAlongRoadM <= 8f || distanceAlongRoadM >= RoadSplineNetwork.TOTAL_ROAD_LENGTH_M - 15f) {
+            distanceAlongRoadM <= roadStart || distanceAlongRoadM >= roadEnd) {
             posX = roadHere.x + roadHere.rightX*lateralOffsetM
             posZ = roadHere.z + roadHere.rightZ*lateralOffsetM
         }
@@ -618,7 +625,7 @@ class VehiclePhysicsEngine {
 
         val currentSample = RoadSplineNetwork.sampleAt(distanceAlongRoadM)
         val regionMeta = RoadSplineNetwork.getRegionAt(distanceAlongRoadM)
-        val altitudeM = if (distanceAlongRoadM < 10600f) {
+        val altitudeM = if (distanceAlongRoadM >= Ascent.START) currentSample.y + TaizSector.DATUM else if (distanceAlongRoadM < 10600f) {
             val blend = ((distanceAlongRoadM - TaizSector.END) / 8200f).coerceIn(0f,1f)
             currentSample.y + TaizSector.DATUM + blend * (regionMeta.baseAltitudeM - TaizSector.DATUM - 60f)
         } else regionMeta.baseAltitudeM + (currentSample.y - 60f) * 2.2f

@@ -26,6 +26,8 @@ class ProceduralTextures(private val assets: android.content.res.AssetManager) {
 
     val whiteTex: Int
     val naturalRoads: Map<SurfaceType, Int>
+    val mountainRoadTex: Int
+    val tankTex: Int
     val roadAsphaltTex: Int
     val modernBoulevardTex: Int
     val crosswalkTex: Int
@@ -54,6 +56,18 @@ class ProceduralTextures(private val assets: android.content.res.AssetManager) {
         naturalRoads = SurfaceType.entries.filter { it != SurfaceType.ASPHALT }.associateWith { surface ->
             uploadBitmap(photo("route_" + surface.name.lowercase(java.util.Locale.ROOT)), repeat = true)
         }
+        mountainRoadTex = uploadBitmap(mountainAsphalt(), repeat = true)
+        tankTex = uploadBitmap(Bitmap.createBitmap(32,64,Bitmap.Config.ARGB_8888).also { b ->
+            val c=Canvas(b)
+            c.drawColor(Color.rgb(197,195,181))
+            val p=Paint()
+            for (row in 0..3) {
+                p.color=Color.rgb(136,136,126)
+                c.drawRect(0f,row*16f,32f,row*16f+2f,p)
+                p.color=Color.rgb(234,232,217)
+                c.drawRect(0f,row*16f+2f,32f,row*16f+4f,p)
+            }
+        }, repeat=true)
         roadAsphaltTex = uploadBitmap(createAsphaltRoadBitmap(isBoulevard = false), repeat = true)
         modernBoulevardTex = uploadBitmap(createAsphaltRoadBitmap(isBoulevard = true), repeat = true)
         crosswalkTex = uploadBitmap(createCrosswalkBitmap(), repeat = false)
@@ -94,15 +108,58 @@ class ProceduralTextures(private val assets: android.content.res.AssetManager) {
         return bmp
     }
 
-    private fun createRearPlate(): Bitmap {
+    private fun mountainAsphalt():Bitmap {
+        val b=Bitmap.createBitmap(1024,1024,Bitmap.Config.ARGB_8888)
+        val c=Canvas(b)
+        val p=Paint(Paint.ANTI_ALIAS_FLAG)
+        val noise=Random(315)
+        c.drawColor(Color.rgb(35,36,39))
+        val grain=photo("asphalt_floor")
+        p.alpha=116
+        c.drawBitmap(grain,null,android.graphics.Rect(0,0,1024,1024),p)
+        grain.recycle()
+        for (x in listOf(153,363,661,871)) {
+            p.shader=LinearGradient(x-78f,0f,x+78f,0f,intArrayOf(0,0x3306060A,0),null,Shader.TileMode.CLAMP)
+            c.drawRect(x-78f,0f,x+78f,1024f,p)
+        }
+        p.shader=null
+        for (edge in listOf(0f,1024f)) {
+            val dir=if(edge==0f)1 else -1
+            for(y in 0..1023) {
+                p.color=Color.argb(noise.nextInt(28,78),142,119,89)
+                c.drawLine(edge,y.toFloat(),edge+dir*noise.nextInt(14,55),y.toFloat(),p)
+                p.color=Color.argb(noise.nextInt(60,165),214,205,184)
+                c.drawLine(edge+dir*37,y.toFloat(),edge+dir*45,y.toFloat(),p)
+            }
+        }
+        p.strokeWidth=1.4f
+        repeat(9) {
+            var x=noise.nextFloat()*940f+40f
+            var y=noise.nextFloat()*910f
+            p.color=Color.argb(78,17,18,21)
+            repeat(14) {
+                val dx=noise.nextInt(-8,10)
+                val dy=noise.nextInt(2,11)
+                c.drawLine(x,y,x+dx,y+dy,p)
+                x+=dx;y+=dy
+            }
+        }
+        return b
+    }
+
+    private val plates = mutableMapOf<String,Int>()
+    fun plate(code:String):Int = plates.getOrPut(code) {
+        uploadBitmap(createRearPlate(code),repeat=false)
+    }
+    private fun createRearPlate(code:String="تعز 1-4092"): Bitmap {
         val bmp=Bitmap.createBitmap(384,108,Bitmap.Config.ARGB_8888)
         val c=Canvas(bmp); val p=Paint(Paint.ANTI_ALIAS_FLAG)
         c.drawColor(Color.rgb(222,222,205))
         p.color=Color.rgb(55,92,95); c.drawRect(0f,0f,92f,108f,p)
         p.typeface=android.graphics.Typeface.DEFAULT_BOLD
         p.textAlign=Paint.Align.CENTER
-        p.color=Color.WHITE;p.textSize=25f;c.drawText("اليمن",46f,64f,p)
-        p.color=Color.rgb(31,40,41);p.textSize=59f;c.drawText("٣٢  ·  ٢٠٢٦",235f,75f,p)
+        p.color=Color.WHITE;p.textSize=24f;c.drawText("اليمن",46f,40f,p);c.drawText(code.substringBefore(" ").take(7),46f,80f,p)
+        p.color=Color.rgb(31,40,41);p.textSize=59f;c.drawText(code.substringAfter(" ").take(8),235f,75f,p)
         return bmp
     }
 
@@ -663,7 +720,17 @@ class ProceduralTextures(private val assets: android.content.res.AssetManager) {
                 c.drawArc(RectF(cx, ry, cx + 100f, ry + 100f), 180f, 180f, true, p)
                 c.drawRect(cx, ry + 50f, cx + 100f, ry + 144f, p)
                 p.color = Color.rgb(248, 210, 118)
-                c.drawRect(cx + 16f, ry + 62f, cx + 84f, ry + 128f, p)
+                p.color=Color.rgb(49,64,67)
+                c.drawRect(cx+4f,ry+52f,cx+96f,ry+139f,p)
+                p.color=Color.rgb(90,106,103)
+                c.drawRect(cx+7f,ry+56f,cx+46f,ry+134f,p)
+                p.color=Color.rgb(38,45,44)
+                c.drawRect(cx+49f,ry+10f,cx+53f,ry+143f,p)
+                p.color=Color.rgb(192,183,159)
+                c.drawRect(cx-5f,ry+49f,cx+104f,ry+55f,p)
+                c.drawRect(cx+48f,ry+3f,cx+52f,ry+140f,p)
+                p.color=Color.argb(88,34,29,23)
+                c.drawRect(cx-12f,ry+156f,cx+116f,ry+167f,p)
             }
         }
         return bmp

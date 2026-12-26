@@ -17,8 +17,8 @@ android {
         applicationId = "com.masalik.yemen"
         minSdk = 26
         targetSdk = 36
-        versionCode = 10
-        versionName = "3.5.0"
+        versionCode = 11
+        versionName = "3.6.0"
     }
 
     signingConfigs {
@@ -53,8 +53,8 @@ android {
         }
         create("journeys") {
             initWith(getByName("preview"))
-            applicationIdSuffix = ".cockpit"
-            versionNameSuffix = "-cockpit-preview"
+            applicationIdSuffix = ".ascent"
+            versionNameSuffix = "-ascent-preview"
             ndk { abiFilters += "arm64-v8a" }
         }
         debug {
