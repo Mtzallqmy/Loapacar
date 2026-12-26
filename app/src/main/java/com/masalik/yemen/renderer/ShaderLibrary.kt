@@ -217,7 +217,8 @@ class ShaderLibrary {
                     float basin = sin(dot(p,vec2(.34,.21))) * cos(dot(p,vec2(-.17,.62)));
                     float edges = smoothstep(.48,.79,basin + .07*sin(dot(p,vec2(1.7,1.37))));
                     float pooled = edges * uPuddleStrength;
-                    albedo *= 1.0 - pooled*.30;
+                    ambient *= 1.0 - pooled*.30;
+                    diffuse *= 1.0 - pooled*.30;
                     surfaceWetness = clamp(surfaceWetness + pooled*.58,0.0,1.0);
                 }
                 float effRough = clamp(uRoughness - surfaceWetness * 0.57, 0.05, 0.96);
@@ -233,6 +234,16 @@ class ShaderLibrary {
                 // Crisp Fresnel sky/horizon reflection on car paint, glass & wet asphalt
                 float fresnel = pow(1.0 - ndotv, 4.2);
                 vec3 envRefl = mix(uFogColor * 0.80, skyBounce * 1.25, clamp(reflect(-V, N).y * 0.5 + 0.5, 0.0, 1.0));
+                // Procedural mountain skyline reflected in the view direction.
+                if (uMetallic > .32 || surfaceWetness > .32) {
+                    vec3 R = reflect(-V, N);
+                    float ridge = .055 + .062*sin(R.x*13.0+R.z*5.0) + .031*cos(R.z*24.0-R.x*8.0);
+                    float blur = .022 + effRough*.21;
+                    float skyline = smoothstep(ridge-blur,ridge+blur,R.y);
+                    envRefl = mix(groundBounce*.76, envRefl, skyline);
+                    float glint = pow(max(dot(R,L),0.0),mix(160.0,18.0,effRough));
+                    envRefl += uSunColor * uSunIntensity * glint * (1.0-effRough);
+                }
                 float reflAmount = (uMetallic * 0.62 + (1.0 - effRough) * 0.32 + surfaceWetness * 0.25) * (0.20 + 0.80 * fresnel);
 
                 // Real Dynamic Player Headlight Dual-Beam Cone Illumination (Low/High Beam)

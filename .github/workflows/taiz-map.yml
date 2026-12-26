@@ -1,7 +1,7 @@
 name: Taiz geographic survey
 on:
   push:
-    paths: ['scripts/taiz_map.py', '.github/workflows/taiz-map.yml']
+    paths: ['scripts/bake_taiz.py', 'scripts/taiz_map.py', '.github/workflows/taiz-map.yml']
 permissions:
   contents: read
 jobs:
@@ -13,7 +13,16 @@ jobs:
         with:
           persist-credentials: false
       - run: |
-          python3 -m pip install --only-binary=:all: osmium
+          python3 -m pip install --only-binary=:all: osmium numpy
           curl -fLsS --retry 2 https://download.geofabrik.de/asia/yemen-latest.osm.pbf -o yemen.osm.pbf
           curl -fLsS --retry 2 https://s3.amazonaws.com/elevation-tiles-prod/skadi/N13/N13E044.hgt.gz -o dem.gz
           python3 scripts/taiz_map.py
+          python3 scripts/bake_taiz.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Taiz-OSM-ODbL-Mapzen
+          path: |
+            roads.json
+            buildings.json
+            dem.json
+            app/src/main/java/com/masalik/yemen/game/TaizData.kt

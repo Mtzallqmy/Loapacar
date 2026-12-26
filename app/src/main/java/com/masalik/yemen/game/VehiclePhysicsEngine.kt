@@ -484,7 +484,9 @@ class VehiclePhysicsEngine {
         if (livingWorld != null) {
             val hitSpeed = livingWorld.checkPlayerTrafficCollision(distanceAlongRoadM, lateralOffsetM, forwardSpeedMs)
             if (hitSpeed > 0f) {
-                forwardSpeedMs *= 0.22f
+                forwardSpeedMs *= (1f - hitSpeed / 32f).coerceIn(.08f, .68f)
+                trafficViolationWarningAr = "اصطدام · خفّف السرعة وانتبه للمركبات المتوقفة"
+                violationClearTimerSec = 3f
                 applyCollisionDamage(hitSpeed)
             }
             if (livingWorld.didRunRedLight(prevDist, distanceAlongRoadM, forwardSpeedMs)) {
@@ -616,7 +618,10 @@ class VehiclePhysicsEngine {
 
         val currentSample = RoadSplineNetwork.sampleAt(distanceAlongRoadM)
         val regionMeta = RoadSplineNetwork.getRegionAt(distanceAlongRoadM)
-        val altitudeM = regionMeta.baseAltitudeM + (currentSample.y - 60f) * 2.2f
+        val altitudeM = if (distanceAlongRoadM < 10600f) {
+            val blend = ((distanceAlongRoadM - TaizSector.END) / 8200f).coerceIn(0f,1f)
+            currentSample.y + TaizSector.DATUM + blend * (regionMeta.baseAltitudeM - TaizSector.DATUM - 60f)
+        } else regionMeta.baseAltitudeM + (currentSample.y - 60f) * 2.2f
 
         return VehicleTelemetry(
             vehicleId = vehicleId,

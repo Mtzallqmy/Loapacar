@@ -1,7 +1,7 @@
 """Extract open road centrelines, building footprints and Mapzen terrain in central Taiz.
 Data copyright OpenStreetMap contributors, ODbL 1.0. https://www.openstreetmap.org/copyright
 """
-import osmium, gzip, struct, json, base64, zlib, math
+import osmium, gzip, struct, json, math
 ways = []
 buildings = []
 class Survey(osmium.SimpleHandler):
@@ -22,5 +22,4 @@ assert n==3601
 grid=[[struct.unpack_from('>h',dem,2*(r*n+c))[0] for c in range(150)] for r in range(1490,1710)]
 print('Taiz',len(ways),len(buildings),n)
 for name,items in [('roads',ways),('buildings',buildings),('dem',grid)]:
-    data=base64.b64encode(zlib.compress(json.dumps(items,ensure_ascii=False).encode(),9)).decode()
-    for i in range(0,len(data),3500): print('GEODATA',name,data[i:i+3500])
+    with open(name+".json","w") as fp: json.dump(items,fp)

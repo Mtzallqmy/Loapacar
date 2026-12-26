@@ -116,7 +116,18 @@ internal object CabinGeometry {
             part(trim, side * (width * .5f - .037f), cowl - .126f, .43f,
                 .022f, .036f, .49f)
         }
+        // Recessed climate controls, passenger grab rail and split glovebox.
+        val passenger = -driverSign * width * .257f
+        part(Material.RUBBER, passenger, cowl-.19f, dash-.137f, width*.245f,.154f,.022f)
+        part(Material.HIDE, passenger, cowl-.19f, dash-.151f, width*.237f,.143f,.015f)
+        part(Material.ALLOY, passenger, cowl-.15f, dash-.162f, .094f,.012f,.018f)
+        if (tall || layout == CabinLayout.PICKUP) {
+            for (edge in listOf(-1,1)) part(trim, passenger+edge*.125f,cowl-.073f,dash-.17f,.03f,.03f,.08f)
+            part(Material.RUBBER,passenger,cowl-.073f,dash-.213f,.28f,.034f,.036f)
+        }
         for (knob in -1..1) {
+            part(Material.RUBBER, stackX + knob*.066f,stackY-.033f,dash-.2f,.058f,.058f,.023f)
+            part(Material.STITCH, stackX + knob*.066f,stackY-.019f,dash-.223f,.004f,.012f,.004f)
             part(Material.ALLOY, stackX + knob * .066f, stackY - .033f, dash - .205f,
                 .045f, .045f, .032f)
         }

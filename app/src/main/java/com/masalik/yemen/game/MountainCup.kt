@@ -18,7 +18,7 @@ object MountainCup {
         )
 
     val tracks = listOf(
-        trial("sabir", "مطلّ صبر", 1860f, 2560f, 45, WeatherPreset.CLEAR, TimeOfDayPreset.SUNSET, 850),
+        trial("sabir_osm", "طريق جبل صبر", 15f, 2400f, 180, WeatherPreset.CLEAR, TimeOfDayPreset.SUNSET, 850),
         trial("rayhan", "نزول وادي ريحان", 5300f, 7450f, 135, WeatherPreset.LIGHT_RAIN, TimeOfDayPreset.MORNING, 1650),
         trial("samara", "ضباب سمارة", 7700f, 10500f, 185, WeatherPreset.MOUNTAIN_FOG, TimeOfDayPreset.DAWN, 2250)
     )

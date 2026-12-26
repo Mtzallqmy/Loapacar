@@ -93,6 +93,9 @@ class MasalikGLRenderer(
     private lateinit var hillTreeMeshes: Map<JourneyScenery.Finish, GpuMesh>
     private lateinit var marketMeshes: Map<JourneyScenery.Finish, GpuMesh>
     private lateinit var sabirMeshes: Map<JourneyScenery.Finish, GpuMesh>
+    private var sceneFog = .0022f
+    private lateinit var taizRelief: GpuMesh
+    private lateinit var taizBuildings: GpuMesh
     private lateinit var fortMeshes: Map<JourneyScenery.Finish, GpuMesh>
     private lateinit var gateMeshes: Map<JourneyScenery.Finish, GpuMesh>
     private lateinit var coffeeMeshes: Map<JourneyScenery.Finish, GpuMesh>
@@ -158,6 +161,8 @@ class MasalikGLRenderer(
         hillTreeMeshes = JourneyScenery.roadsideTree(false).mapValues { GpuMesh(it.value) }
         marketMeshes = JourneyScenery.taizMarket().mapValues { GpuMesh(it.value) }
         sabirMeshes = JourneyScenery.sabirLookout().mapValues { GpuMesh(it.value) }
+        taizRelief = GpuMesh(TaizLandscape.terrain())
+        taizBuildings = GpuMesh(TaizLandscape.buildings())
         fortMeshes = JourneyScenery.taizHillFort().mapValues { GpuMesh(it.value) }
         gateMeshes = JourneyScenery.gate(RoadSplineNetwork.sampleAt(YemenJourneys.GATE_M).widthM).mapValues { GpuMesh(it.value) }
         coffeeMeshes = JourneyScenery.coffeeTerrace().mapValues { GpuMesh(it.value) }
@@ -273,7 +278,7 @@ class MasalikGLRenderer(
             snap.cameraMode == CameraMode.COCKPIT || (snap.isReplayMode && snap.replayCameraAngle == ReplayCameraAngle.COCKPIT) -> snap.controls.cockpitFov + speedFovBoost * .45f * snap.controls.cameraMotion
             else -> 58f + speedFovBoost
         }
-        Matrix.perspectiveM(projMatrix, 0, fov, aspectRatio, 0.16f, 440f)
+        Matrix.perspectiveM(projMatrix, 0, fov, aspectRatio, 0.16f, if (centerDist < 2700f) 1850f else 440f)
         updateCameraMatrix(snap, dt)
         Matrix.multiplyMM(vpMatrix, 0, projMatrix, 0, viewMatrix, 0)
 
@@ -300,7 +305,8 @@ class MasalikGLRenderer(
         GLES30.glUniform1f(shaders.uSunIntensity, atmo.sunIntensity)
         GLES30.glUniform1f(shaders.uAmbientIntensity, atmo.ambientIntensity)
         GLES30.glUniform3f(shaders.uFogColor, atmo.horizonR, atmo.horizonG, atmo.horizonB)
-        GLES30.glUniform1f(shaders.uFogDensity, atmo.fogDensity)
+        sceneFog = atmo.fogDensity
+        GLES30.glUniform1f(shaders.uFogDensity, sceneFog)
         GLES30.glUniform3f(shaders.uCameraPos, currentCamX, currentCamY, currentCamZ)
         GLES30.glUniform1f(shaders.uNightFactor, atmo.nightFactor)
         GLES30.glUniform1f(shaders.uWaterTime, -1f)
@@ -1219,11 +1225,20 @@ class MasalikGLRenderer(
             val s = RoadSplineNetwork.sampleAt(YemenJourneys.SABIR_LOOKOUT_M)
             model(sabirMeshes, s, s.widthM * .5f + 1.9f, s.y)
         }
-        if (abs(center - 1620f) < 390f) {
-            val s = RoadSplineNetwork.sampleAt(1620f)
-            val lane = -74f
-            val base = RoadSplineNetwork.terrainHeightAt(s.x+s.rightX*lane, s.z+s.rightZ*lane, s, lane)
-            model(fortMeshes, s, lane, base, .24f)
+        if (center < 2680f) {
+            // Render the distant relief separately so local rain and fog stay dense.
+            val density = sceneFog
+            GLES30.glUniform1f(shaders.uFogDensity, if (density < .003f) .00089f else density)
+            drawOrientedMesh(taizRelief,0f,0f,0f,0f,0f,0f,1f,1f,1f,.62f,.56f,.4f,
+                texId=textures.naturalRoads.getValue(SurfaceType.ROCK),roughness=.94f)
+            drawOrientedMesh(taizBuildings,0f,0f,0f,0f,0f,0f,1f,1f,1f,.96f,.91f,.82f,
+                texId=textures.taizStoneTex,roughness=.85f)
+            val fx = 198f
+            val fz = 882f
+            val fy = com.masalik.yemen.game.TaizSector.ground(fx,fz)
+            for ((m,mesh) in fortMeshes) drawOrientedMesh(mesh,fx,fy,fz,0f,0f,0f,
+                2.1f,2.1f,2.1f,m.r,m.g,m.b,roughness=.9f)
+            GLES30.glUniform1f(shaders.uFogDensity,density)
         }
         if (abs(center - YemenJourneys.GATE_M) < 290f) {
             val s = RoadSplineNetwork.sampleAt(YemenJourneys.GATE_M)
@@ -1840,6 +1855,18 @@ class MasalikGLRenderer(
         // 1. Soft Ground Contact Shadow
         drawContactShadow(t.posX, t.posY + 0.06f, t.posZ, visualHeading, wid * 1.24f, len * 1.12f)
 
+        if (atmo.sunDirY > .05f && !t.inTunnel && frameQuality != com.masalik.yemen.game.GraphicsQuality.LOW) {
+            val reach = (hgt * .48f / atmo.sunDirY).coerceAtMost(2.8f)
+            val dx = -atmo.sunDirX * reach
+            val dz = -atmo.sunDirZ * reach
+            val road = RoadSplineNetwork.sampleAt(t.distanceAlongRoadM)
+            val grade = road.gradePct * .01f
+            val along = dx*sin(road.headingRad)+dz*cos(road.headingRad)
+            drawContactShadow(t.posX+dx,t.posY+.08f+along*grade,t.posZ+dz,visualHeading,
+                wid*1.17f+abs(dx*rightX+dz*rightZ),len+abs(along),
+                .38f*atmo.sunIntensity.coerceIn(0f,1f),-grade*57.3f*cos(visualHeading-road.headingRad))
+        }
+
         // 2. Sculpted Aerodynamic Lower Body + Dark Metallic Lower Valance/Skirt
         val lowerH = hgt * 0.43f
         val isPickup = vehicleId in listOf(VehicleId.SAQR, VehicleId.BADIYA, VehicleId.MUNQIDH, VehicleId.NIMR)
@@ -1878,6 +1905,30 @@ class MasalikGLRenderer(
             wid * 0.64f, lowerH * 0.50f, 0.12f, 0.08f, 0.09f, 0.11f,
             metallic = 0.65f, roughness = 0.24f
         )
+        if (!lowDetail) {
+            val coupe = vehicleId == VehicleId.BARQ
+            for (side in intArrayOf(-1,1)) {
+                val lateral = side * wid * .487f
+                // Moulded side sill, dark intake and recessed door pulls.
+                drawOrientedMesh(roundedMesh,t.posX+rightX*lateral,baseY+.15f,t.posZ+rightZ*lateral,
+                    visualHeading,pitchDeg,rollDeg,.068f,.085f,len*.46f,.16f,.18f,.21f,metallic=.62f,roughness=.28f)
+                if (!isBus && !isTruck) {
+                    val doorZ = if (isPickup) .02f else -.045f
+                    drawOrientedMesh(roundedMesh,t.posX+rightX*lateral+fwdX*doorZ,baseY+lowerH*.78f,
+                        t.posZ+rightZ*lateral+fwdZ*doorZ,visualHeading,pitchDeg,rollDeg,
+                        .049f,.044f,.18f,.61f,.64f,.68f,metallic=.88f,roughness=.19f)
+                }
+                val a = side * wid * .365f
+                drawOrientedMesh(roundedMesh,t.posX+rightX*a+fwdX*len*.49f,baseY+lowerH*.25f,
+                    t.posZ+rightZ*a+fwdZ*len*.49f,visualHeading,pitchDeg,rollDeg,
+                    wid*.13f,if(coupe).08f else .13f,.065f,.04f,.05f,.07f,roughness=.41f)
+            }
+            for (row in intArrayOf(-1,1)) {
+                drawOrientedMesh(roundedMesh,t.posX+fwdX*len*.51f,baseY+lowerH*(.49f+row*.13f),
+                    t.posZ+fwdZ*len*.51f,visualHeading,pitchDeg,rollDeg,
+                    wid*.55f,.023f,.035f,.41f,.46f,.5f,metallic=.85f,roughness=.21f)
+            }
+        }
         // Chrome Grille Horizontal Slats + Emblem Badge
         drawOrientedMesh(
             roundedMesh,
@@ -2289,13 +2340,14 @@ class MasalikGLRenderer(
         }
     }
 
-    private fun drawContactShadow(x: Float, y: Float, z: Float, headingRad: Float, sx: Float, sz: Float) {
+    private fun drawContactShadow(x: Float, y: Float, z: Float, headingRad: Float, sx: Float, sz: Float, opacity: Float = .85f, slope: Float = 0f) {
         GLES30.glDepthMask(false)
         Matrix.setIdentityM(modelMatrix, 0)
         Matrix.translateM(modelMatrix, 0, x, y, z)
         Matrix.rotateM(modelMatrix, 0, headingRad * 180f / PI.toFloat(), 0f, 1f, 0f)
+        Matrix.rotateM(modelMatrix,0,slope,1f,0f,0f)
         Matrix.scaleM(modelMatrix, 0, sx, 1f, sz)
-        drawMeshWithCurrentMatrix(quadMesh, 1f, 1f, 1f, textures.contactShadowTex, 1f, 1f, 1f, 0f, 0f, 0f, 0f, 1f, alpha = 0.85f)
+        drawMeshWithCurrentMatrix(quadMesh, 1f, 1f, 1f, textures.contactShadowTex, 1f, 1f, 1f, 0f, 0f, 0f, 0f, 1f, alpha = opacity)
         GLES30.glDepthMask(true)
     }
 

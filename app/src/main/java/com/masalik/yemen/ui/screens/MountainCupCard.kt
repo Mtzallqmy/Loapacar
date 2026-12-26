@@ -77,6 +77,10 @@ internal fun MountainCupCard(save: SaveGameSchema, start: (MissionDefinition) ->
             drawPath(line, Brush.verticalGradient(listOf(MasalikSky.copy(alpha = .38f), MasalikSky.copy(alpha = 0f))))
             for (i in 0..80 step 20) drawCircle(if (i == 0) MasalikEmerald else MasalikAmber, 3.dp.toPx(), point(i))
         }
+        if (selected == 0) {
+            Text("طريق صبر · © OpenStreetMap contributors · ODbL 1.0", color = MasalikIvory, fontSize = 10.sp)
+            Text("openstreetmap.org/copyright · Mapzen Terrain", color = MasalikMuted, fontSize = 10.sp)
+        }
         Text(if (best == null) "اعبر البوابات الأربع بالترتيب وسجّل أول زمن لك"
             else "أفضل زمن  ${MountainCup.clock(best)}  ·  ${MountainCup.medal(best, track.targetTimeSec)}",
             color = if (best == null) MasalikMuted else MasalikEmerald, fontSize = 12.sp)

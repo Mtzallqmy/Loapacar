@@ -28,12 +28,12 @@ object RoadSplineNetwork {
     private val ORIGINAL_CITY_HUBS: List<YemenCityHub> = listOf(
         YemenCityHub(
             id = "city_taiz_sabir",
-            nameAr = "تعز — شارع جمال وجبل صبر",
+            nameAr = "تعز — طريق جبل صبر",
             governorateAr = "محافظة تعز",
             subtitleAr = "شوارع حجرية حيوية، أسواق شعبية ومطلات جبل صبر الشاهق",
             regionId = RegionId.TAIZ_HIGHLANDS,
             distanceM = 180f,
-            altitudeM = 1480,
+            altitudeM = 1324,
             mapX = 27f,
             mapY = 74f,
             defaultWeather = WeatherPreset.CLEAR,
@@ -275,6 +275,10 @@ object RoadSplineNetwork {
 
         val distOut = (absLat - roadHalf).coerceAtLeast(0f)
         val blend = (distOut / 14f).coerceIn(0f, 1f)
+        if (roadSample.distanceM <= TaizSector.END) {
+            val weight = ((distOut-3f)/42f).coerceIn(0f,1f) * ((TaizSector.END-roadSample.distanceM)/90f).coerceIn(0f,1f)
+            return roadSample.y + (TaizSector.ground(worldX,worldZ)-roadSample.y)*weight
+        }
         val hillWave = sin(worldX * 0.017f) * cos(worldZ * 0.015f) * 14f +
             sin(worldX * 0.043f + worldZ * 0.031f) * 4.5f
 
@@ -396,6 +400,7 @@ object RoadSplineNetwork {
             }
         }
 
+        TaizSector.apply(xs, ys, zs, curvatures)
         return Array(count) { i ->
             val d = i * SAMPLE_STEP_M
             val nextIdx = (i + 1).coerceAtMost(count - 1)

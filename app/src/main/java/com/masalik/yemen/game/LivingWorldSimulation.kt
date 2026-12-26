@@ -43,7 +43,8 @@ data class TrafficVehicleAgent(
     var worldX: Float = 0f,
     var worldY: Float = 0f,
     var worldZ: Float = 0f,
-    var headingRad: Float = 0f
+    var headingRad: Float = 0f,
+    var incidentSeconds: Float = 0f
 )
 
 enum class PedestrianStyle { THOBE_WHITE, MAAWIS_COLORFUL, SHAWL_ELDER, ABAYA_CLASSIC }
@@ -418,9 +419,16 @@ class LivingWorldSimulation {
 
             if (ped.isCrosswalkPedestrian) {
                 val sig = trafficSignals.firstOrNull { it.def.id == ped.intersectionId }
-                val playerVeryClose = abs(ped.distanceM - playerDistanceM) < 9f && abs(playerSpeedMs) > 4f
+                val clearanceTime = (halfRoad + 1.5f) / ped.walkSpeedMs.coerceAtLeast(.5f)
+                val approach = (ped.distanceM - playerDistanceM) * kotlin.math.sign(playerSpeedMs)
+                val playerVeryClose = abs(playerSpeedMs) > .8f &&
+                    approach in -3f..(abs(playerSpeedMs) * clearanceTime + 4f)
+                val trafficClose = trafficVehicles.any { vehicle ->
+                    val gap = (ped.distanceM - vehicle.distanceM) * vehicle.direction
+                    vehicle.speedMs > 1f && gap in -3f..(vehicle.speedMs * 1.4f + vehicle.speedMs * vehicle.speedMs / 12f + 4f)
+                }
                 val onRoad = abs(ped.lateralOffsetM) < halfRoad + 0.4f
-                val canCross = (sig?.pedestriansCrossing == true) && !playerVeryClose
+                val canCross = (sig?.pedestriansCrossing == true) && !playerVeryClose && !trafficClose
 
                 if (canCross || onRoad) {
                     ped.isMoving = true
@@ -490,7 +498,9 @@ class LivingWorldSimulation {
                 else -> 1f
             }
             targetSpeed *= visibilityFactor
-            val curveLimit = kotlin.math.sqrt(3.5f / abs(sample.curvatureRadPerM).coerceAtLeast(0.003f))
+            val lookAhead = RoadSplineNetwork.sampleAt(car.distanceM + car.direction * (9f + car.speedMs * 1.35f))
+            val bend = maxOf(abs(sample.curvatureRadPerM), abs(lookAhead.curvatureRadPerM))
+            val curveLimit = kotlin.math.sqrt(3.5f * visibilityFactor / bend.coerceAtLeast(.003f))
             targetSpeed = minOf(targetSpeed, curveLimit)
 
             // Dynamic AI Lane Changing with Blinking Turn Signals on Modern 4-Lane Boulevards & Roundabouts
@@ -540,7 +550,7 @@ class LivingWorldSimulation {
             for (ped in pedestrians) {
                 if (ped.isCrosswalkPedestrian && abs(ped.lateralOffsetM) < sample.widthM * 0.5f + 0.2f) {
                     val ahead = (ped.distanceM - car.distanceM) * car.direction
-                    if (ahead in 2f..22f) {
+                    if (ahead in -1f..(6f + car.speedMs * .8f + car.speedMs * car.speedMs / (13f * visibilityFactor))) {
                         targetSpeed = 0f
                         break
                     }
@@ -552,8 +562,11 @@ class LivingWorldSimulation {
                 if (other.id == car.id || other.direction != car.direction) continue
                 if (abs(other.laneOffsetM - car.laneOffsetM) > 1.8f) continue
                 val gap = (other.distanceM - car.distanceM) * car.direction
-                if (gap in 1f..24f) {
-                    val safeLimit = if (gap < 11.5f) 0f else other.speedMs * ((gap - 10f) / 14f).coerceIn(0f, 1f)
+                val closing = (car.speedMs - other.speedMs).coerceAtLeast(0f)
+                val margin = 7f + car.speedMs * 1.35f / visibilityFactor + closing * closing / (12f * visibilityFactor)
+                if (gap in 0f..margin) {
+                    val safeLimit = minOf((gap - 7f).coerceAtLeast(0f) * .85f,
+                        (other.speedMs + (gap - margin) * .45f).coerceAtLeast(0f))
                     targetSpeed = minOf(targetSpeed, safeLimit)
                 }
             }
@@ -568,6 +581,12 @@ class LivingWorldSimulation {
                 }
             }
 
+            if (car.incidentSeconds > 0f) {
+                car.incidentSeconds = (car.incidentSeconds - dt).coerceAtLeast(0f)
+                car.turnSignalDir = 0
+                car.targetLaneOffsetM = car.laneOffsetM
+                targetSpeed = 0f
+            }
             // Smooth acceleration, braking & realistic suspension pitch/roll/steering yaw physics
             val prevSpeed = car.speedMs
             val prevLat = previousLaneOffset
@@ -646,7 +665,8 @@ class LivingWorldSimulation {
             val carHalfLen = if (car.type == TrafficVehicleType.TRUCK) 3.4f else 2.5f
             if (dDiff < carHalfLen + 1.8f && lDiff < 1.95f) {
                 val rel = abs(playerSpeedMs - car.speedMs * car.direction)
-                if (rel > 2.0f) {
+                if (rel > 2.0f && car.incidentSeconds <= 0f) {
+                    car.incidentSeconds = (rel * .18f).coerceIn(1.5f, 6f)
                     car.speedMs = 0f
                     return rel
                 }

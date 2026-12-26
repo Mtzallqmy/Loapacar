@@ -1,0 +1,7 @@
+# Taiz sector • Android 3.5
+
+Open Mountain Cup → صبر. The first 2,400 m of the main road follow the smoothed OpenStreetMap centreline of طريق جبل صبر. The trial starts 15 m into it. The continuation and the other governorates remain procedural. Street furniture, shopfronts, building heights without level tags, side roads, the summit stop and towers are artistic approximations. This is a game, not a navigation or elevation survey.
+
+Roads and footprints © OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright . The derived centreline and footprint database in TaizData.kt is available under the same license. Source extract https://download.geofabrik.de/asia/yemen.html . Ways 55283032, 117968726 and part of 55251920, traversed in reverse. Cairo Castle perimeter way 545346278. Elevations from Mapzen Terrain Tiles, https://github.com/tilezen/joerd/blob/master/docs/attribution.md , Skadi N13E044 on AWS, one arc second. Resampling the centreline at 5 m does not increase the terrain resolution.
+
+Run the Taiz geographic survey workflow or reproduce its shell commands in the repository root. The importer uses local metre coordinates to clip features. The bake smooths horizontal geometry, bilinearly samples relief, smooths grade and limits steep samples for playability. Review the generated Kotlin diff before replacing the bundled offline data. Live extracts will change.
