@@ -1,0 +1,19 @@
+name: Taiz geographic survey
+on:
+  push:
+    paths: ['scripts/taiz_map.py', '.github/workflows/taiz-map.yml']
+permissions:
+  contents: read
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          python3 -m pip install --only-binary=:all: osmium
+          curl -fLsS --retry 2 https://download.geofabrik.de/asia/yemen-latest.osm.pbf -o yemen.osm.pbf
+          curl -fLsS --retry 2 https://s3.amazonaws.com/elevation-tiles-prod/skadi/N13/N13E044.hgt.gz -o dem.gz
+          python3 scripts/taiz_map.py
