@@ -289,6 +289,8 @@ fun MainMenuLobbyScreen(
             Spacer(Modifier.height(8.dp))
 
             if (saveState.missionRun == null) {
+                MountainCupCard(saveState, onJourney)
+                Spacer(Modifier.height(8.dp))
                 if (!split) {
                     JourneySelector(onJourney, Modifier.fillMaxWidth())
                     Spacer(Modifier.height(8.dp))

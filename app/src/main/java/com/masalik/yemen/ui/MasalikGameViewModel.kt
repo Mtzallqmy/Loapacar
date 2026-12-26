@@ -19,6 +19,7 @@ import com.masalik.yemen.game.EngineeringTestResult
 import com.masalik.yemen.game.GraphicsQuality
 import com.masalik.yemen.game.HudCustomizationSettings
 import com.masalik.yemen.game.LivingWorldSimulation
+import com.masalik.yemen.game.MountainCup
 import com.masalik.yemen.game.MissionRun
 import com.masalik.yemen.game.MissionDefinition
 import com.masalik.yemen.game.MissionsCatalog
@@ -68,6 +69,7 @@ data class MasalikUiState(
     val activeMission: MissionDefinition? = null,
     val autoDriveStyle: AutoDriveStyle = AutoDriveStyle.SCENIC,
     val autoDriveStatus: AutoDriveStatus? = null,
+    val trialClock: String = "",
     val missionTimeRemainingSec: Int = 0,
     val missionAction: String? = null,
     val missionFraction: Float = 0f,
@@ -515,6 +517,7 @@ class MasalikGameViewModel(application: Application) : AndroidViewModel(applicat
                     radarFlashAlpha = radarFlashAlpha,
                     displayClockStr = LivingWorldSimulation.formatWorldTime(worldTimeHours),
                     activeTimePhase = LivingWorldSimulation.hoursToPreset(worldTimeHours),
+                    trialClock = if (mission != null && MountainCup.includes(mission)) MountainCup.clock(missionElapsedSec) else "",
                     missionTimeRemainingSec = remSec,
                     objectiveAr = run?.target?.let { it.label + if (it.isStop) " · جلنط لثانيتين" else "" } ?: "",
                     missionAction = run?.takeIf { it.waitingForAction }?.target?.let {
@@ -525,7 +528,13 @@ class MasalikGameViewModel(application: Application) : AndroidViewModel(applicat
                             else -> "فتح باب الركاب"
                         }
                     },
-                    missionFraction = run?.let { it.stage.toFloat()/it.objectives.size } ?: 0f,
+                    missionFraction = run?.let { session ->
+                        val m = session.mission
+                        if (MountainCup.includes(m)) {
+                            ((telemetry.distanceAlongRoadM - m.startDistanceM) /
+                                (m.finishDistanceM - m.startDistanceM)).coerceIn(0f, 1f)
+                        } else session.stage.toFloat() / session.objectives.size
+                    } ?: 0f,
                     objectiveM = run?.target?.distance ?: 0f,
                     objectiveLane = run?.target?.lane ?: 2.85f,
                     missionCondition = run?.condition ?: 100f,
@@ -606,7 +615,11 @@ class MasalikGameViewModel(application: Application) : AndroidViewModel(applicat
         _uiState.update {
             it.copy(
                 activeMission = null,
-                missionBannerAr = "أحسنت! أنجزت «${mission.titleAr}» وحصلت على +${mission.rewardCoins} ر.ي و +${mission.rewardXp} XP"
+                missionBannerAr = if (MountainCup.includes(mission)) {
+                    val record = if (prevBest == null || elapsedSec < prevBest) " · رقم شخصي جديد" else ""
+                    "${mission.titleAr} · ${MountainCup.medal(elapsedSec, mission.targetTimeSec)} · " +
+                        "${MountainCup.clock(elapsedSec)}$record · +${mission.rewardCoins} ر.ي · +${mission.rewardXp} XP"
+                } else "أحسنت! أنجزت «${mission.titleAr}» وحصلت على +${mission.rewardCoins} ر.ي و +${mission.rewardXp} XP"
             )
         }
     }
@@ -670,7 +683,7 @@ class MasalikGameViewModel(application: Application) : AndroidViewModel(applicat
     @Synchronized fun startMission(mission: MissionDefinition) {
         stopAutoDrive()
         val current = _uiState.value.saveState
-        val chosenVehicle = if (mission.recommendedVehicleId in current.unlockedVehicles) {
+        val chosenVehicle = if (!MountainCup.includes(mission) && mission.recommendedVehicleId in current.unlockedVehicles) {
             mission.recommendedVehicleId
         } else current.selectedVehicleId
 
@@ -701,6 +714,12 @@ class MasalikGameViewModel(application: Application) : AndroidViewModel(applicat
                 activeMission = mission,
                 activeModal = ActiveModal.DRIVING,
                 missionTimeRemainingSec = mission.targetTimeSec,
+                trialClock = "",
+                missionFraction = 0f,
+                missionAction = null,
+                objectiveAr = run?.target?.label.orEmpty(),
+                objectiveM = run?.target?.distance ?: 0f,
+                objectiveLane = run?.target?.lane ?: 2.55f,
                 missionBannerAr = mission.dialogueBriefAr ?: "بدأت المهمة: ${mission.titleAr}"
             )
         }

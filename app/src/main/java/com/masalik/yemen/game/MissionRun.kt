@@ -96,6 +96,7 @@ class MissionRun(val mission: MissionDefinition, saved: MissionProgress? = null)
 
     companion object {
         fun objectivesFor(m: MissionDefinition): List<RoadObjective> {
+            if (MountainCup.includes(m)) return MountainCup.gates(m)
             YemenJourneys.byId[m.id]?.let { return it.stops }
             fun at(f: Float) = m.startDistanceM + (m.finishDistanceM - m.startDistanceM) * f
             fun stop(f: Float, kind: ObjectiveKind, label: String) = RoadObjective(at(f), 2.85f, kind, label)

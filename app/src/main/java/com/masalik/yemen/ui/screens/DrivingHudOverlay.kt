@@ -89,6 +89,7 @@ import com.masalik.yemen.game.HudWidgetId
 import com.masalik.yemen.game.PhotoColorFilter
 import com.masalik.yemen.game.StreetNavigation
 import com.masalik.yemen.game.MapPoint
+import com.masalik.yemen.game.MountainCup
 import com.masalik.yemen.game.RoadSplineNetwork
 import com.masalik.yemen.game.TimeOfDayPreset
 import com.masalik.yemen.game.TrafficSignalPhase
@@ -287,6 +288,7 @@ fun DrivingHudOverlay(
 
                 // Active Mission Progress Card
                 state.activeMission?.let { mission ->
+                    val trial = MountainCup.includes(mission)
                     val progress = state.missionFraction
                     val remainingM = kotlin.math.hypot(state.objectiveM - t.distanceAlongRoadM, state.objectiveLane - t.lateralOffsetM).roundToInt()
                     Column(
@@ -299,7 +301,7 @@ fun DrivingHudOverlay(
                     ) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(mission.titleAr, color = MasalikAmberSoft, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                            Text(if (mission.hasAiRival) "${state.missionTimeRemainingSec}ث" else "${(state.missionFraction * 100).toInt()}%", color = MasalikSky, fontFamily = JetBrainsMonoFontFamily, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text(if (trial) state.trialClock else if (mission.hasAiRival) "${state.missionTimeRemainingSec}ث" else "${(state.missionFraction * 100).toInt()}%", color = MasalikSky, fontFamily = JetBrainsMonoFontFamily, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
                         state.missionAction?.let { ToolChip(it, true) { vm.operateMissionEquipment() } }
                         Text(state.objectiveAr, color = MasalikIvory, fontSize = 11.sp)
@@ -311,7 +313,12 @@ fun DrivingHudOverlay(
                         )
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text("المتبقي: ${remainingM}م", color = MasalikIvory, fontFamily = JetBrainsMonoFontFamily, fontSize = 10.sp)
-                            if (mission.hasAiRival) {
+                            if (trial) {
+                                val cue = if (t.distanceAlongRoadM > state.objectiveM + 8f)
+                                    "فاتتك البوابة · عُد إليها"
+                                else MountainCup.cue(t.distanceAlongRoadM, mission.finishDistanceM)
+                                Text(cue, color = MasalikAmberSoft, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            } else if (mission.hasAiRival) {
                                 Text("المركز: #${t.playerRaceRank}", color = MasalikEmerald, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             } else if (mission.cargoRequiredPct > 0) {
                                 Text("سلامة الحمولة: ${state.missionCondition.roundToInt()}%", color = MasalikEmerald, fontSize = 10.sp)
@@ -751,7 +758,14 @@ fun DrivingHudOverlay(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    if (state.activeMission != null) ToolChip("إلغاء المهمة", false) { vm.cancelMission() }
+                    state.activeMission?.let { mission ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (MountainCup.includes(mission)) {
+                                ToolChip("أعد التحدي", true) { vm.startMission(mission) }
+                            }
+                            ToolChip("إلغاء المهمة", false) { vm.cancelMission() }
+                        }
+                    }
                     Text("إيقاف مؤقت — سيارتي", color = MasalikAmberSoft, fontSize = 20.sp, fontWeight = FontWeight.Black)
                     Button(
                         onClick = { vm.setModal(ActiveModal.DRIVING) },
